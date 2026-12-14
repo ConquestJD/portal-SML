@@ -1,8 +1,8 @@
 # Portal SML · Frontend
 
-Plataforma privada del colegio **Santa María Laura** (Lima, Perú). Cada usuario entra con su rol y ve su propio portal: **administración, profesores, padres y estudiantes**.
+Plataforma privada del colegio **Santa María Laura** (Abancay, Perú). Cada usuario entra con su rol y ve su propio portal: **administración, profesores, padres y estudiantes**.
 
-> Backend: API REST en NestJS (repositorio privado `smlbaackend`).
+> Backend: API REST en NestJS, Prisma y PostgreSQL → [`smlbaackend`](https://github.com/ConquestJD/smlbaackend).
 
 ## Funcionalidades por rol
 
