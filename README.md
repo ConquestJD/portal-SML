@@ -1,55 +1,57 @@
-# Portal SML · Frontend
+# SML Portal · Frontend
 
-Plataforma privada del colegio **Santa María Laura** (Abancay, Perú). Cada usuario entra con su rol y ve su propio portal: **administración, profesores, padres y estudiantes**.
+🇬🇧 English · 🇪🇸 [Español](README.es.md)
 
-> Backend: API REST en NestJS, Prisma y PostgreSQL → [`smlbaackend`](https://github.com/ConquestJD/smlbaackend).
+Private platform for the **Santa María Laura** school (Abancay, Peru). Each user signs in with their role and gets their own portal: **administration, teachers, parents and students**.
 
-## Funcionalidades por rol
+> Backend: REST API built with NestJS, Prisma and PostgreSQL → [`sml-portal-api`](https://github.com/ConquestJD/sml-portal-api).
 
-**Administración**
-- Usuarios (estudiantes, padres, profesores) con alta, detalle y baja.
-- Años académicos, grados y secciones, cursos y asignación docente.
-- Ingreso diario y asistencia del campus.
-- Comunicados, carnés de estudiantes y configuración (incluida la pensión).
-- Dashboard con indicadores.
+## Features by role
 
-**Profesor**
-- Cursos asignados, tareas, notas y asistencia por sección.
-- Mensajería con padres por curso.
+**Administration**
+- Users (students, parents, teachers): create, view and deactivate.
+- Academic years, grades and sections, courses and teacher assignments.
+- Daily campus check-in and attendance.
+- Announcements, student ID cards and settings (including tuition).
+- Dashboard with key indicators.
 
-**Padre de familia**
-- Notas, asistencia, tareas y materiales de sus hijos.
-- Comunicados y mensajes con profesores; foto de perfil.
+**Teacher**
+- Assigned courses, homework, grades and attendance by section.
+- Messaging with parents per course.
 
-**Estudiante**
-- Cursos, tareas y actividad.
+**Parent**
+- Their children's grades, attendance, homework and materials.
+- Announcements, messages with teachers and profile photo.
 
-## Stack
+**Student**
+- Courses, homework and activity.
 
-| Capa | Tecnología |
+## Tech stack
+
+| Layer | Technology |
 |---|---|
 | Framework | Angular 21 (standalone) + Angular SSR |
-| Estilos | CSS / SCSS propios |
-| Autenticación | JWT con interceptor HTTP (`core/interceptors`) |
+| Styles | Custom CSS / SCSS |
+| Authentication | JWT attached by an HTTP interceptor (`core/interceptors`) |
 | API | REST (NestJS + PostgreSQL) |
-| Pruebas | Vitest |
+| Testing | Vitest |
 
-## Estructura
+## Project structure
 
 ```text
 src/app/
-├── core/interceptors/   # token JWT en cada petición
-├── layouts/main-layout/ # sidebar + navbar según el rol
+├── core/interceptors/   # adds the JWT to every request
+├── layouts/main-layout/ # sidebar + navbar per role
 ├── pages/
-│   ├── admin/           # panel de administración
-│   ├── profesor/        # portal del profesor
-│   ├── padre/           # portal del padre
+│   ├── admin/           # administration panel
+│   ├── profesor/        # teacher portal
+│   ├── padre/           # parent portal
 │   └── cursos, comunicados, dashboard, perfil, tareas…
-├── services/            # clientes de la API
-└── shared/              # componentes, datos y utilidades
+├── services/            # API clients
+└── shared/              # components, data and utilities
 ```
 
-## Desarrollo local
+## Local development
 
 ```bash
 npm install
@@ -57,8 +59,8 @@ npm start          # http://localhost:4200
 npm run build
 ```
 
-La URL de la API se configura en `src/environments/environment.ts` (`apiUrl`).
+The API URL is set in `src/environments/environment.ts` (`apiUrl`).
 
 ---
 
-Desarrollado por [Juan Diego Huamán](https://www.linkedin.com/in/juandiegohuaman/) · [NeoWeb](https://neoweb.website)
+Built by [Juan Diego Huamán](https://www.linkedin.com/in/juandiegohuaman/) · [NeoWeb](https://neoweb.website)
