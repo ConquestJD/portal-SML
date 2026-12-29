@@ -2,7 +2,7 @@ import { Component, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
-import { forkJoin, of, Observable } from 'rxjs';
+import { forkJoin, of, throwError, Observable } from 'rxjs';
 import { switchMap, catchError, map } from 'rxjs/operators';
 import {
   AdminService,
@@ -10,6 +10,7 @@ import {
   AssignmentItem,
   CourseItem,
   ScheduleSlot,
+  SectionItem,
   TeacherItem,
   activeAcademicYear,
 } from '../../../services/admin.service';
@@ -39,7 +40,6 @@ export class CrearCursoComponent implements OnInit {
 
   teachers = signal<TeacherItem[]>([]);
   existingCourses = signal<CourseItem[]>([]);
-  initialAssignmentTeacherId = signal('');
 
   pageTitle = computed(() => this.isEditMode() ? 'Editar materia' : 'Nueva materia');
 
@@ -85,6 +85,25 @@ export class CrearCursoComponent implements OnInit {
     color: '#003366',
     schedule: [] as ScheduleSlot[],
     teacherId: '',
+    sectionId: '',
+  });
+
+  /** Asignaciones activas del curso que se edita, primero las del año vigente. */
+  private readonly courseAssignments = signal<AssignmentItem[]>([]);
+  private readonly sections = signal<SectionItem[]>([]);
+
+  /** Secciones del grado elegido en el año lectivo del formulario. */
+  gradeSections = computed(() => {
+    const { grade, academicYearId } = this.formData();
+    return this.sectionsFor(this.sections(), grade, academicYearId);
+  });
+
+  /** La sección elegida o, si el grado tiene una sola, esa. Vacía cuando hay que elegir. */
+  selectedSectionId = computed(() => {
+    const options = this.gradeSections();
+    const chosen = this.formData().sectionId;
+    if (options.some(s => s.id === chosen)) return chosen;
+    return options.length === 1 ? options[0].id : '';
   });
 
   availableGrades = computed(() => {
@@ -175,6 +194,11 @@ export class CrearCursoComponent implements OnInit {
 
     this.loadExistingCourses();
 
+    this.adminService.getSections().subscribe({
+      next: ({ data }) => this.sections.set(data ?? []),
+      error: () => this.sections.set([]),
+    });
+
     this.adminService.getAcademicYears().subscribe({
       next: (years) => {
         this.academicYears.set(years);
@@ -215,6 +239,28 @@ export class CrearCursoComponent implements OnInit {
     this.loadExistingCourses(grade);
   }
 
+  /** Cada sección tiene su propio docente: al cambiar de sección se muestra el que le toca. */
+  selectSection(sectionId: string) {
+    const assigned = this.assignmentIn(sectionId)?.teacher?.id;
+    this.formData.update(d => ({
+      ...d,
+      sectionId,
+      teacherId: this.isEditMode() ? assigned ?? '' : d.teacherId,
+    }));
+  }
+
+  private assignmentIn(sectionId: string): AssignmentItem | undefined {
+    return this.courseAssignments().find(a => a.section?.id === sectionId);
+  }
+
+  private sectionsFor(all: SectionItem[], grade: string, academicYearId: string): SectionItem[] {
+    const wanted = grade.trim().toLowerCase();
+    if (!wanted) return [];
+    return all.filter(s =>
+      (s.grade ?? '').trim().toLowerCase() === wanted && s.academicYear?.id === academicYearId
+    );
+  }
+
   selectSubject(subject: PredefinedSubject) {
     if (!this.isEditMode() && this.isSubjectTaken(subject)) return;
     this.formData.update(d => ({
@@ -243,11 +289,16 @@ export class CrearCursoComponent implements OnInit {
     forkJoin({
       course: this.adminService.getCourse(id),
       assignments: this.adminService.getTeacherAssignments({ page: 1, pageSize: 100 }),
+      years: this.adminService.getAcademicYears(),
     }).subscribe({
-      next: ({ course, assignments }) => {
-        const a = assignments.data.find((x: AssignmentItem) =>
-          x.course?.id === id && x.isActive !== false
-        );
+      next: ({ course, assignments, years }) => {
+        const currentYearId = activeAcademicYear(years)?.id;
+        const isPast = (x: AssignmentItem) => (x.section?.academicYearId === currentYearId ? 0 : 1);
+        const own = assignments.data
+          .filter((x: AssignmentItem) => x.course?.id === id && x.isActive !== false)
+          .sort((x, y) => isPast(x) - isPast(y));
+        this.courseAssignments.set(own);
+        const a = own[0];
 
         const rawLevel = (course.level ?? '').toLowerCase();
         const lvl = rawLevel.includes('secund')
@@ -269,12 +320,10 @@ export class CrearCursoComponent implements OnInit {
           grade: course.grade ?? '',
           schedule: course.schedule ?? [],
           color: course.color ?? subject?.color ?? '#003366',
-          academicYearId: a?.academicYear?.id ?? fd.academicYearId,
+          academicYearId: currentYearId ?? fd.academicYearId,
           teacherId: a?.teacher?.id ?? '',
+          sectionId: a?.section?.id ?? '',
         }));
-
-        if (a?.teacher?.id) this.initialAssignmentTeacherId.set(a.teacher.id);
-        else this.initialAssignmentTeacherId.set('');
       },
       error: () => this.error.set('No se pudo cargar el curso')
     });
@@ -468,6 +517,12 @@ export class CrearCursoComponent implements OnInit {
       return;
     }
 
+    if (this.gradeSections().length > 1 && !this.selectedSectionId()) {
+      this.error.set('Este grado tiene varias secciones. Elige a cuál corresponde.');
+      this.isLoading.set(false);
+      return;
+    }
+
     const clash = d.schedule
       .map(slot => this.findOccupiedOverlap(slot.day, slot.startTime, slot.endTime))
       .find((hit): hit is { course: CourseItem; block: ScheduleSlot } => hit != null);
@@ -494,10 +549,15 @@ export class CrearCursoComponent implements OnInit {
 
     const wasCreate = !this.isEditMode();
 
-    base$.pipe(
-      switchMap(course =>
-        this.syncTeacherAssignment(course.id).pipe(
-          map(result => ({ course, result }))
+    // La sección se resuelve antes de guardar: si no se puede, no queda un curso a medias.
+    this.resolveSectionId().pipe(
+      switchMap(sectionId =>
+        base$.pipe(
+          switchMap(course =>
+            this.syncTeacherAssignment(course.id, sectionId).pipe(
+              map(result => ({ course, result }))
+            )
+          )
         )
       ),
       catchError(err => {
@@ -518,63 +578,87 @@ export class CrearCursoComponent implements OnInit {
           return;
         }
 
-        this.initialAssignmentTeacherId.set(this.formData().teacherId || '');
         this.router.navigate(['/admin/cursos']);
       },
       error: () => {},
     });
   }
 
+  /**
+   * Deja al docente elegido a cargo del curso en esa sección.
+   * Si ya lo está no toca nada: volver a asignarlo movería el curso de sección
+   * y dejaría sus tareas y notas en una asignación inactiva.
+   */
   private syncTeacherAssignment(
-    courseId: string
+    courseId: string,
+    sectionId: string
   ): Observable<{ ok: true } | { ok: false; message: string }> {
-    const d = this.formData();
-    const prevTeacher = this.initialAssignmentTeacherId();
-    const wantsAssign = !!(d.teacherId && d.academicYearId);
+    const { teacherId, academicYearId } = this.formData();
+    const current = this.assignmentIn(sectionId);
+    if (current?.teacher?.id === teacherId) return of({ ok: true } as const);
 
-    const unassignPrev$ = prevTeacher
-      ? this.adminService.unassignCourseFromTeacher(prevTeacher, courseId).pipe(catchError(() => of(null)))
-      : of(null);
+    // Sin docente previo en esta sección, solo se retira la asignación con la que se abrió el
+    // formulario si el curso cambió de grado. Las de secciones hermanas y las de años
+    // anteriores se respetan: guardan las tareas y notas de otros alumnos.
+    const opened = this.courseAssignments()[0];
+    const changedGrade =
+      opened?.section?.academicYearId === academicYearId &&
+      !this.gradeSections().some(s => s.id === opened.section.id);
+    const previous = current ?? (changedGrade ? opened : undefined);
 
-    return unassignPrev$.pipe(
-      switchMap(() => {
-        if (!wantsAssign || !d.teacherId) {
-          return of({ ok: true } as const);
-        }
+    const alreadyThere = this.courseAssignments().some(
+      a => a.section?.id === sectionId && a.teacher?.id === teacherId
+    );
+    const assign$: Observable<unknown> = alreadyThere
+      ? of(null)
+      : this.adminService.assignCourseToTeacher(teacherId, { courseId, academicYearId, sectionId });
 
-        return this.resolveSectionId(d.grade, d.level, d.academicYearId).pipe(
-          switchMap(sectionId =>
-            this.adminService.assignCourseToTeacher(d.teacherId, {
-              courseId,
-              academicYearId: d.academicYearId,
-              ...(sectionId ? { sectionId } : {}),
-            })
-          ),
-          map(() => ({ ok: true } as const)),
-          catchError(err => {
-            const apiMsg = this.extractApiMessage(err);
-            const message = apiMsg
-              ? `El curso se guardó, pero no se pudo registrar al profesor: ${apiMsg}.`
-              : 'El curso se guardó, pero no se pudo registrar al profesor. Reintenta o gestiónalo desde "Asignación docente".';
-            return of({ ok: false, message } as const);
-          })
+    return assign$.pipe(
+      map(() => ({ ok: true } as const)),
+      catchError(err => {
+        const apiMsg = this.extractApiMessage(err);
+        const message = apiMsg
+          ? `El curso se guardó, pero no se pudo registrar al profesor: ${apiMsg}.`
+          : 'El curso se guardó, pero no se pudo registrar al profesor. Reintenta o gestiónalo desde "Asignación docente".';
+        return of({ ok: false, message } as const);
+      }),
+      switchMap(result => {
+        if (!result.ok || !previous?.teacher?.id) return of(result);
+        return this.adminService.unassignCourseFromTeacher(previous.teacher.id, previous.id).pipe(
+          map(() => result),
+          catchError(() => {
+            // El nuevo ya quedó asignado: si se vuelve a guardar, solo falta retirar al anterior.
+            const assigned = { ...previous, id: '', teacher: { id: teacherId } } as AssignmentItem;
+            assigned.section = { ...previous.section, id: sectionId };
+            this.courseAssignments.update(list => [...list, assigned]);
+            return of({
+              ok: false,
+              message: 'Se asignó al nuevo profesor, pero no se pudo retirar al anterior. Vuelve a guardar para reintentarlo.',
+            } as const);
+          }),
         );
       })
     );
   }
 
-  private resolveSectionId(grade: string, levelKey: string, academicYearId: string): Observable<string | null> {
-    const levelApi = this.mapLevelToApi(levelKey).toLowerCase();
+  /** Sección donde se dicta el curso. Si el grado aún no tiene ninguna, crea la "A", como al matricular. */
+  private resolveSectionId(): Observable<string> {
+    const selected = this.selectedSectionId();
+    if (selected) return of(selected);
+
+    const { grade, level, academicYearId } = this.formData();
     return this.adminService.getSections({ academicYearId }).pipe(
-      map(({ data }) => {
-        const matches = data.filter(s => {
-          const sameGrade = grade ? s.grade === grade : true;
-          const sameLevel = levelApi ? (s.level ?? '').toLowerCase() === levelApi : true;
-          return sameGrade && sameLevel;
-        });
-        return matches[0]?.id ?? data[0]?.id ?? null;
-      }),
-      catchError(() => of<string | null>(null))
+      switchMap(({ data }) => {
+        this.sections.set(data ?? []);
+        const found = this.selectedSectionId();
+        if (found) return of(found);
+        if (this.gradeSections().length > 1) {
+          return throwError(() => new Error('Este grado tiene varias secciones. Elige a cuál corresponde.'));
+        }
+        return this.adminService
+          .createSection({ name: 'A', grade, level: this.mapLevelToApi(level), academicYearId, capacity: 30 })
+          .pipe(map(section => section.id));
+      })
     );
   }
 

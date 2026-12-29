@@ -75,6 +75,9 @@ export interface StudentItem {
     currentMonth: string;
   };
 }
+/** Respuesta de un alta. La contraseña temporal solo aparece aquí: el servidor no la vuelve a mostrar. */
+export type Created<T> = T & { tempPassword?: string };
+
 export interface CreateStudentDto {
   username?: string;
   email?: string; password?: string; firstName: string; lastName: string;
@@ -96,7 +99,7 @@ export interface TeacherItem {
   username?: string; dni?: string; address?: string;
   department?: string; courses?: number; students?: number; grades?: string[];
 }
-/** Cuerpo esperado por `POST /teachers`. Usuario = correo; contraseña = DNI. */
+/** Cuerpo esperado por `POST /teachers`. Usuario = correo; la contraseña temporal la genera el servidor. */
 export interface CreateTeacherDto {
   username?: string;
   email: string;
@@ -261,8 +264,8 @@ export interface AssignmentItem {
   id: string; isActive: boolean;
   teacher: { id: string; user: { firstName: string; lastName: string } };
   course: { id: string; name: string };
-  section: { id: string; name: string; grade: string };
-  academicYear: { id: string; name: string };
+  section: { id: string; name: string; grade: string; academicYearId?: string };
+  academicYear?: { id: string; name: string };
   grade?: string;
   students?: number;
 }
@@ -313,8 +316,8 @@ export class AdminService {
       map(r => ({ ...r, data: r.data.map(u => this.normalizeUser(u)) }))
     );
   }
-  createUser(dto: CreateUserDto): Observable<UserItem> {
-    return this.http.post<{ success: boolean; data: UserItem }>(`${this.url}/users`, dto).pipe(map(r => r.data));
+  createUser(dto: CreateUserDto): Observable<Created<UserItem>> {
+    return this.http.post<{ success: boolean; data: Created<UserItem> }>(`${this.url}/users`, dto).pipe(map(r => r.data));
   }
   updateUser(id: string, dto: Partial<CreateUserDto>): Observable<UserItem> {
     return this.http.put<{ success: boolean; data: UserItem }>(`${this.url}/users/${id}`, dto).pipe(map(r => r.data));
@@ -418,7 +421,7 @@ export class AdminService {
   getStudent(id: string): Observable<StudentItem> {
     return this.get<StudentItem>(`/students/${id}`).pipe(map(s => this.normalizeStudent(s)));
   }
-  createStudent(dto: CreateStudentDto): Observable<StudentItem> {
+  createStudent(dto: CreateStudentDto): Observable<Created<StudentItem>> {
     return this.http.post<{ success: boolean; data: any }>(`${this.url}/students`, dto).pipe(
       map(r => {
         const d = r.data;
@@ -502,8 +505,8 @@ export class AdminService {
   getTeacher(id: string): Observable<TeacherItem> {
     return this.get<TeacherItem>(`/teachers/${id}`).pipe(map(t => this.normalizeTeacher(t)));
   }
-  createTeacher(dto: CreateTeacherDto): Observable<TeacherItem> {
-    return this.http.post<{ success: boolean; data: TeacherItem }>(`${this.url}/teachers`, dto).pipe(map(r => r.data));
+  createTeacher(dto: CreateTeacherDto): Observable<Created<TeacherItem>> {
+    return this.http.post<{ success: boolean; data: Created<TeacherItem> }>(`${this.url}/teachers`, dto).pipe(map(r => r.data));
   }
   updateTeacher(id: string, dto: Partial<CreateTeacherDto>): Observable<TeacherItem> {
     return this.http.put<{ success: boolean; data: TeacherItem }>(`${this.url}/teachers/${id}`, dto).pipe(map(r => r.data));
@@ -520,8 +523,9 @@ export class AdminService {
   ): Observable<unknown> {
     return this.http.post(`${this.url}/teachers/${teacherId}/courses`, dto);
   }
-  unassignCourseFromTeacher(teacherId: string, courseId: string): Observable<void> {
-    return this.http.delete<void>(`${this.url}/teachers/${teacherId}/courses/${courseId}`);
+  /** Con el id de la asignación se retira esa y no otra: un docente puede dictar el curso en varias secciones. */
+  unassignCourseFromTeacher(teacherId: string, assignmentOrCourseId: string): Observable<void> {
+    return this.http.delete<void>(`${this.url}/teachers/${teacherId}/courses/${assignmentOrCourseId}`);
   }
 
   // ─── PARENTS ──────────────────────────────────────────────────────────────
@@ -533,8 +537,8 @@ export class AdminService {
   getParent(id: string): Observable<ParentItem> {
     return this.get<ParentItem>(`/parents/${id}`).pipe(map(p => this.normalizeParent(p)));
   }
-  createParent(dto: CreateParentDto): Observable<ParentItem> {
-    return this.http.post<{ success: boolean; data: ParentItem }>(`${this.url}/parents`, dto).pipe(map(r => r.data));
+  createParent(dto: CreateParentDto): Observable<Created<ParentItem>> {
+    return this.http.post<{ success: boolean; data: Created<ParentItem> }>(`${this.url}/parents`, dto).pipe(map(r => r.data));
   }
   updateParent(id: string, dto: Partial<CreateParentDto>): Observable<ParentItem> {
     return this.http.put<{ success: boolean; data: ParentItem }>(`${this.url}/parents/${id}`, dto).pipe(map(r => r.data));

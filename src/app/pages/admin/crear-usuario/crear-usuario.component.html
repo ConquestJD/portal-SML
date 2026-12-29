@@ -65,7 +65,7 @@
                     placeholder="45678901"
                     required
                   />
-                  <span class="stu-hint">8 dígitos · también será la contraseña de acceso</span>
+                  <span class="stu-hint">8 dígitos</span>
                   @if (dniError()) {
                     <span class="stu-error">{{ dniError() }}</span>
                   }
@@ -284,7 +284,7 @@
                     <h3 class="stu-cred__title">{{ asideFullName() || 'Nueva matrícula' }}</h3>
                   </div>
                 </div>
-                <p class="stu-cred__text">El código se asigna al guardar. La contraseña es el DNI.</p>
+                <p class="stu-cred__text">El código se asigna al guardar. La contraseña temporal aparece al terminar.</p>
                 <dl class="stu-cred__list">
                   <div>
                     <dt>Usuario</dt>
@@ -292,7 +292,7 @@
                   </div>
                   <div>
                     <dt>Contraseña</dt>
-                    <dd>{{ isEditMode() ? 'Sin cambios' : (studentPasswordPreview() || 'El DNI del alumno') }}</dd>
+                    <dd>{{ isEditMode() ? 'Sin cambios' : 'Se genera al guardar' }}</dd>
                   </div>
                 </dl>
               </div>
@@ -351,7 +351,7 @@
                       placeholder="45678901"
                       required
                     />
-                    <span class="stu-hint">8 dígitos · será la contraseña de acceso</span>
+                    <span class="stu-hint">8 dígitos</span>
                     @if (dniError()) {
                       <span class="stu-error">{{ dniError() }}</span>
                     }
@@ -539,7 +539,7 @@
                     <h3 class="stu-cred__title">{{ asideFullName() || 'Nuevo docente' }}</h3>
                   </div>
                 </div>
-                <p class="stu-cred__text">Entra con su correo. El DNI es la contraseña inicial.</p>
+                <p class="stu-cred__text">Entra con su correo. La contraseña temporal aparece al terminar.</p>
                 <dl class="stu-cred__list">
                   <div>
                     <dt>Usuario</dt>
@@ -547,7 +547,7 @@
                   </div>
                   <div>
                     <dt>Contraseña</dt>
-                    <dd>{{ isEditMode() ? 'Sin cambios salvo que la escribas' : (studentPasswordPreview() || 'El DNI del docente') }}</dd>
+                    <dd>{{ isEditMode() ? 'Sin cambios salvo que la escribas' : 'Se genera al guardar' }}</dd>
                   </div>
                 </dl>
               </div>
@@ -607,7 +607,7 @@
                       placeholder="45678901"
                       required
                     />
-                    <span class="stu-hint">8 dígitos · será la contraseña de acceso</span>
+                    <span class="stu-hint">8 dígitos</span>
                     @if (dniError()) {
                       <span class="stu-error">{{ dniError() }}</span>
                     }
@@ -815,7 +815,7 @@
                     <h3 class="stu-cred__title">{{ asideFullName() || (isParentForm() ? 'Nuevo apoderado' : 'Nuevo administrador') }}</h3>
                   </div>
                 </div>
-                <p class="stu-cred__text">Entra con su correo. El DNI es la contraseña inicial.</p>
+                <p class="stu-cred__text">Entra con su correo. La contraseña temporal aparece al terminar.</p>
                 <dl class="stu-cred__list">
                   <div>
                     <dt>Usuario</dt>
@@ -823,7 +823,7 @@
                   </div>
                   <div>
                     <dt>Contraseña</dt>
-                    <dd>{{ isEditMode() ? 'Sin cambios salvo que la escribas' : (studentPasswordPreview() || 'El DNI') }}</dd>
+                    <dd>{{ isEditMode() ? 'Sin cambios salvo que la escribas' : 'Se genera al guardar' }}</dd>
                   </div>
                 </dl>
               </div>
@@ -1089,3 +1089,5 @@
     }
   </div>
 </div>
+
+<admin-access-dialog [access]="access()" (closed)="closeAccess()"></admin-access-dialog>

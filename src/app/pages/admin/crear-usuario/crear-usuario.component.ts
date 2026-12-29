@@ -2,19 +2,20 @@ import { Component, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
-import { AdminService, UserItem } from '../../../services/admin.service';
+import { AdminService, Created, UserItem } from '../../../services/admin.service';
 import {
   USER_FORM_STRATEGIES, UserFormStrategy, UserFormData, emptyFormData, FieldKey, usernameFromDni,
   studentAccessCodeExample,
 } from './user-form.strategies';
 import { RoleKind, apiRoleToKind } from '../_shared/models/role.model';
 import { AdminBreadcrumbComponent } from '../_shared/components/breadcrumb/admin-breadcrumb.component';
+import { AccessInfo, AdminAccessDialogComponent } from '../_shared/components/access-dialog/admin-access-dialog.component';
 import { HERO } from '../../../shared/utils/hero-image';
 
 @Component({
   selector: 'app-crear-usuario',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, AdminBreadcrumbComponent],
+  imports: [CommonModule, FormsModule, RouterLink, AdminBreadcrumbComponent, AdminAccessDialogComponent],
   templateUrl: './crear-usuario.component.html',
   styleUrl: './crear-usuario.component.css',
 })
@@ -42,6 +43,8 @@ export class CrearUsuarioComponent implements OnInit {
   isLoading = signal(false);
   error = signal('');
   success = signal('');
+  /** Datos de acceso recién generados, mientras el administrador los copia. */
+  access = signal<AccessInfo | null>(null);
 
   /** Rol actual (resuelto desde la ruta o desde el `tipo` query param legacy). */
   roleKind = signal<RoleKind>('admin');
@@ -77,8 +80,6 @@ export class CrearUsuarioComponent implements OnInit {
 
   /** Código de acceso que asignará el backend al crear un alumno (s + año + correlativo). */
   studentCodePreview = computed(() => studentAccessCodeExample());
-
-  studentPasswordPreview = computed(() => usernameFromDni(this.formData().dni));
 
   isStudentForm = computed(() => this.roleKind() === 'student');
   isTeacherForm = computed(() => this.roleKind() === 'teacher');
@@ -330,7 +331,11 @@ export class CrearUsuarioComponent implements OnInit {
     const id = this.linkedUserId() || this.userId();
     if (!id) return;
     this.adminService.resetUserPassword(id).subscribe({
-      next: (res) => alert(`Contraseña temporal: ${res.tempPassword}`),
+      next: (res) => this.access.set({
+        title: 'Contraseña restablecida',
+        username: this.loginName(),
+        password: res.tempPassword,
+      }),
       error: () => alert('No se pudo resetear la contraseña'),
     });
   }
@@ -413,22 +418,14 @@ export class CrearUsuarioComponent implements OnInit {
     const dto = strategy.buildCreateDto(d);
     strategy.create(this.adminService, dto).subscribe({
       next: (created) => {
-        const code = this.extractCreatedStudentCode(created);
-        this.success.set(
-          code
-            ? `${strategy.successMessage}. Usuario: ${code} · Contraseña: DNI`
-            : strategy.successMessage
-        );
+        this.success.set(strategy.successMessage);
         this.isLoading.set(false);
-        if (code) {
-          const dni = usernameFromDni(d.dni);
-          alert(`Estudiante creado.\nUsuario de acceso: ${code}\nContraseña: ${dni}`);
-        } else if (this.roleKind() === 'teacher' || this.roleKind() === 'parent' || this.roleKind() === 'admin') {
-          const dni = usernameFromDni(d.dni);
-          const label = this.roleKind() === 'teacher' ? 'Profesor' : this.roleKind() === 'parent' ? 'Apoderado' : 'Administrador';
-          alert(`${label} creado.\nUsuario de acceso: ${d.email.trim()}\nContraseña: ${dni}`);
-        }
-        this.router.navigate([strategy.listPath]);
+        this.access.set({
+          title: strategy.successMessage,
+          username: this.createdStudentCode(created) || this.loginName(),
+          // Un backend anterior a la contraseña temporal no la devuelve y deja el DNI como inicial.
+          password: created.tempPassword ?? usernameFromDni(d.dni),
+        });
       },
       error: (err) => {
         this.error.set(this.parseError(err) ?? `Error al crear ${strategy.singular.toLowerCase()}`);
@@ -437,15 +434,21 @@ export class CrearUsuarioComponent implements OnInit {
     });
   }
 
-  private extractCreatedStudentCode(created: unknown): string {
-    if (this.roleKind() !== 'student' || !created || typeof created !== 'object') return '';
-    const row = created as {
-      studentCode?: string;
-      code?: string;
-      username?: string;
-      user?: { username?: string };
-    };
-    return row.studentCode || row.code || row.user?.username || row.username || '';
+  /** Al crear, el siguiente paso es la lista; al restablecer, se sigue en la ficha. */
+  closeAccess() {
+    this.access.set(null);
+    if (!this.isEditMode()) void this.router.navigate([this.strategy().listPath]);
+  }
+
+  private loginName(): string {
+    const { email, username, studentCode } = this.formData();
+    return this.roleKind() === 'student' ? studentCode || username : email.trim() || username;
+  }
+
+  private createdStudentCode(created: Created<object>): string {
+    if (this.roleKind() !== 'student') return '';
+    const row = created as { studentCode?: string; username?: string; user?: { username?: string } };
+    return row.studentCode || row.user?.username || row.username || '';
   }
 
   private doUpdate(d: UserFormData) {

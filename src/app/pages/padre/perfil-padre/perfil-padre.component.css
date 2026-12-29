@@ -57,6 +57,8 @@
   color: var(--navy);
 }
 
+.mod__action { margin: 0 0 .85rem; }
+
 .mod__hint {
   margin: 0;
   font-size: .82rem;

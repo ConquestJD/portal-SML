@@ -86,10 +86,6 @@
                 <dd>{{ parentUsername() }}</dd>
               </div>
               <div>
-                <dt>Contraseña inicial</dt>
-                <dd>El DNI del apoderado</dd>
-              </div>
-              <div>
                 <dt>Hijos</dt>
                 <dd>{{ children().length }}</dd>
               </div>
@@ -231,3 +227,5 @@
     }
   </div>
 </div>
+
+<admin-access-dialog [access]="access()" (closed)="access.set(null)"></admin-access-dialog>

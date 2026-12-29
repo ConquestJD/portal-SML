@@ -129,7 +129,7 @@
                       {{ course.name }}
                     </a>
                     <span class="load-list__meta">
-                      {{ [course.grade, course.academicYear].filter(Boolean).join(' · ') || 'Sin grado' }}
+                      {{ joinParts(course.grade, course.academicYear) || 'Sin grado' }}
                     </span>
                     <span class="load-list__n">{{ course.students || '—' }}</span>
                   </li>
@@ -352,7 +352,18 @@
                 <p class="mod__empty">Todos los cursos del catálogo ya están asignados.</p>
               }
               @if (selectedCourse(); as course) {
-                <p class="mod__hint">{{ [course.name, course.grade].filter(Boolean).join(' · ') }}</p>
+                <p class="mod__hint">{{ joinParts(course.name, course.grade) }}</p>
+              }
+              @if (courseSections().length > 1) {
+                <label>
+                  Sección
+                  <select class="stu-like" [(ngModel)]="selectedSectionId" name="sectionId">
+                    <option value="">Seleccionar</option>
+                    @for (section of courseSections(); track section.id) {
+                      <option [value]="section.id">{{ section.name }}</option>
+                    }
+                  </select>
+                </label>
               }
               @if (assignError()) {
                 <p class="adm-alert" role="alert">{{ assignError() }}</p>
@@ -374,3 +385,5 @@
     }
   </div>
 </div>
+
+<admin-access-dialog [access]="access()" (closed)="access.set(null)"></admin-access-dialog>
