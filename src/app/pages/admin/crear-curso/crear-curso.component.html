@@ -67,6 +67,23 @@
                 }
               </div>
             }
+
+            @if (gradeSections().length > 1) {
+              <p class="choice-label">Sección</p>
+              <div class="choice-row" role="listbox" aria-label="Sección">
+                @for (section of gradeSections(); track section.id) {
+                  <button
+                    type="button"
+                    class="choice"
+                    role="option"
+                    [class.is-on]="selectedSectionId() === section.id"
+                    [attr.aria-selected]="selectedSectionId() === section.id"
+                    (click)="selectSection(section.id)">
+                    {{ section.name }}
+                  </button>
+                }
+              </div>
+            }
           </section>
 
           <section class="stu-block" aria-labelledby="curso-subject-title">

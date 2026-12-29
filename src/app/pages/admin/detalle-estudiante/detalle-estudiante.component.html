@@ -58,8 +58,8 @@
                 <dd>{{ student().dni || '—' }}</dd>
               </div>
               <div>
-                <dt>Contraseña inicial</dt>
-                <dd>El DNI del alumno</dd>
+                <dt>Contraseña</dt>
+                <dd><button type="button" class="adm-link" (click)="onResetPassword()">Resetear</button></dd>
               </div>
               <div>
                 <dt>Email</dt>
@@ -451,3 +451,5 @@
     }
   </div>
 </div>
+
+<admin-access-dialog [access]="access()" (closed)="access.set(null)"></admin-access-dialog>

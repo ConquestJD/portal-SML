@@ -14,6 +14,7 @@ import { AdminInfoCardComponent, AdminInfoItemComponent } from './components/inf
 import { AdminTabsComponent } from './components/tabs/admin-tabs.component';
 import { AdminGradeSelectorComponent } from './components/grade-selector/admin-grade-selector.component';
 import { AdminTeacherSearchComboboxComponent } from './components/teacher-search-combobox/admin-teacher-search-combobox.component';
+import { AdminAccessDialogComponent } from './components/access-dialog/admin-access-dialog.component';
 import {
   StatusLabelPipe, StatusBadgePipe, RoleLabelPipe, RelationshipLabelPipe, LevelLabelPipe,
 } from './pipes/admin-pipes';
@@ -28,6 +29,7 @@ export * from './components/info-card/admin-info-card.component';
 export * from './components/tabs/admin-tabs.component';
 export * from './components/grade-selector/admin-grade-selector.component';
 export * from './components/teacher-search-combobox/admin-teacher-search-combobox.component';
+export * from './components/access-dialog/admin-access-dialog.component';
 
 export const ADMIN_SHARED = [
   AdminStatusBadgeComponent,
@@ -39,6 +41,7 @@ export const ADMIN_SHARED = [
   AdminTabsComponent,
   AdminGradeSelectorComponent,
   AdminTeacherSearchComboboxComponent,
+  AdminAccessDialogComponent,
   StatusLabelPipe,
   StatusBadgePipe,
   RoleLabelPipe,

@@ -1,102 +1,85 @@
-import { HttpInterceptorFn, HttpRequest, HttpHandlerFn, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Router } from '@angular/router';
-import { catchError, switchMap, throwError, BehaviorSubject, filter, take } from 'rxjs';
-import { HttpClient } from '@angular/common/http';
+import { Observable, catchError, finalize, map, of, shareReplay, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AuthService } from '../../services/auth.service';
+import { getAccessToken, getRefreshToken, updateTokens } from '../auth/session-storage';
 
-let isRefreshing = false;
-const refreshTokenSubject = new BehaviorSubject<string | null>(null);
+interface RefreshResponse {
+  success: boolean;
+  data: { accessToken: string; refreshToken: string };
+}
 
-function addToken(req: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
+const PUBLIC_PATHS = ['/auth/login', '/auth/refresh-token', '/auth/forgot-password'];
+
+/** Renovación en curso. Todas las peticiones que reciben 401 a la vez esperan a esta misma. */
+let refreshInFlight: Observable<string> | null = null;
+
+function withToken(req: HttpRequest<unknown>, token: string): HttpRequest<unknown> {
   return req.clone({ headers: req.headers.set('Authorization', `Bearer ${token}`) });
 }
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (typeof window === 'undefined') return next(req);
 
-  const router = inject(Router);
+  // El token solo viaja a nuestra API, nunca a otros dominios.
+  if (!req.url.startsWith(environment.apiUrl)) return next(req);
+  if (PUBLIC_PATHS.some((path) => req.url.includes(path))) return next(req);
+
   const http = inject(HttpClient);
+  const auth = inject(AuthService);
+  const sentToken = getAccessToken();
 
-  // No agregar token en rutas públicas de auth
-  const isPublic = req.url.includes('/auth/login') ||
-    req.url.includes('/auth/refresh-token') ||
-    req.url.includes('/auth/forgot-password');
+  return next(sentToken ? withToken(req, sentToken) : req).pipe(
+    catchError((error: unknown) => {
+      const expired = error instanceof HttpErrorResponse && error.status === 401;
+      if (!expired || req.url.includes('/auth/logout')) return throwError(() => error);
 
-  const accessToken = sessionStorage.getItem('accessToken') || localStorage.getItem('accessToken');
+      // Otra petición (u otra pestaña) pudo renovar el token mientras esta iba en camino.
+      const current = getAccessToken();
+      const token$ = current && current !== sentToken ? of(current) : refreshAccessToken(http, auth);
 
-  const authReq = (!isPublic && accessToken) ? addToken(req, accessToken) : req;
-
-  return next(authReq).pipe(
-    catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && !isPublic && !req.url.includes('/auth/refresh-token')) {
-        return handle401Error(req, next, http, router);
-      }
-      return throwError(() => error);
-    })
+      // Si el reintento falla, el error llega a la pantalla: no es motivo para cerrar la sesión.
+      return token$.pipe(switchMap((token) => next(withToken(req, token))));
+    }),
   );
 };
 
-function handle401Error(
-  req: HttpRequest<unknown>,
-  next: HttpHandlerFn,
-  http: HttpClient,
-  router: Router
-) {
-  if (isRefreshing) {
-    return refreshTokenSubject.pipe(
-      filter(token => token !== null),
-      take(1),
-      switchMap(token => next(addToken(req, token!)))
-    );
-  }
+function refreshAccessToken(http: HttpClient, auth: AuthService): Observable<string> {
+  if (refreshInFlight) return refreshInFlight;
 
-  isRefreshing = true;
-  refreshTokenSubject.next(null);
-
-  const refreshToken = localStorage.getItem('refreshToken');
+  const refreshToken = getRefreshToken();
   if (!refreshToken) {
-    isRefreshing = false;
-    clearTokens();
-    router.navigate(['/login']);
-    return throwError(() => new Error('No refresh token'));
+    auth.expireSession();
+    return throwError(() => new HttpErrorResponse({ status: 401, statusText: 'Sesión caducada' }));
   }
 
-  return http.post<{ success: boolean; data: { accessToken: string; refreshToken: string } }>(
-    `${environment.apiUrl}/auth/refresh-token`,
-    { refreshToken }
-  ).pipe(
-    switchMap(response => {
-      isRefreshing = false;
-      const { accessToken, refreshToken: newRefresh } = response.data;
-      saveTokens(accessToken, newRefresh);
-      refreshTokenSubject.next(accessToken);
-      return next(addToken(req, accessToken));
-    }),
-    catchError(err => {
-      isRefreshing = false;
-      clearTokens();
-      router.navigate(['/login']);
-      return throwError(() => err);
-    })
-  );
-}
+  refreshInFlight = http
+    .post<RefreshResponse>(`${environment.apiUrl}/auth/refresh-token`, { refreshToken })
+    .pipe(
+      map(({ data }) => {
+        // Se cerró la sesión mientras se renovaba: no hay que revivirla.
+        if (getRefreshToken() !== refreshToken) {
+          throw new HttpErrorResponse({ status: 401, statusText: 'Sesión cerrada' });
+        }
+        updateTokens(data.accessToken, data.refreshToken);
+        return data.accessToken;
+      }),
+      catchError((error: unknown) => {
+        const rejected = error instanceof HttpErrorResponse && [400, 401, 403].includes(error.status);
+        if (rejected) {
+          const latest = getRefreshToken();
+          const access = getAccessToken();
+          // Con "Recordarme", otra pestaña pudo usar antes este mismo refresh token.
+          if (latest && access && latest !== refreshToken) return of(access);
+          auth.expireSession();
+        }
+        // Sin red o con el servidor caído se conserva la sesión para reintentar después.
+        return throwError(() => error);
+      }),
+      finalize(() => (refreshInFlight = null)),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
 
-function saveTokens(accessToken: string, refreshToken: string): void {
-  if (typeof window === 'undefined') return;
-  const rememberMe = localStorage.getItem('rememberMe') === 'true';
-  if (rememberMe) {
-    localStorage.setItem('accessToken', accessToken);
-  } else {
-    sessionStorage.setItem('accessToken', accessToken);
-  }
-  localStorage.setItem('refreshToken', refreshToken);
-}
-
-function clearTokens(): void {
-  if (typeof window === 'undefined') return;
-  localStorage.removeItem('accessToken');
-  localStorage.removeItem('refreshToken');
-  localStorage.removeItem('rememberMe');
-  sessionStorage.removeItem('accessToken');
+  return refreshInFlight;
 }

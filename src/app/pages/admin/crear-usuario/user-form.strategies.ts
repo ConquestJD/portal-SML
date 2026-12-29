@@ -1,5 +1,5 @@
 import { Observable } from 'rxjs';
-import { AdminService } from '../../../services/admin.service';
+import { AdminService, Created } from '../../../services/admin.service';
 import { RoleKind, roleListPath, roleListLabel, roleSingularLabel } from '../_shared/models/role.model';
 
 export type FieldKey =
@@ -55,10 +55,7 @@ export function emptyFormData(): UserFormData {
   };
 }
 
-/**
- * Normaliza el DNI a solo dígitos.
- * En alumnos, profesores, padres y administradores es la contraseña inicial.
- */
+/** Normaliza el DNI a solo dígitos. */
 export function usernameFromDni(dni: string): string {
   return (dni || '').replace(/\D/g, '');
 }
@@ -82,7 +79,7 @@ export interface UserFormStrategy {
   /** Construye el DTO para creación */
   buildCreateDto: (d: UserFormData) => Record<string, unknown>;
   /** Llama al endpoint de creación */
-  create: (svc: AdminService, dto: Record<string, unknown>) => Observable<unknown>;
+  create: (svc: AdminService, dto: Record<string, unknown>) => Observable<Created<object>>;
   /** Mensaje de éxito */
   successMessage: string;
 }
@@ -95,7 +92,7 @@ export const STUDENT_STRATEGY: UserFormStrategy = {
   subtitle: 'Información académica y personal del estudiante',
   /** Campos médicos y código de estudiante se omiten del alta a pedido del colegio. */
   roleFields: ['level', 'grade', 'birthDate', 'gender', 'dni', 'emergencyPhone', 'address'],
-  /** En alta la contraseña es el DNI (backend). En edición solo si se escribe una nueva. */
+  /** En alta la contraseña temporal la genera el backend. En edición solo si se escribe una nueva. */
   requiresCredentials: (d, isEditMode) => isEditMode ? !!d.password : false,
   buildCreateDto: (d) => ({
     email: d.email || undefined,
@@ -120,8 +117,8 @@ export const TEACHER_STRATEGY: UserFormStrategy = {
   singular: roleSingularLabel('teacher'),
   subtitle: 'Identidad, acceso y datos profesionales del docente',
   /**
-   * El correo es el usuario de acceso. El DNI (solo dígitos) es la contraseña inicial.
-   * `username`/`password` los ignora el backend.
+   * El correo es el usuario de acceso y el backend genera una contraseña temporal.
+   * `username`/`password` los ignora.
    */
   roleFields: ['dni'],
   requiresCredentials: (_d, isEditMode) => isEditMode ? !!_d.password : false,
@@ -145,8 +142,8 @@ export const PARENT_STRATEGY: UserFormStrategy = {
   singular: roleSingularLabel('parent'),
   subtitle: 'Información personal y de contacto del apoderado',
   /**
-   * El correo es el usuario de acceso. El DNI (solo dígitos) es la contraseña inicial.
-   * `username`/`password` los ignora el backend.
+   * El correo es el usuario de acceso y el backend genera una contraseña temporal.
+   * `username`/`password` los ignora.
    */
   roleFields: ['relationship', 'occupation', 'dni'],
   requiresCredentials: (_d, isEditMode) => isEditMode ? !!_d.password : false,

@@ -11,7 +11,7 @@ import {
   AcademicYearItem,
   activeAcademicYear,
 } from '../../../services/admin.service';
-import { ADMIN_SHARED } from '../_shared';
+import { ADMIN_SHARED, AccessInfo } from '../_shared';
 import type { AdminTab } from '../_shared/components/tabs/admin-tabs.component';
 
 interface CourseView {
@@ -85,6 +85,25 @@ export class DetalleProfesorComponent implements OnInit {
   availableCoursesForAssignment = computed(() => {
     const assigned = new Set(this.activeCourses().map(c => c.courseId).filter(Boolean));
     return this.catalogCourses().filter(c => c.id && !assigned.has(c.id));
+  });
+
+  private _selectedSectionId = signal('');
+  set selectedSectionId(v: string) { this._selectedSectionId.set(v); }
+  /** La sección elegida o, si el grado tiene una sola, esa. Vacía cuando hay que elegir. */
+  get selectedSectionId(): string {
+    const options = this.courseSections();
+    const chosen = this._selectedSectionId();
+    if (options.some(s => s.id === chosen)) return chosen;
+    return options.length === 1 ? options[0].id : '';
+  }
+
+  /** Secciones del grado del curso elegido en el año vigente. */
+  courseSections = computed(() => {
+    const grade = (this.selectedCourse()?.grade ?? '').trim().toLowerCase();
+    if (!grade) return [];
+    return this.sections().filter(s =>
+      (s.grade ?? '').trim().toLowerCase() === grade && s.academicYear?.id === this._selectedYearId()
+    );
   });
 
   selectedCourse = computed(() =>
@@ -283,6 +302,11 @@ export class DetalleProfesorComponent implements OnInit {
     return m[(level ?? '').toLowerCase()] ?? (level ?? '');
   }
 
+  /** Une los datos que existan. Va aquí porque una plantilla no puede usar `filter(Boolean)`: falla al pintar. */
+  joinParts(...parts: (string | undefined)[]): string {
+    return parts.filter(Boolean).join(' · ');
+  }
+
   courseMeta(course: CourseView): string {
     return [
       course.code,
@@ -308,19 +332,18 @@ export class DetalleProfesorComponent implements OnInit {
     return [course.name, course.grade, course.code].filter(Boolean).join(' · ');
   }
 
-  private resolveSectionId(course: CourseItem, yearId: string): string {
-    const ofYear = this.sections().filter(s => !yearId || s.academicYear?.id === yearId);
-    const byGrade = course.grade
-      ? ofYear.find(s => s.grade === course.grade)
-      : undefined;
-    return (byGrade ?? ofYear[0])?.id ?? '';
-  }
+  /** Datos de acceso recién restablecidos, mientras el administrador los copia. */
+  access = signal<AccessInfo | null>(null);
 
   onResetPassword() {
     const userId = this.teacher()?.user?.id;
     if (!userId) return;
     this.adminService.resetUserPassword(userId).subscribe({
-      next: (res) => alert(`Contraseña temporal: ${res.tempPassword}`),
+      next: (res) => this.access.set({
+        title: 'Contraseña restablecida',
+        username: this.teacherEmail(),
+        password: res.tempPassword,
+      }),
       error: () => alert('No se pudo resetear la contraseña'),
     });
   }
@@ -339,6 +362,7 @@ export class DetalleProfesorComponent implements OnInit {
     this.assignError.set('');
     this.assignSaving.set(false);
     this._selectedCourseId.set('');
+    this._selectedSectionId.set('');
     forkJoin({
       courses: this.adminService.getCourses({ pageSize: 100 }),
       sections: this.adminService.getSections(),
@@ -358,16 +382,20 @@ export class DetalleProfesorComponent implements OnInit {
   closeAssignCourseModal() {
     this.showAssignCourseModal.set(false);
     this._selectedCourseId.set('');
+    this._selectedSectionId.set('');
     this.assignError.set('');
     this.assignSaving.set(false);
   }
 
   assignCourse() {
-    const course = this.selectedCourse();
-    if (!this.canAssign() || !course) return;
-    const sectionId = this.resolveSectionId(course, this.selectedYearId);
+    if (!this.canAssign() || !this.selectedCourse()) return;
+    const sectionId = this.selectedSectionId;
     if (!sectionId) {
-      this.assignError.set('No hay un grado configurado para el año lectivo vigente.');
+      this.assignError.set(
+        this.courseSections().length
+          ? 'Este grado tiene varias secciones. Elige una.'
+          : 'El grado de este curso no tiene secciones en el año lectivo vigente.'
+      );
       return;
     }
     this.assignSaving.set(true);

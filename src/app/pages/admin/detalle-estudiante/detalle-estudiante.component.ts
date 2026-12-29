@@ -3,7 +3,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AdminService, StudentPaymentItem, RegisterStudentPaymentDto } from '../../../services/admin.service';
-import { ADMIN_SHARED } from '../_shared';
+import { ADMIN_SHARED, AccessInfo } from '../_shared';
 import type { AdminTab } from '../_shared/components/tabs/admin-tabs.component';
 
 interface AcademicYearView {
@@ -90,6 +90,23 @@ export class DetalleEstudianteComponent implements OnInit {
     this.adminService.getStudent(this.studentId).subscribe({
       next: (data) => { this.student.set(data); this.loading.set(false); },
       error: () => { this.error.set('No se pudo cargar el estudiante'); this.loading.set(false); }
+    });
+  }
+
+  /** Datos de acceso recién restablecidos, mientras el administrador los copia. */
+  access = signal<AccessInfo | null>(null);
+
+  onResetPassword() {
+    const userId = this.student()?.user?.id;
+    if (!userId) return;
+    if (!confirm('Se creará una contraseña temporal y la actual dejará de funcionar. ¿Continuar?')) return;
+    this.adminService.resetUserPassword(userId).subscribe({
+      next: (res) => this.access.set({
+        title: 'Contraseña restablecida',
+        username: this.studentCode(),
+        password: res.tempPassword,
+      }),
+      error: () => alert('No se pudo resetear la contraseña'),
     });
   }
 

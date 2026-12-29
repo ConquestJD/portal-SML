@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { AdminService, ParentItem, StudentItem } from '../../../services/admin.service';
-import { ADMIN_SHARED } from '../_shared';
+import { ADMIN_SHARED, AccessInfo } from '../_shared';
 import type { AdminTab } from '../_shared/components/tabs/admin-tabs.component';
 
 interface ChildView {
@@ -160,11 +160,18 @@ export class DetallePadreComponent implements OnInit {
     return this.parent()?.relationship || 'Apoderado';
   }
 
+  /** Datos de acceso recién restablecidos, mientras el administrador los copia. */
+  access = signal<AccessInfo | null>(null);
+
   onResetPassword() {
     const userId = this.parent()?.user?.id;
     if (!userId) return;
     this.adminService.resetUserPassword(userId).subscribe({
-      next: (res) => alert(`Contraseña temporal: ${res.tempPassword}`),
+      next: (res) => this.access.set({
+        title: 'Contraseña restablecida',
+        username: this.parentUsername(),
+        password: res.tempPassword,
+      }),
       error: () => alert('No se pudo resetear la contraseña'),
     });
   }

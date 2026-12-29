@@ -1,8 +1,17 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, tap, map } from 'rxjs';
+import { Observable, catchError, map, of, switchMap, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
+import {
+  clearSession,
+  getAccessToken,
+  isRemembered,
+  migrateLegacySession,
+  readUser,
+  saveSession,
+  updateUser,
+} from '../core/auth/session-storage';
 
 export type UserRole = 'estudiante' | 'profesor' | 'admin' | 'padre';
 
@@ -15,6 +24,7 @@ export interface ApiUser {
   role: { name: string; permissions?: { permission: { action: string } }[] };
   status: string;
   avatarUrl?: string | null;
+  mustChangePassword?: boolean;
 }
 
 export interface User {
@@ -26,6 +36,8 @@ export interface User {
   lastName: string;
   role: UserRole;
   photo?: string | null;
+  /** Sigue con la contraseña inicial (o una temporal) y debe elegir otra antes de entrar. */
+  mustChangePassword?: boolean;
 }
 
 interface LoginResponse {
@@ -61,9 +73,19 @@ function mapApiUser(apiUser: ApiUser): User {
     lastName: apiUser.lastName,
     name: `${apiUser.firstName} ${apiUser.lastName}`,
     role: mapRole(apiUser.role.name),
-    photo: apiUser.avatarUrl
+    photo: apiUser.avatarUrl,
+    mustChangePassword: apiUser.mustChangePassword === true,
   };
 }
+
+const HOME_BY_ROLE: Record<UserRole, string> = {
+  estudiante: '/dashboard',
+  profesor: '/profesor/dashboard',
+  admin: '/admin/dashboard',
+  padre: '/padre/dashboard',
+};
+
+export const CHANGE_PASSWORD_URL = '/cambiar-contrasena';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -83,6 +105,19 @@ export class AuthService {
   }
 
   login(identifier: string, password: string, rememberMe = false): Observable<LoginResponse> {
+    return this.authenticate(identifier, password, rememberMe).pipe(
+      tap(() => void this.router.navigateByUrl(this.homeUrl())),
+    );
+  }
+
+  /** Pantalla de inicio que le toca al usuario actual. */
+  homeUrl(): string {
+    const user = this.currentUser();
+    if (!user) return '/login';
+    return user.mustChangePassword ? CHANGE_PASSWORD_URL : HOME_BY_ROLE[user.role];
+  }
+
+  private authenticate(identifier: string, password: string, rememberMe: boolean): Observable<LoginResponse> {
     // Contrato API (FRONTEND.md): { email, password } o usuario sin @ con { username, password }.
     // No mezclar ambos campos: algunos backends validan email XOR username y rechazan login.
     const id = identifier.trim();
@@ -93,14 +128,10 @@ export class AuthService {
     return this.http.post<LoginResponse>(`${this.baseUrl}/auth/login`, body).pipe(
       tap(res => {
         const { accessToken, refreshToken, user } = res.data;
-        this.saveTokens(accessToken, refreshToken, rememberMe);
         const mapped = mapApiUser(user);
+        saveSession(accessToken, refreshToken, mapped, rememberMe);
         this.currentUser.set(mapped);
         this.isAuthenticated.set(true);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('currentUser', JSON.stringify(mapped));
-        }
-        this.redirectByRole(mapped.role);
       })
     );
   }
@@ -110,8 +141,13 @@ export class AuthService {
     if (token) {
       this.http.post(`${this.baseUrl}/auth/logout`, {}).subscribe({ error: () => {} });
     }
+    this.expireSession();
+  }
+
+  /** Borra la sesión de este navegador y vuelve al login. */
+  expireSession(): void {
     this.clearSession();
-    this.router.navigate(['/login']);
+    void this.router.navigate(['/login']);
   }
 
   getMe(): Observable<MeResponse> {
@@ -120,15 +156,34 @@ export class AuthService {
         const mapped = mapApiUser(res.data);
         this.currentUser.set(mapped);
         this.isAuthenticated.set(true);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('currentUser', JSON.stringify(mapped));
-        }
+        updateUser(mapped);
       })
     );
   }
 
+  /**
+   * Cambia la contraseña y vuelve a autenticar en silencio: el backend anula el refresh token
+   * al cambiarla y, sin esto, la sesión se cortaría a los pocos minutos.
+   */
   changePassword(currentPassword: string, newPassword: string): Observable<unknown> {
-    return this.http.post(`${this.baseUrl}/auth/change-password`, { currentPassword, newPassword });
+    const remember = isRemembered();
+    return this.http.post(`${this.baseUrl}/auth/change-password`, { currentPassword, newPassword }).pipe(
+      tap(() => {
+        const user = this.currentUser();
+        if (!user) return;
+        const updated = { ...user, mustChangePassword: false };
+        this.currentUser.set(updated);
+        updateUser(updated);
+      }),
+      switchMap((res) => {
+        const user = this.currentUser();
+        if (!user) return of(res);
+        return this.authenticate(user.username, newPassword, remember).pipe(
+          map(() => res),
+          catchError(() => of(res)),
+        );
+      }),
+    );
   }
 
   uploadPhoto(file: File): Observable<{ avatarUrl: string }> {
@@ -148,9 +203,7 @@ export class AuthService {
     if (!current) return;
     const updated = { ...current, photo: url };
     this.currentUser.set(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('currentUser', JSON.stringify(updated));
-    }
+    updateUser(updated);
   }
 
   forgotPassword(identifier: string): Observable<unknown> {
@@ -163,8 +216,7 @@ export class AuthService {
   }
 
   getAccessToken(): string | null {
-    if (typeof window === 'undefined') return null;
-    return sessionStorage.getItem('accessToken') || localStorage.getItem('accessToken');
+    return getAccessToken();
   }
 
   hasRole(role: UserRole): boolean {
@@ -175,49 +227,20 @@ export class AuthService {
     return this.isAuthenticated();
   }
 
-  private saveTokens(accessToken: string, refreshToken: string, rememberMe: boolean): void {
-    if (typeof window === 'undefined') return;
-    localStorage.setItem('rememberMe', String(rememberMe));
-    if (rememberMe) {
-      localStorage.setItem('accessToken', accessToken);
-    } else {
-      sessionStorage.setItem('accessToken', accessToken);
-    }
-    localStorage.setItem('refreshToken', refreshToken);
-  }
-
   private clearSession(): void {
     this.currentUser.set(null);
     this.isAuthenticated.set(false);
-    if (typeof window === 'undefined') return;
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('rememberMe');
-    localStorage.removeItem('currentUser');
-    sessionStorage.removeItem('accessToken');
+    clearSession();
   }
 
   private restoreSession(): void {
-    const stored = localStorage.getItem('currentUser');
-    const token = sessionStorage.getItem('accessToken') || localStorage.getItem('accessToken');
-    if (stored && token) {
-      try {
-        const user: User = JSON.parse(stored);
-        this.currentUser.set(user);
-        this.isAuthenticated.set(true);
-      } catch {
-        this.clearSession();
-      }
+    migrateLegacySession();
+    const user = readUser();
+    if (user && getAccessToken()) {
+      this.currentUser.set(user);
+      this.isAuthenticated.set(true);
+    } else {
+      clearSession();
     }
-  }
-
-  private redirectByRole(role: UserRole): void {
-    const map: Record<UserRole, string> = {
-      estudiante: '/dashboard',
-      profesor: '/profesor/dashboard',
-      admin: '/admin/dashboard',
-      padre: '/padre/dashboard'
-    };
-    this.router.navigate([map[role] ?? '/login']);
   }
 }

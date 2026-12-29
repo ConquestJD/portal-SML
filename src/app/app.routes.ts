@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { authGuard, guestGuard, roleGuard } from './core/guards/auth.guards';
 
 export const routes: Routes = [
   {
@@ -8,10 +9,19 @@ export const routes: Routes = [
   },
   {
     path: 'login',
+    canActivate: [guestGuard],
     loadComponent: () => import('./pages/login/login.component').then(m => m.LoginComponent)
   },
   {
+    path: 'cambiar-contrasena',
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/cambiar-contrasena/cambiar-contrasena.component').then(m => m.CambiarContrasenaComponent)
+  },
+  {
+    // roleGuard deduce el rol del prefijo de la ruta: admin/, profesor/, padre/ o, sin prefijo, estudiante.
     path: '',
+    canActivate: [authGuard],
+    canActivateChild: [roleGuard],
     loadComponent: () => import('./layouts/main-layout/main-layout.component').then(m => m.MainLayoutComponent),
     children: [
       {

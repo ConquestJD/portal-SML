@@ -1,0 +1,13 @@
+.field__hint {
+  margin: .4rem 0 0;
+  font-size: .8rem;
+  color: var(--t-tertiary);
+}
+
+.link--button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}

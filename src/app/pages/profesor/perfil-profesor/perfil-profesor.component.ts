@@ -214,8 +214,8 @@ export class PerfilProfesorComponent implements OnInit {
       this.passwordError.set('Completa la contraseña actual y la nueva.');
       return;
     }
-    if (newPassword.length < 6) {
-      this.passwordError.set('La nueva contraseña debe tener al menos 6 caracteres.');
+    if (newPassword.length < 8) {
+      this.passwordError.set('La nueva contraseña debe tener al menos 8 caracteres.');
       return;
     }
     if (newPassword !== confirmPassword) {
