@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ParentService, Child, ParentJustification } from '../../../services/parent.service';
+import { uploadErrorMessage } from '../../../shared/utils/upload-error';
 
 @Component({
   selector: 'app-justificaciones',
@@ -17,6 +18,7 @@ export class JustificacionesComponent implements OnInit {
   showForm = signal(false);
   saving = signal(false);
   success = signal('');
+  submitError = signal('');
   selectedChildId = signal('');
   children = signal<Child[]>([]);
   justifications = signal<ParentJustification[]>([]);
@@ -69,15 +71,18 @@ export class JustificacionesComponent implements OnInit {
   openForm() {
     this.showForm.set(true);
     this.success.set('');
+    this.submitError.set('');
   }
 
   closeForm() {
     this.showForm.set(false);
+    this.selectedFile = null;
   }
 
   onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     this.selectedFile = input.files?.[0] ?? null;
+    this.submitError.set('');
   }
 
   updateDate(event: Event) {
@@ -95,7 +100,7 @@ export class JustificacionesComponent implements OnInit {
     const { reason, date } = this.formData();
     if (!reason || !date) return;
     this.saving.set(true);
-    this.error.set('');
+    this.submitError.set('');
     this.parentService.submitJustification(childId, reason, date, this.selectedFile ?? undefined).subscribe({
       next: () => {
         this.success.set('Justificación enviada correctamente');
@@ -105,8 +110,8 @@ export class JustificacionesComponent implements OnInit {
         this.saving.set(false);
         this.load(childId);
       },
-      error: () => {
-        this.error.set('No se pudo enviar la justificación');
+      error: (err) => {
+        this.submitError.set(uploadErrorMessage(err, 'No se pudo enviar la justificación. Inténtalo de nuevo.'));
         this.saving.set(false);
       },
     });
