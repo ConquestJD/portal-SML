@@ -4,6 +4,7 @@ import { RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AdminService, StudentPaymentItem, RegisterStudentPaymentDto } from '../../../services/admin.service';
 import { ADMIN_SHARED, AccessInfo } from '../_shared';
+import { uploadErrorMessage } from '../../../shared/utils/upload-error';
 import type { AdminTab } from '../_shared/components/tabs/admin-tabs.component';
 
 interface AcademicYearView {
@@ -202,12 +203,14 @@ export class DetalleEstudianteComponent implements OnInit {
   onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     this.selectedFile.set(input.files?.[0] ?? null);
+    this.uploadError.set('');
   }
 
   uploadDocument() {
     const file = this.selectedFile();
     if (!file) return;
     this.isUploading.set(true);
+    this.uploadError.set('');
     this.adminService.uploadStudentDocuments(this.studentId, [file]).subscribe({
       next: () => {
         this.isUploading.set(false);
@@ -215,7 +218,10 @@ export class DetalleEstudianteComponent implements OnInit {
         this.selectedFile.set(null);
         this.loadDocuments();
       },
-      error: () => this.isUploading.set(false),
+      error: (err) => {
+        this.uploadError.set(uploadErrorMessage(err, 'No se pudo subir el documento. Inténtalo de nuevo.'));
+        this.isUploading.set(false);
+      },
     });
   }
 
@@ -551,8 +557,9 @@ export class DetalleEstudianteComponent implements OnInit {
   documentName = signal('');
   selectedFile = signal<File | null>(null);
   isUploading = signal(false);
+  uploadError = signal('');
 
-  openUploadModal() { this.showUploadModal.set(true); }
+  openUploadModal() { this.uploadError.set(''); this.showUploadModal.set(true); }
   closeUploadModal() { this.showUploadModal.set(false); this.selectedFile.set(null); }
 
   // Modal de asignar padre

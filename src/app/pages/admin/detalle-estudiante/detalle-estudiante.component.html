@@ -412,6 +412,9 @@
                 <p class="mod__hint">{{ file.name }} · {{ formatFileSize(file.size) }}</p>
               }
             </div>
+            @if (uploadError()) {
+              <p class="adm-alert" role="alert">{{ uploadError() }}</p>
+            }
             <div class="modal-card__foot">
               <button type="button" class="adm-btn adm-btn--solid" (click)="uploadDocument()" [disabled]="!selectedFile() || isUploading()">
                 {{ isUploading() ? 'Subiendo…' : 'Subir' }}

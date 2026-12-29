@@ -91,6 +91,9 @@
               <label for="just-file">Documento (opcional)</label>
               <input id="just-file" type="file" (change)="onFileSelected($event)" accept=".pdf,.jpg,.jpeg,.png" />
             </div>
+            @if (submitError()) {
+              <p class="padre-alert" role="alert">{{ submitError() }}</p>
+            }
             <div class="form-actions">
               <button type="button" class="padre-btn padre-btn--solid form-actions__ghost" (click)="closeForm()">Cancelar</button>
               <button type="submit" class="padre-btn padre-btn--solid" [disabled]="saving()">
