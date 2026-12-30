@@ -19,7 +19,9 @@ import {
   isMaterialFolder,
   materialFolderTitle,
 } from '../../../services/teacher.service';
+import { confirmScoreRemoval } from '../_utils/score-removal.util';
 import { AnnouncementService } from '../../../services/announcement.service';
+import { FileDownloadService } from '../../../services/file-download.service';
 import { courseCoverAlt, resolveCourseCoverUrl } from '../../../shared/utils/course-cover';
 import {
   buildFolderContents,
@@ -289,7 +291,8 @@ export class CursoDetalleProfesorComponent implements OnInit {
       const [studentId, periodId] = key.split(':');
       if (!studentId || !periodId) return false;
       const parsed = this.parseScore(raw);
-      if (raw.trim() === '') return false;
+      // Vaciar una nota guardada también es un cambio: al guardar se borra.
+      if (raw.trim() === '') return this.cellScore(studentId, periodId) != null;
       return parsed !== this.cellScore(studentId, periodId);
     });
   });
@@ -312,6 +315,7 @@ export class CursoDetalleProfesorComponent implements OnInit {
     private router: Router,
     private teacherService: TeacherService,
     private announcementService: AnnouncementService,
+    private downloads: FileDownloadService,
   ) {}
 
   ngOnInit() {
@@ -767,10 +771,15 @@ export class CursoDetalleProfesorComponent implements OnInit {
     if (!aid || this.gradeSaving()) return;
 
     const byPeriod = new Map<string, { studentId: string; score: number }[]>();
+    const removed: { gradeId: string; label: string }[] = [];
     for (const student of this.students()) {
       for (const period of this.periods()) {
         const raw = this.cellInput(student.id, period.id).trim();
-        if (!raw) continue;
+        if (!raw) {
+          const saved = this.findGrade(this.grades(), student.id, period.id);
+          if (saved) removed.push({ gradeId: saved.id, label: `${student.name} (${period.name})` });
+          continue;
+        }
         const score = this.parseScore(raw);
         if (score == null) {
           this.gradesError.set('Hay notas fuera de rango. Usa valores de 0 a 20.');
@@ -783,21 +792,28 @@ export class CursoDetalleProfesorComponent implements OnInit {
       }
     }
 
-    if (!byPeriod.size) {
+    if (!byPeriod.size && !removed.length) {
+      this.draftScores.set({});
       this.gradesError.set('No hay cambios para guardar.');
       return;
     }
+    if (!confirmScoreRemoval(removed.map(r => r.label))) return;
 
-    const jobs = [...byPeriod.entries()].map(([periodId, records]) =>
+    const saves = [...byPeriod.entries()].map(([periodId, records]) =>
       this.teacherService.saveGradesBulk(aid, { periodId, records }),
+    );
+    // El último paso devuelve todas las notas del curso, ya sin las borradas.
+    const steps = concat(
+      ...removed.map(r => this.teacherService.deleteGrade(aid, r.gradeId)),
+      ...(saves.length ? saves : [this.teacherService.getGrades(aid)]),
     );
 
     this.gradeSaving.set(true);
     this.gradesError.set('');
     this.gradesSuccess.set('');
-    concat(...jobs).pipe(last()).subscribe({
+    steps.pipe(last()).subscribe({
       next: (grades) => {
-        this.grades.set(grades ?? []);
+        this.grades.set((grades as GradeEntry[]) ?? []);
         this.draftScores.set({});
         this.gradeSaving.set(false);
         this.gradesSuccess.set('Notas guardadas.');
@@ -805,6 +821,8 @@ export class CursoDetalleProfesorComponent implements OnInit {
       error: (err) => {
         this.gradeSaving.set(false);
         this.gradesError.set(this.extractHttpError(err, 'No se pudieron guardar las notas.'));
+        // Parte pudo aplicarse: se vuelve a leer para no repetir lo que ya se borró.
+        if (removed.length) this.teacherService.getGrades(aid).subscribe({ next: (g) => this.grades.set(g ?? []), error: () => {} });
       },
     });
   }
@@ -932,10 +950,12 @@ export class CursoDetalleProfesorComponent implements OnInit {
     });
   }
 
-  openAnnouncementAttachment(announcementId: string, fileId: string) {
-    if (!fileId) return;
-    const url = this.announcementService.getDownloadUrl(announcementId, fileId);
-    window.open(url, '_blank', 'noopener,noreferrer');
+  downloadAnnouncementAttachment(announcementId: string, file: { id: string; name: string }) {
+    if (!file.id) return;
+    this.announcementsError.set('');
+    this.downloads.save(this.announcementService.getDownloadUrl(announcementId, file.id), file.name).subscribe({
+      error: (err: Error) => this.announcementsError.set(err.message),
+    });
   }
 
   private levelLabel(level: string): string {

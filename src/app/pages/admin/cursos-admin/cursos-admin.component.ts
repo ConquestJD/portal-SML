@@ -137,8 +137,8 @@ export class CursosAdminComponent implements OnInit {
   load() {
     this.loading.set(true);
     forkJoin({
-      coursesResp: this.adminService.getCourses({ pageSize: 100 }),
-      assignsResp: this.adminService.getTeacherAssignments({ pageSize: 100 }),
+      coursesResp: this.adminService.getAllCourses(),
+      assignsResp: this.adminService.getAllTeacherAssignments(),
     }).subscribe({
       next: ({ coursesResp, assignsResp }) => {
         this.courses.set(coursesResp.data);

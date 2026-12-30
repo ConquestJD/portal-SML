@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, concatMap, from, of, reduce, switchMap } from 'rxjs';
 import { map, tap } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 
@@ -8,6 +8,9 @@ export interface PageMeta {
   page: number; pageSize: number; total: number; totalPages: number;
   academicYear?: { id: string; name: string; status: string } | null;
 }
+
+/** Tope por página que acepta la API. */
+const LIST_PAGE_SIZE = 100;
 
 function buildParams(filters: Record<string, string | number | boolean | undefined>): HttpParams {
   let p = new HttpParams();
@@ -294,6 +297,26 @@ export class AdminService {
       .pipe(map(r => ({ data: r.data, meta: r.meta })));
   }
 
+  /**
+   * Trae todas las páginas de una lista. Van en orden y de una en una: `GET /students`
+   * puede crear matrículas y dos peticiones a la vez duplicarían secciones.
+   */
+  private allPages<T extends { id: string }>(
+    fetchPage: (page: number) => Observable<{ data: T[]; meta: PageMeta }>,
+  ): Observable<{ data: T[]; meta: PageMeta }> {
+    return fetchPage(1).pipe(
+      switchMap(first => {
+        const pending = Array.from({ length: Math.max(0, (first.meta?.totalPages ?? 1) - 1) }, (_, i) => i + 2);
+        if (!pending.length) return of(first);
+        return from(pending).pipe(
+          concatMap(fetchPage),
+          reduce((rows, page) => rows.concat(page.data), first.data),
+          map(rows => ({ data: [...new Map(rows.map(r => [r.id, r])).values()], meta: first.meta })),
+        );
+      }),
+    );
+  }
+
   private normalizeUser(u: UserItem): UserItem {
     const roleMap: Record<string, string> = { STUDENT: 'estudiante', TEACHER: 'profesor', ADMIN: 'admin', PARENT: 'padre' };
     const statusMap: Record<string, string> = { ACTIVE: 'activo', INACTIVE: 'inactivo', SUSPENDED: 'suspendido' };
@@ -315,6 +338,9 @@ export class AdminService {
     return this.getList<UserItem>('/users', buildParams(f)).pipe(
       map(r => ({ ...r, data: r.data.map(u => this.normalizeUser(u)) }))
     );
+  }
+  getAllUsers(f: { role?: string; status?: string; search?: string } = {}) {
+    return this.allPages(page => this.getUsers({ ...f, page, pageSize: LIST_PAGE_SIZE }));
   }
   createUser(dto: CreateUserDto): Observable<Created<UserItem>> {
     return this.http.post<{ success: boolean; data: Created<UserItem> }>(`${this.url}/users`, dto).pipe(map(r => r.data));
@@ -418,6 +444,9 @@ export class AdminService {
       map(r => ({ ...r, data: r.data.map(s => this.normalizeStudent(s)) }))
     );
   }
+  getAllStudents(f: { grade?: string; status?: string; search?: string; academicYearId?: string } = {}) {
+    return this.allPages(page => this.getStudents({ ...f, page, pageSize: LIST_PAGE_SIZE }));
+  }
   getStudent(id: string): Observable<StudentItem> {
     return this.get<StudentItem>(`/students/${id}`).pipe(map(s => this.normalizeStudent(s)));
   }
@@ -502,6 +531,9 @@ export class AdminService {
       map(r => ({ ...r, data: r.data.map(t => this.normalizeTeacher(t)) }))
     );
   }
+  getAllTeachers(f: { grade?: string; status?: string; search?: string } = {}) {
+    return this.allPages(page => this.getTeachers({ ...f, page, pageSize: LIST_PAGE_SIZE }));
+  }
   getTeacher(id: string): Observable<TeacherItem> {
     return this.get<TeacherItem>(`/teachers/${id}`).pipe(map(t => this.normalizeTeacher(t)));
   }
@@ -533,6 +565,9 @@ export class AdminService {
     return this.getList<ParentItem>('/parents', buildParams(f)).pipe(
       map(r => ({ ...r, data: r.data.map(p => this.normalizeParent(p)) }))
     );
+  }
+  getAllParents(f: { grade?: string; status?: string; search?: string } = {}) {
+    return this.allPages(page => this.getParents({ ...f, page, pageSize: LIST_PAGE_SIZE }));
   }
   getParent(id: string): Observable<ParentItem> {
     return this.get<ParentItem>(`/parents/${id}`).pipe(map(p => this.normalizeParent(p)));
@@ -585,6 +620,9 @@ export class AdminService {
           .filter(c => f.status ? true : (c.status || 'ACTIVE').toUpperCase() !== 'ARCHIVED'),
       }))
     );
+  }
+  getAllCourses(f: { grade?: string; level?: string; status?: string; search?: string } = {}) {
+    return this.allPages(page => this.getCourses({ ...f, page, pageSize: LIST_PAGE_SIZE }));
   }
   getCourse(id: string): Observable<CourseItem> {
     return this.get<CourseItem>(`/courses/${id}`).pipe(map(c => this.mergeCourseExtras(c)));
@@ -649,6 +687,9 @@ export class AdminService {
   // ─── TEACHER ASSIGNMENTS ──────────────────────────────────────────────────
   getTeacherAssignments(f: { page?: number; pageSize?: number } = {}) {
     return this.getList<AssignmentItem>('/teacher-assignments', buildParams(f));
+  }
+  getAllTeacherAssignments() {
+    return this.allPages(page => this.getTeacherAssignments({ page, pageSize: LIST_PAGE_SIZE }));
   }
   createTeacherAssignment(dto: CreateAssignmentDto): Observable<AssignmentItem> {
     return this.http.post<{ success: boolean; data: AssignmentItem }>(`${this.url}/teacher-assignments`, dto).pipe(map(r => r.data));

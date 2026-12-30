@@ -71,7 +71,7 @@
         </div>
       }
 
-      <section class="metrics metrics--2" aria-label="Resumen de asistencia">
+      <section class="metrics metrics--5" aria-label="Resumen de asistencia">
         <div class="metric">
           <span class="metric__n">{{ attendanceSummary().present }}</span>
           <span class="metric__l">Presentes</span>
@@ -83,6 +83,10 @@
         <div class="metric metric--alert">
           <span class="metric__n">{{ attendanceSummary().absent }}</span>
           <span class="metric__l">Faltas</span>
+        </div>
+        <div class="metric">
+          <span class="metric__n">{{ attendanceSummary().justified }}</span>
+          <span class="metric__l">Justificadas</span>
         </div>
         <div class="metric">
           <span class="metric__n">{{ attendanceSummary().unmarked }}</span>
@@ -159,6 +163,16 @@
                       (click)="setAttendance(student.id, 'falta')"
                     >
                       Falta
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-status"
+                      [class.active]="status === 'justificada'"
+                      [class.btn-info]="status === 'justificada'"
+                      [disabled]="!canInteract()"
+                      (click)="setAttendance(student.id, 'justificada')"
+                    >
+                      Justificada
                     </button>
                   </div>
 

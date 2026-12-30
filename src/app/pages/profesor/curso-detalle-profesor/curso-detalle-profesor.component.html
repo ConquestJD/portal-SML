@@ -592,7 +592,7 @@
                             @if (f.url) {
                               <a [href]="f.url" target="_blank" rel="noopener noreferrer">{{ f.name }}</a>
                             } @else if (f.id) {
-                              <button type="button" class="link-like" (click)="openAnnouncementAttachment(a.id, f.id)">{{ f.name }}</button>
+                              <button type="button" class="link-like" (click)="downloadAnnouncementAttachment(a.id, f)">{{ f.name }}</button>
                             } @else {
                               {{ f.name }}
                             }

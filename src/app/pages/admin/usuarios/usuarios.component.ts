@@ -55,7 +55,7 @@ export class UsuariosComponent implements OnInit {
 
   load() {
     this.loading.set(true);
-    this.adminService.getUsers({ role: 'ADMIN', page: 1, pageSize: 100 }).subscribe({
+    this.adminService.getAllUsers({ role: 'ADMIN' }).subscribe({
       next: ({ data, meta }) => {
         this.users.set(data);
         this.total.set(meta.total);
@@ -71,7 +71,7 @@ export class UsuariosComponent implements OnInit {
   }
 
   navigateToEdit(user: UserItem) {
-    this.router.navigate(['/admin/administradores', user.id, 'editar'], { state: { user } });
+    this.router.navigate(['/admin/administradores', user.id, 'editar']);
   }
 
   resetPassword(userId: string) {

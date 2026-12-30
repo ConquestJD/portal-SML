@@ -1,6 +1,7 @@
 import { Component, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
   AdminService,
@@ -38,7 +39,7 @@ const DEFAULT_IDENTITY: SchoolIdentity = {
 @Component({
   selector: 'app-configuracion-admin',
   standalone: true,
-  imports: [CommonModule, FormsModule, ...ADMIN_SHARED],
+  imports: [CommonModule, FormsModule, RouterLink, ...ADMIN_SHARED],
   templateUrl: './configuracion-admin.component.html',
   styleUrl: './configuracion-admin.component.css'
 })

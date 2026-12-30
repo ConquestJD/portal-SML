@@ -2,8 +2,6 @@ import { Component, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
 import { AdminService, ParentItem } from '../../../services/admin.service';
 import { ADMIN_SHARED } from '../_shared';
 
@@ -105,17 +103,10 @@ export class PadresAdminComponent implements OnInit {
 
   load() {
     this.loading.set(true);
-    this.adminService.getParents({ page: 1, pageSize: 100 }).pipe(
-      switchMap(({ data, meta }) => {
-        if (!data.length) return of({ rows: [] as ParentRow[], total: meta.total });
-        return forkJoin(data.map(p => this.enrichWithChildren(p))).pipe(
-          map(rows => ({ rows, total: meta.total }))
-        );
-      })
-    ).subscribe({
-      next: ({ rows, total }) => {
-        this.padres.set(rows);
-        this.total.set(total);
+    this.adminService.getAllParents().subscribe({
+      next: ({ data, meta }) => {
+        this.padres.set(data.map(p => this.toRow(p)));
+        this.total.set(meta.total);
         this.loading.set(false);
       },
       error: () => {
@@ -131,17 +122,10 @@ export class PadresAdminComponent implements OnInit {
     this._filterStatus.set('');
   }
 
-  private enrichWithChildren(p: ParentItem) {
-    if (p.childrenList && p.childrenList.length) {
-      return of(this.toRow(p, p.childrenList as ChildSummary[]));
-    }
-    return this.adminService.getParentChildren(p.id).pipe(
-      map(raw => this.toRow(p, this.normalizeChildren(raw))),
-      catchError(() => of(this.toRow(p, [])))
-    );
-  }
-
-  private toRow(p: ParentItem, children: ChildSummary[]): ParentRow {
+  /** La lista ya trae los hijos de cada apoderado: no hace falta pedirlos uno por uno. */
+  private toRow(p: ParentItem): ParentRow {
+    const linked = (p as { children?: unknown }).children;
+    const children = this.normalizeChildren(Array.isArray(linked) ? linked : []);
     return { ...p, childrenList: children, childrenCount: children.length };
   }
 

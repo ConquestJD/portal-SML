@@ -30,7 +30,8 @@ export class RevisarTareaComponent implements OnInit {
   submissions = signal<TaskSubmission[]>([]);
   selectedSubmission = signal<TaskSubmission | null>(null);
 
-  gradeForm = signal({ score: 0, feedback: '' });
+  gradeForm = signal<{ score: number | null; feedback: string }>({ score: null, feedback: '' });
+  gradeError = signal('');
   saving = signal(false);
   showGradingModal = signal(false);
   /** Error al descargar adjuntos de entregas (requiere petición autenticada). */
@@ -140,9 +141,8 @@ export class RevisarTareaComponent implements OnInit {
   openGradeModal(sub: TaskSubmission) {
     if (!this.canOpenGrading(sub)) return;
     this.selectedSubmission.set(sub);
-    const max = this.task()?.maxScore ?? 20;
-    const score = sub.score != null && sub.score >= 0 ? sub.score : 0;
-    this.gradeForm.set({ score: Math.min(score, max), feedback: sub.feedback ?? '' });
+    this.gradeForm.set({ score: sub.score ?? null, feedback: sub.feedback ?? '' });
+    this.gradeError.set('');
     this.showGradingModal.set(true);
   }
 
@@ -156,10 +156,17 @@ export class RevisarTareaComponent implements OnInit {
     const t = this.task();
     if (!sub || !t) return;
     const max = t.maxScore ?? 20;
-    let { score, feedback } = this.gradeForm();
-    if (score < 0) score = 0;
-    if (score > max) score = max;
+    const { score, feedback } = this.gradeForm();
+    if (score == null) {
+      this.gradeError.set(sub.status === 'GRADED' ? 'Escribe la nota, o usa «Quitar nota» para borrarla.' : 'Escribe la nota.');
+      return;
+    }
+    if (!Number.isFinite(score) || score < 0 || score > max) {
+      this.gradeError.set(`La nota debe estar entre 0 y ${max}.`);
+      return;
+    }
 
+    this.gradeError.set('');
     this.saving.set(true);
     this.teacherService
       .gradeStudentForTask(this.courseId(), this.taskId(), {
@@ -176,10 +183,29 @@ export class RevisarTareaComponent implements OnInit {
           this.saving.set(false);
         },
         error: (err) => {
-          this.error.set(err?.error?.error?.message ?? 'Error al guardar calificación');
+          this.gradeError.set(err?.error?.error?.message ?? 'No se pudo guardar la nota. Vuelve a intentarlo.');
           this.saving.set(false);
         }
       });
+  }
+
+  removeGrade() {
+    const sub = this.selectedSubmission();
+    if (!sub?.id || this.saving()) return;
+    if (!confirm(`¿Quitar la nota de ${this.getStudentName(sub)}? También se borra el comentario. Lo que entregó se conserva.`)) return;
+    this.gradeError.set('');
+    this.saving.set(true);
+    this.teacherService.deleteSubmissionGrade(this.courseId(), this.taskId(), sub.id).subscribe({
+      next: (updated) => {
+        this.submissions.update(list => list.map(s => (s.student.id === sub.student.id ? updated : s)));
+        this.closeGradeModal();
+        this.saving.set(false);
+      },
+      error: (err) => {
+        this.gradeError.set(err?.error?.error?.message ?? 'No se pudo quitar la nota. Vuelve a intentarlo.');
+        this.saving.set(false);
+      },
+    });
   }
 
   getStudentName(sub: TaskSubmission): string {
@@ -187,7 +213,7 @@ export class RevisarTareaComponent implements OnInit {
     return `${u.firstName} ${u.lastName}`.trim();
   }
 
-  updateGradeScore(value: number) {
+  updateGradeScore(value: number | null) {
     this.gradeForm.update(g => ({ ...g, score: value }));
   }
 

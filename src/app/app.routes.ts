@@ -257,8 +257,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin/anio-academico',
-        redirectTo: 'admin/configuracion',
-        pathMatch: 'full'
+        loadComponent: () => import('./pages/admin/anio-academico/anio-academico.component').then(m => m.AnioAcademicoComponent)
       },
       {
         path: 'admin/grados-secciones',

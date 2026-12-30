@@ -23,12 +23,12 @@ function montar(opts: { id?: string; sections?: unknown[]; assignments?: unknown
   // Como HttpClient: la petición no sale hasta que alguien se suscribe.
   const log = <T>(text: string, value: T): Observable<T> => defer(() => { calls.push(text); return of(value); });
   const admin = {
-    getTeachers: () => of({ data: [] }),
-    getCourses: () => of({ data: [] }),
+    getAllTeachers: () => of({ data: [] }),
+    getAllCourses: () => of({ data: [] }),
     getSections: () => of({ data: sections }),
     getAcademicYears: () => of([{ id: 'y25', status: 'CLOSED' }, { id: 'y26', status: 'ACTIVE' }]),
     getCourse: () => of({ id: 'c1', name: 'Matemática', code: 'MAT', level: 'Secundaria', grade: GRADO, schedule: [] }),
-    getTeacherAssignments: () => of({ data: opts.assignments ?? [] }),
+    getAllTeacherAssignments: () => of({ data: opts.assignments ?? [] }),
     updateCourse: () => log('guardar', { id: 'c1' }),
     createCourse: () => log('crear', { id: 'c1' }),
     createSection: (dto: { name: string; grade: string }) => log(`sección ${dto.name} ${dto.grade}`, { id: 'nueva' }),

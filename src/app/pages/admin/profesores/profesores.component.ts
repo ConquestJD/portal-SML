@@ -68,7 +68,7 @@ export class ProfesoresComponent implements OnInit {
 
   load() {
     this.loading.set(true);
-    this.adminService.getTeachers({ page: 1, pageSize: 100 }).subscribe({
+    this.adminService.getAllTeachers().subscribe({
       next: ({ data, meta }) => {
         this.profesores.set(data.map(p => this.withCourseCount(p)));
         this.total.set(meta?.total ?? data.length);

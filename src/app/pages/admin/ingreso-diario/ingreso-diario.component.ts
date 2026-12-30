@@ -91,7 +91,7 @@ export class IngresoDiarioComponent implements OnInit, OnDestroy {
     this.admin.getAcademicYears().subscribe({
       next: (years) => {
         const yearId = activeAcademicYear(years)?.id;
-        this.admin.getStudents({ pageSize: 500, academicYearId: yearId }).subscribe({
+        this.admin.getAllStudents({ academicYearId: yearId }).subscribe({
           next: ({ data }) => {
             this.students = (data ?? []).filter(
               (s) => s.enrollmentKind === 'active' || s.enrollmentKind === 'late',

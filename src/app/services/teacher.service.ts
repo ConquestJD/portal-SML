@@ -488,6 +488,15 @@ export class TeacherService {
       .pipe(map((r) => this.normalizeTaskSubmissionRow(r.data as Record<string, unknown>)));
   }
 
+  /** Quita nota y comentario; la entrega se conserva. Si la fila solo existía por la nota, vuelve con `id: null`. */
+  deleteSubmissionGrade(courseId: string, taskId: string, submissionId: string): Observable<TaskSubmission> {
+    return this.http
+      .delete<{ success: boolean; data: unknown }>(
+        `${this.url}/teacher/courses/${courseId}/tasks/${taskId}/submissions/${submissionId}/grade`,
+      )
+      .pipe(map((r) => this.normalizeTaskSubmissionRow(r.data as Record<string, unknown>)));
+  }
+
   gradeStudentForTask(
     courseId: string,
     taskId: string,
@@ -615,6 +624,9 @@ export class TeacherService {
       `${this.url}/teacher/courses/${courseId}/grades/${gradeId}`, dto
     ).pipe(map(r => r.data));
   }
+  deleteGrade(courseId: string, gradeId: string): Observable<unknown> {
+    return this.http.delete(`${this.url}/teacher/courses/${courseId}/grades/${gradeId}`);
+  }
   saveGradesBulk(
     courseId: string,
     dto: { periodId: string; records: { studentId: string; score: number; notes?: string }[] },
@@ -658,6 +670,9 @@ export class TeacherService {
     return this.http.post<{ success: boolean; data: TeacherExam }>(
       `${this.url}/teacher/courses/${courseId}/exams/${examId}/scores`, dto
     ).pipe(map(r => r.data));
+  }
+  deleteExamScore(courseId: string, examId: string, studentId: string): Observable<unknown> {
+    return this.http.delete(`${this.url}/teacher/courses/${courseId}/exams/${examId}/scores/${studentId}`);
   }
 
   // ─── MATERIALS ────────────────────────────────────────────────────────────

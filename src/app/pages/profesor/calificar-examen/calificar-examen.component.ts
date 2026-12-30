@@ -2,6 +2,8 @@ import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { concat, last } from 'rxjs';
+import { confirmScoreRemoval } from '../_utils/score-removal.util';
 import {
   TeacherExam,
   TeacherService,
@@ -61,7 +63,8 @@ export class CalificarExamenComponent implements OnInit {
     return Object.entries(this.draftScores()).some(([studentId, raw]) => {
       const saved = this.savedScore(studentId);
       const parsed = this.parseScore(raw, exam.maxScore);
-      if (raw.trim() === '') return false;
+      // Vaciar una nota guardada también es un cambio: al guardar se borra.
+      if (raw.trim() === '') return saved != null;
       return parsed !== saved;
     });
   });
@@ -155,9 +158,13 @@ export class CalificarExamenComponent implements OnInit {
     const exam = this.exam();
     if (!exam || this.saving()) return;
     const records: { studentId: string; score: number }[] = [];
+    const removed: ExamStudent[] = [];
     for (const student of this.students()) {
       const raw = this.periodInput(student.id).trim();
-      if (!raw) continue;
+      if (!raw) {
+        if (this.savedScore(student.id) != null) removed.push(student);
+        continue;
+      }
       const score = this.parseScore(raw, exam.maxScore);
       if (score == null) {
         this.error.set(`La nota debe estar entre 0 y ${exam.maxScore}.`);
@@ -165,17 +172,27 @@ export class CalificarExamenComponent implements OnInit {
       }
       records.push({ studentId: student.id, score });
     }
-    if (!records.length) {
+    if (!records.length && !removed.length) {
       this.error.set('Escribe al menos una nota para guardar.');
       return;
     }
+    if (!confirmScoreRemoval(removed.map(s => s.name))) return;
+
+    const cId = this.courseId();
+    // El último paso devuelve el examen completo, ya sin las notas borradas.
+    const steps = concat(
+      ...removed.map(s => this.teacherService.deleteExamScore(cId, exam.id, s.id)),
+      records.length
+        ? this.teacherService.saveExamScores(cId, exam.id, { records })
+        : this.teacherService.getExam(cId, exam.id),
+    );
 
     this.saving.set(true);
     this.error.set('');
     this.success.set('');
-    this.teacherService.saveExamScores(this.courseId(), exam.id, { records }).subscribe({
+    steps.pipe(last()).subscribe({
       next: (updated) => {
-        this.exam.set(updated);
+        this.exam.set(updated as TeacherExam);
         this.draftScores.set({});
         this.saving.set(false);
         this.success.set('Notas del examen guardadas.');
@@ -183,6 +200,8 @@ export class CalificarExamenComponent implements OnInit {
       error: (err) => {
         this.saving.set(false);
         this.error.set(this.extractHttpError(err));
+        // Parte pudo aplicarse: se vuelve a leer para no repetir lo que ya se borró.
+        if (removed.length) this.teacherService.getExam(cId, exam.id).subscribe({ next: (e) => this.exam.set(e), error: () => {} });
       },
     });
   }

@@ -187,7 +187,7 @@ export class CrearCursoComponent implements OnInit {
 
   ngOnInit() {
     this.subjectCatalog.load().subscribe();
-    this.adminService.getTeachers({ pageSize: 100 }).subscribe({
+    this.adminService.getAllTeachers().subscribe({
       next: ({ data }) => this.teachers.set(data),
       error: () => this.teachers.set([])
     });
@@ -288,7 +288,7 @@ export class CrearCursoComponent implements OnInit {
   loadCourse(id: string) {
     forkJoin({
       course: this.adminService.getCourse(id),
-      assignments: this.adminService.getTeacherAssignments({ page: 1, pageSize: 100 }),
+      assignments: this.adminService.getAllTeacherAssignments(),
       years: this.adminService.getAcademicYears(),
     }).subscribe({
       next: ({ course, assignments, years }) => {
@@ -401,10 +401,7 @@ export class CrearCursoComponent implements OnInit {
   }
 
   private loadExistingCourses(grade?: string) {
-    this.adminService.getCourses({
-      ...(grade ? { grade } : {}),
-      pageSize: 200,
-    }).subscribe({
+    this.adminService.getAllCourses(grade ? { grade } : {}).subscribe({
       next: ({ data }) => {
         if (!grade) {
           this.existingCourses.set(data);

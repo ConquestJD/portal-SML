@@ -9,6 +9,7 @@ import {
   AnnouncementService,
   AnnouncementAttachment,
 } from '../../../services/announcement.service';
+import { FileDownloadService } from '../../../services/file-download.service';
 import { pickLocalFiles } from '../_utils/pick-local-files';
 
 @Component({
@@ -23,6 +24,7 @@ export class CrearComunicadoComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly teacherService = inject(TeacherService);
   private readonly announcementService = inject(AnnouncementService);
+  private readonly downloads = inject(FileDownloadService);
 
   courseId = signal('');
   /** Id del comunicado si estamos editando; `null` en creación. */
@@ -215,11 +217,10 @@ export class CrearComunicadoComponent implements OnInit {
   openExistingAttachment(att: AnnouncementAttachment) {
     const aid = this.editingAnnouncementId();
     if (!aid || !att.id) return;
-    window.open(
-      this.announcementService.getDownloadUrl(aid, att.id),
-      '_blank',
-      'noopener,noreferrer',
-    );
+    this.error.set('');
+    this.downloads.save(this.announcementService.getDownloadUrl(aid, att.id), att.name).subscribe({
+      error: (err: Error) => this.error.set(err.message),
+    });
   }
 
   priorityLabel(): string {

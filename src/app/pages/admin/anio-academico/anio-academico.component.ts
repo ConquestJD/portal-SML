@@ -1,6 +1,7 @@
 import { Component, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   AdminService,
   AcademicYearItem,
@@ -11,13 +12,14 @@ import {
 @Component({
   selector: 'app-anio-academico',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './anio-academico.component.html',
   styleUrl: './anio-academico.component.css'
 })
 export class AnioAcademicoComponent implements OnInit {
   loading = signal(true);
   error = signal('');
+  saving = signal(false);
   showForm = signal(false);
   editId = signal('');
 
@@ -47,15 +49,37 @@ export class AnioAcademicoComponent implements OnInit {
   }
 
   save() {
+    if (this.saving()) return;
+    const data = this.formData();
+    if (!data.name.trim() || !data.startDate || !data.endDate) {
+      this.error.set('Completa el nombre y las dos fechas.');
+      return;
+    }
+    const wasActive = this.academicYears().some(y => y.id === this.editId() && this.statusKey(y.status) === 'active');
+    const active = this.statusKey(data.status ?? '') === 'active';
+    if (active && !wasActive && !confirm(`¿Activar ${data.name}? Los demás años se cerrarán y las matrículas nuevas serán de ${data.name}.`)) return;
+    if (wasActive && !active && !confirm('El colegio quedará sin año activo y no se podrán registrar alumnos hasta activar otro. ¿Continuar?')) return;
+
+    this.error.set('');
+    this.saving.set(true);
     const obs = this.editId()
-      ? this.adminService.updateAcademicYear(this.editId(), this.formData())
-      : this.adminService.createAcademicYear(this.formData());
-    obs.subscribe({ next: () => { this.showForm.set(false); this.editId.set(''); this.load(); } });
+      ? this.adminService.updateAcademicYear(this.editId(), data)
+      : this.adminService.createAcademicYear(data);
+    obs.subscribe({
+      next: () => { this.saving.set(false); this.cancelForm(); this.load(); },
+      error: (err) => {
+        this.saving.set(false);
+        this.error.set(err?.error?.error?.message ?? 'No se pudo guardar el año. Vuelve a intentarlo.');
+      },
+    });
   }
 
   editYear(y: AcademicYearItem) {
     this.editId.set(y.id);
-    this.formData.set({ name: y.name, startDate: y.startDate, endDate: y.endDate, status: y.status });
+    // El campo de fecha solo acepta AAAA-MM-DD; la API manda la fecha con hora.
+    this.formData.set({
+      name: y.name, startDate: y.startDate.slice(0, 10), endDate: y.endDate.slice(0, 10), status: y.status,
+    });
     this.showForm.set(true);
   }
 
