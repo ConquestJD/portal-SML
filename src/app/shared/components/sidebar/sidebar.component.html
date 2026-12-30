@@ -1,0 +1,129 @@
+@if (mobile()) {
+  <header class="bar" [attr.inert]="open() ? '' : null">
+    <button
+      #menuButton
+      type="button"
+      class="icon-button"
+      (click)="toggled.emit()"
+      [attr.aria-expanded]="open()"
+      aria-controls="menu-lateral"
+      [attr.aria-label]="pendingTotal() ? 'Abrir menú, ' + pendingTotal() + ' pendientes' : 'Abrir menú'"
+    >
+      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs['menu']" /></svg>
+      @if (pendingTotal()) {
+        <span class="count" aria-hidden="true">{{ badges.formatCount(pendingTotal()) }}</span>
+      }
+    </button>
+    <a class="bar__brand" [routerLink]="homeRoute()">
+      <img src="/images/login/escudo-sml-400.webp" alt="" width="400" height="487" />
+      <span>Santa María Laura</span>
+    </a>
+  </header>
+
+  @if (open()) {
+    <div class="veil" (click)="closed.emit()"></div>
+  }
+}
+
+<aside
+  #panel
+  id="menu-lateral"
+  class="side"
+  [class.side--rail]="collapsed()"
+  [class.side--drawer]="mobile()"
+  [class.side--open]="open()"
+  [attr.inert]="mobile() && !open() ? '' : null"
+  [attr.role]="mobile() ? 'dialog' : null"
+  [attr.aria-modal]="mobile() ? 'true' : null"
+  [attr.aria-label]="mobile() ? 'Menú' : null"
+  (keydown.escape)="mobile() && closed.emit()"
+  (keydown.tab)="keepFocusInside($event)"
+  (keydown.shift.tab)="keepFocusInside($event)"
+>
+  <div class="side__head">
+    <a class="brand" [routerLink]="homeRoute()" (click)="closed.emit()">
+      <img class="brand__crest" src="/images/login/escudo-sml-400.webp" alt="" width="400" height="487" />
+      <span class="brand__name"><span class="brand__kind">Colegio</span> Santa María Laura</span>
+    </a>
+    @if (mobile()) {
+      <button #closeButton type="button" class="icon-button" (click)="closed.emit()" aria-label="Cerrar menú">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs['x']" /></svg>
+      </button>
+    } @else {
+      <button
+        type="button"
+        class="fold"
+        (click)="hideTip(); toggled.emit()"
+        [attr.aria-expanded]="!collapsed()"
+        [attr.aria-label]="collapsed() ? 'Mostrar el menú completo' : 'Contraer el menú'"
+        [title]="collapsed() ? 'Mostrar el menú completo' : 'Contraer el menú'"
+        aria-controls="menu-lateral"
+      >
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs['chevrons-left']" /></svg>
+      </button>
+    }
+  </div>
+
+  <nav class="menu" aria-label="Navegación principal" (scroll)="hideTip()">
+    @for (group of groups(); track group.label; let g = $index) {
+      <div class="menu__group">
+        <p class="menu__label" [id]="'menu-grupo-' + g">{{ group.label }}</p>
+        <ul class="menu__list" [attr.aria-labelledby]="'menu-grupo-' + g">
+          @for (item of group.items; track item.path) {
+            @let pending = badges.badgeForPath(item.path);
+            <li>
+              <a
+                class="row"
+                [routerLink]="item.path"
+                routerLinkActive="row--here"
+                [routerLinkActiveOptions]="{ exact: item.exact !== false }"
+                ariaCurrentWhenActive="page"
+                (click)="closed.emit()"
+                (mouseenter)="showTip($event, pending ? item.label + ' (' + pending + ')' : item.label)"
+                (mouseleave)="hideTip()"
+                (focus)="showTip($event, pending ? item.label + ' (' + pending + ')' : item.label)"
+                (blur)="hideTip()"
+              >
+                <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs[item.icon]" /></svg>
+                <span class="row__name">{{ item.label }}</span>
+                @if (pending) {
+                  <span class="count">{{ badges.formatCount(pending) }}<span class="count__unit"> pendientes</span></span>
+                }
+              </a>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  </nav>
+
+  <div class="account">
+    <div class="account__who">
+      @if (photo()) {
+        <img class="account__face" [src]="photo()" alt="" />
+      } @else {
+        <span class="account__face" aria-hidden="true">{{ initials() }}</span>
+      }
+      <span class="account__text">
+        <span class="account__name">{{ userName() }}</span>
+        <span class="account__role">{{ roleLabel() }}</span>
+      </span>
+    </div>
+    <button
+      type="button"
+      class="row"
+      (click)="signedOut.emit()"
+      (mouseenter)="showTip($event, 'Cerrar sesión')"
+      (mouseleave)="hideTip()"
+      (focus)="showTip($event, 'Cerrar sesión')"
+      (blur)="hideTip()"
+    >
+      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs['log-out']" /></svg>
+      <span class="row__name">Cerrar sesión</span>
+    </button>
+  </div>
+</aside>
+
+@if (collapsed() && tip(); as shown) {
+  <span class="tip" [style.top.px]="shown.top" aria-hidden="true">{{ shown.text }}</span>
+}

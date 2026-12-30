@@ -1,0 +1,294 @@
+/* ═══════════════════════════════════════════════════════════════════
+   TEMA SML (propuesta 2027)
+   Colores, fuentes y controles para el rediseño del portal.
+   Todo lleva el prefijo "sml-": no cambia ninguna pantalla que no lo use.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Fuente propia (licencia SIL OFL, ver /fonts/hanken-grotesk-OFL.txt).
+   El navegador solo la descarga en las pantallas que la usan. */
+@font-face {
+  font-family: 'Hanken Grotesk';
+  src: url('/fonts/hanken-grotesk-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  /* Institucionales: los mismos azul y rojo de siempre */
+  --sml-blue: #003366;
+  --sml-blue-deep: #00203f;
+  --sml-blue-night: #00182f;
+  --sml-blue-crest: #0c4474; /* azul de la cruz del escudo */
+  --sml-blue-wash: #edf2f8;
+  --sml-on-blue: #dce7f2; /* texto sobre azul: 10:1 o más */
+  --sml-on-blue-soft: #a9c0d9; /* texto secundario sobre azul: 6:1 o más */
+  --sml-red: #b91c2c;
+  --sml-red-crest: #c00000; /* rojo del campo del escudo */
+  --sml-red-wash: #fcf0f1;
+
+  /* Neutros con un punto de azul. Contraste sobre blanco entre paréntesis */
+  --sml-ink: #0d1b2c; /* 17:1 */
+  --sml-ink-soft: #44556a; /* 7:1 */
+  --sml-ink-hint: #5f6f83; /* 5:1 */
+  --sml-line: #dbe2ea;
+  --sml-line-control: #7d8da1; /* 3:1, borde de campos */
+  --sml-paper: #ffffff;
+
+  /* Tipografía: una sola familia. Títulos en 600 y con las letras algo más juntas */
+  --sml-font: 'Hanken Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --sml-title-weight: 600;
+  --sml-title-spacing: -0.03em;
+
+  /* Forma y movimiento */
+  --sml-radius: 4px;
+  --sml-control-height: 3.25rem;
+  --sml-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── Campo de formulario ─────────────────────────────────────────── */
+/* El error va al lado de la etiqueta: al aparecer no empuja el resto de la página */
+.sml-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 0.75rem;
+}
+
+.sml-field__label {
+  margin-bottom: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--sml-ink);
+}
+
+.sml-field__control {
+  position: relative;
+  flex: 0 0 100%;
+  order: 1;
+}
+
+.sml-input {
+  width: 100%;
+  height: var(--sml-control-height);
+  padding: 0 1rem;
+  border: 1px solid var(--sml-line-control);
+  border-radius: var(--sml-radius);
+  background: var(--sml-paper);
+  font: 400 1rem/1.4 var(--sml-font);
+  color: var(--sml-ink);
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+
+.sml-input::placeholder {
+  color: var(--sml-ink-hint);
+  opacity: 1;
+}
+
+.sml-input:hover:not(:disabled) {
+  border-color: var(--sml-blue);
+}
+
+.sml-input:focus,
+.sml-input:focus-visible {
+  border-color: var(--sml-blue);
+  border-radius: var(--sml-radius);
+  outline: 2px solid var(--sml-blue);
+  outline-offset: 0;
+}
+
+.sml-input:disabled {
+  background: var(--sml-blue-wash);
+  border-color: var(--sml-line);
+  color: var(--sml-ink-soft);
+  cursor: not-allowed;
+}
+
+.sml-input[aria-invalid='true'] {
+  border-color: var(--sml-red);
+  box-shadow: inset 0 0 0 1px var(--sml-red);
+}
+
+.sml-input[aria-invalid='true']:focus {
+  outline-color: var(--sml-red);
+}
+
+/* El navegador pinta de amarillo o celeste los datos guardados: se mantiene blanco */
+.sml-input:-webkit-autofill,
+.sml-input:-webkit-autofill:hover,
+.sml-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--sml-ink);
+  box-shadow: inset 0 0 0 100px var(--sml-paper);
+}
+
+.sml-field__error {
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--sml-red);
+}
+
+/* Botón de icono dentro de un campo (mostrar u ocultar contraseña) */
+.sml-input--with-action {
+  padding-right: 3.5rem;
+}
+
+.sml-field__action {
+  position: absolute;
+  top: 50%;
+  right: 0.3125rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: var(--sml-radius);
+  background: none;
+  color: var(--sml-ink-soft);
+  cursor: pointer;
+}
+
+.sml-field__action:hover:not(:disabled) {
+  color: var(--sml-blue);
+  background: var(--sml-blue-wash);
+}
+
+.sml-field__action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Casilla ─────────────────────────────────────────────────────── */
+.sml-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  font-size: 0.9375rem;
+  color: var(--sml-ink);
+  cursor: pointer;
+}
+
+.sml-check input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--sml-blue);
+  cursor: inherit;
+}
+
+/* ── Botón principal ─────────────────────────────────────────────── */
+.sml-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: var(--sml-control-height);
+  padding: 0.5rem 1.75rem;
+  border: 0;
+  border-radius: var(--sml-radius);
+  background: var(--sml-blue);
+  font: 600 1.0625rem/1.2 var(--sml-font);
+  color: #fff;
+  cursor: pointer;
+  transition: background-color 0.16s;
+}
+
+.sml-button:hover:not(:disabled) {
+  background: var(--sml-blue-crest);
+}
+
+.sml-button:active:not(:disabled) {
+  background: var(--sml-blue-deep);
+}
+
+.sml-button:disabled {
+  cursor: progress;
+}
+
+.sml-button--block {
+  width: 100%;
+}
+
+.sml-button__spinner {
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 2px solid rgb(255 255 255 / 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: sml-spin 0.7s linear infinite;
+}
+
+@keyframes sml-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ── Enlace de texto (también sirve en un <button>) ──────────────── */
+.sml-link {
+  min-height: 2.75rem;
+  border: 0;
+  background: none;
+  font: 500 0.9375rem/1.4 var(--sml-font);
+  color: var(--sml-blue);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.sml-link:hover {
+  color: var(--sml-red);
+}
+
+/* ── Avisos ──────────────────────────────────────────────────────── */
+.sml-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid currentColor;
+  border-radius: var(--sml-radius);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.sml-notice svg {
+  flex: none;
+  margin-top: 0.0625rem;
+}
+
+.sml-notice--error {
+  background: var(--sml-red-wash);
+  color: var(--sml-red);
+}
+
+.sml-notice--info {
+  background: var(--sml-blue-wash);
+  color: var(--sml-blue);
+}
+
+/* ── Foco visible con teclado ────────────────────────────────────── */
+.sml-button:focus-visible,
+.sml-link:focus-visible,
+.sml-field__action:focus-visible,
+.sml-check input:focus-visible {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: 3px;
+  border-radius: var(--sml-radius);
+}
+
+.sml-field__action:focus-visible {
+  outline-offset: -4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Sin giro: el texto "Ingresando…" ya comunica la espera */
+  .sml-button__spinner {
+    display: none;
+  }
+}

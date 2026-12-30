@@ -1,0 +1,526 @@
+/* Menú lateral. Azul noche con la laguna Uspaccocha del ingreso asomando al fondo.
+   Iconos, escudo contraído y foto de la persona comparten un eje: al contraer el menú nada
+   se mueve de sitio, solo se pliega la parte de los textos. */
+
+:host {
+  --side-width: 280px; /* 280 y 76 son los márgenes que reserva main-layout */
+  --side-rail: 76px;
+  --side-axis: calc(var(--side-rail) / 2);
+  --side-icon: calc(var(--side-axis) - 0.625rem);
+  --side-text: 4rem;
+  --side-move: 0.3s cubic-bezier(0.4, 0, 0.2, 1); /* igual que main-layout: página y menú van juntos */
+
+  /* Se ajustan al alto de la ventana: desde 620px caben las once opciones sin deslizar */
+  --head: clamp(5.25rem, 23dvh - 3.7rem, 9.25rem);
+  --row: clamp(1.8125rem, 4.5dvh, 2.5rem);
+  --crest: max(2.75rem, var(--head) * 0.446);
+
+  font-family: var(--sml-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+.side {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 1000;
+  width: var(--side-width);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--sml-blue-night);
+  color: var(--sml-on-blue);
+  transition: width var(--side-move);
+}
+
+/* La foto tiene ancho fijo para que no se corra al contraer el menú.
+   Dominio público, Peter Stewart: https://commons.wikimedia.org/wiki/File:Uspaccocha_nevado.jpg */
+.side::before {
+  content: '';
+  position: absolute;
+  inset: 40% auto 0 0;
+  z-index: -1;
+  width: var(--side-width);
+  background:
+    linear-gradient(
+      rgb(0 24 47),
+      rgb(0 26 50 / 0.86) 43%,
+      rgb(0 26 50 / 0.74) 73%,
+      rgb(0 20 40 / 0.92)
+    ),
+    url('/images/login/laguna-uspaccocha-1200.webp') 40% 100% / cover;
+}
+
+.side--rail {
+  width: var(--side-rail);
+}
+
+.brand__name,
+.menu__label,
+.row__name,
+.account__text {
+  transition: opacity 0.15s;
+}
+
+/* Siguen ahí para quien usa lector de pantalla */
+.side--rail :is(.brand__name, .menu__label, .row__name, .account__text) {
+  opacity: 0;
+}
+
+/* ── Escudo y nombre ────────────────────────────────────────────── */
+.side__head {
+  position: relative;
+  flex: none;
+  height: var(--head);
+}
+
+.brand {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  text-decoration: none;
+}
+
+.brand__crest {
+  position: absolute;
+  top: calc((var(--head) - var(--crest) * 1.2175) / 2 + 0.125rem);
+  left: calc(var(--side-icon) - 0.125rem);
+  width: var(--crest);
+  height: auto;
+  transition: top var(--side-move), left var(--side-move), width var(--side-move);
+}
+
+.side--rail .brand__crest {
+  --small: max(2.125rem, var(--head) * 0.3);
+  top: calc(var(--head) * 0.28 - 1.1875rem);
+  left: calc(var(--side-axis) - var(--small) / 2);
+  width: var(--small);
+}
+
+.brand__name {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--side-icon) + var(--crest) + 0.875rem);
+  width: 8.25rem;
+  transform: translateY(-50%);
+  font-size: clamp(1.125rem, var(--head) * 0.152, 1.375rem);
+  font-weight: var(--sml-title-weight);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+.brand__kind {
+  display: block;
+  margin-bottom: 0.1875rem;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--sml-on-blue-soft);
+}
+
+/* ── Opciones ───────────────────────────────────────────────────── */
+.menu {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.125rem 0 0.375rem;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.3) transparent;
+}
+
+.menu__label {
+  margin: 0;
+  padding: clamp(0.25rem, 4.6dvh - 1.6875rem, 1.125rem) 0 0.1875rem var(--side-icon);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+  color: var(--sml-on-blue-soft);
+  white-space: nowrap;
+}
+
+/* La portada va sola: su rótulo solo hace falta al leer en voz alta */
+.menu__group:first-child .menu__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Lo personal se queda abajo, junto a la cuenta */
+.menu__group:last-child {
+  margin-top: auto;
+}
+
+.menu__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--row);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--side-text) - var(--side-icon) - 1.25rem);
+  padding: 0 0 0 var(--side-icon);
+  overflow: hidden;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--sml-on-blue);
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.glyph {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.row .glyph {
+  color: var(--sml-on-blue-soft);
+}
+
+.row:hover {
+  background: rgb(255 255 255 / 0.07);
+  color: #fff;
+}
+
+.row:hover .glyph {
+  color: #fff;
+}
+
+.row--here {
+  color: #fff;
+  font-weight: 700;
+}
+
+.row--here .glyph {
+  color: #fff;
+  stroke-width: 2.25;
+}
+
+/* Pendientes: un número junto al nombre, un punto sobre el icono si el menú está contraído */
+.count {
+  box-sizing: border-box;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  margin-left: auto;
+  margin-right: 1rem;
+  padding: 0 0.375rem;
+  border-radius: 1rem;
+  background: var(--sml-red);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.375rem;
+  text-align: center;
+}
+
+.count__unit {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.side--rail .count {
+  position: absolute;
+  top: calc(50% - 0.8125rem);
+  left: calc(var(--side-axis) + 0.25rem);
+  min-width: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #e0394a; /* algo más claro: aquí el punto tiene que verse solo, 4:1 */
+  box-shadow: 0 0 0 2px var(--sml-blue-night);
+  color: transparent;
+}
+
+.icon-button .count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  padding: 0 0.25rem;
+  line-height: 1.25rem;
+}
+
+/* Contraído no se ve el nombre: la opción abierta se marca con un fondo */
+.side--rail .row--here {
+  background: rgb(255 255 255 / 0.14);
+}
+
+/* ── Cuenta ─────────────────────────────────────────────────────── */
+.account {
+  flex: none;
+  padding: 0.625rem 0;
+}
+
+.account__who {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.1875rem;
+  padding-left: calc(var(--side-axis) - 1.125rem);
+  white-space: nowrap;
+}
+
+.account__face {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sml-paper);
+  color: var(--sml-blue);
+  font-size: 0.875rem;
+  font-weight: 700;
+  object-fit: cover;
+}
+
+.account__text {
+  min-width: 0;
+  display: grid;
+  padding-right: 0.75rem;
+}
+
+.account__name,
+.account__role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account__name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #fff;
+}
+
+.account__role {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--sml-on-blue-soft);
+}
+
+.account .row {
+  font-size: 0.9375rem;
+}
+
+/* ── Contraer (computadora) ─────────────────────────────────────── */
+.fold {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sml-radius);
+  background: none;
+  color: var(--sml-on-blue-soft);
+  cursor: pointer;
+  animation: fold-full 0.3s;
+}
+
+.fold:hover {
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+
+/* Contraído, el botón baja y queda debajo del escudo */
+.side--rail .fold {
+  top: auto;
+  right: auto;
+  bottom: calc(var(--head) * 0.125 - 0.4375rem);
+  left: calc(var(--side-axis) - 0.875rem);
+  animation-name: fold-rail;
+}
+
+.side--rail .fold .glyph {
+  transform: rotate(180deg);
+}
+
+@keyframes fold-full {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fold-rail {
+  from {
+    opacity: 0;
+  }
+}
+
+.tip {
+  position: fixed;
+  left: calc(var(--side-rail) + 0.5rem);
+  z-index: 1001;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--sml-radius);
+  background: var(--sml-blue-night);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* ── Tableta y celular ──────────────────────────────────────────── */
+.bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1001;
+  box-sizing: border-box;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 0.5rem;
+  background: var(--sml-blue-night);
+}
+
+.bar__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: var(--sml-radius);
+  color: #fff;
+  font-size: 1.125rem;
+  font-weight: var(--sml-title-weight);
+  letter-spacing: -0.015em;
+  text-decoration: none;
+}
+
+.bar__brand img {
+  width: 2rem;
+  height: auto;
+}
+
+.icon-button {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--sml-radius);
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+
+.icon-button .glyph {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.side__head .icon-button {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+}
+
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 1002;
+  background: rgb(0 20 40 / 0.6);
+  animation: veil 0.2s;
+}
+
+@keyframes veil {
+  from {
+    opacity: 0;
+  }
+}
+
+.side--drawer {
+  --side-width: min(19rem, calc(100vw - 3rem));
+  --head: 7.5rem;
+  --row: 2.75rem;
+  z-index: 1003;
+  transform: translateX(-100%);
+  transition: transform 0.32s var(--sml-ease);
+}
+
+.side--open {
+  transform: none;
+}
+
+.side--drawer .menu__label {
+  padding-top: 0.375rem;
+}
+
+/* ── Teclado y movimiento ───────────────────────────────────────── */
+.row:focus-visible {
+  border-radius: 0.5rem;
+  color: #fff;
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+
+.brand:focus-visible {
+  outline: none;
+}
+
+.brand:focus-visible .brand__crest {
+  border-radius: var(--sml-radius);
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
+.fold:focus-visible,
+.bar__brand:focus-visible,
+.icon-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side,
+  .side--drawer,
+  .brand__crest,
+  .brand__name,
+  .menu__label,
+  .row__name,
+  .account__text,
+  .fold,
+  .veil {
+    animation: none;
+    transition: none;
+  }
+}
