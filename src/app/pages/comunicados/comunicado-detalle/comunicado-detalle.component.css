@@ -139,6 +139,8 @@
 
 .file-list li:last-child { border-bottom: none; }
 
+.file-error { margin: 0 0 .75rem; font-size: .88rem; color: var(--crimson); }
+
 .file-list__name {
   font-size: .9rem; font-weight: 500; color: var(--ink);
   min-width: 0;

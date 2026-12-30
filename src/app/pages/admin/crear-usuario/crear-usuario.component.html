@@ -61,7 +61,6 @@
                     maxlength="16"
                     [ngModel]="formData().dni"
                     (ngModelChange)="onDniInput($event)"
-                    [disabled]="isEditMode()"
                     placeholder="45678901"
                     required
                   />
@@ -129,6 +128,7 @@
                     class="stu-input"
                     [ngModel]="formData().level"
                     (ngModelChange)="onLevelChange($event)"
+                    [disabled]="gradeLocked()"
                     required
                   >
                     <option value="">Seleccionar nivel</option>
@@ -148,7 +148,7 @@
                     class="stu-input"
                     [ngModel]="formData().grade"
                     (ngModelChange)="update('grade', $event)"
-                    [disabled]="!formData().level"
+                    [disabled]="gradeLocked() || !formData().level"
                     required
                   >
                     <option value="">{{ formData().level ? 'Seleccionar grado' : 'Elige un nivel primero' }}</option>
@@ -157,6 +157,9 @@
                     }
                   </select>
                 </div>
+                @if (gradeLocked()) {
+                  <span class="stu-hint stu-field--wide">Ya está matriculado este año: el grado sale de su matrícula y no se cambia desde aquí.</span>
+                }
               </div>
             </section>
 
@@ -193,8 +196,12 @@
                         class="stu-input"
                         [ngModel]="formData().email"
                         (ngModelChange)="update('email', $event)"
+                        [disabled]="isEditMode()"
                         placeholder="correo@ejemplo.com"
                       />
+                      @if (isEditMode()) {
+                        <span class="stu-hint">El correo del alumno solo se define al crearlo</span>
+                      }
                     </div>
                     <div class="stu-field">
                       <label class="stu-label" for="phone">Teléfono</label>
@@ -205,17 +212,6 @@
                         class="stu-input"
                         [ngModel]="formData().phone"
                         (ngModelChange)="update('phone', $event)"
-                      />
-                    </div>
-                    <div class="stu-field">
-                      <label class="stu-label" for="emergencyPhone">Teléfono de emergencia</label>
-                      <input
-                        type="tel"
-                        id="emergencyPhone"
-                        name="emergencyPhone"
-                        class="stu-input"
-                        [ngModel]="formData().emergencyPhone"
-                        (ngModelChange)="update('emergencyPhone', $event)"
                       />
                     </div>
                     <div class="stu-field">
@@ -261,7 +257,7 @@
 
             <div class="stu-actions">
               <a [routerLink]="strategy().listPath" class="adm-btn cu-btn--body">Cancelar</a>
-              <button type="submit" class="adm-btn adm-btn--solid stu-submit" [disabled]="isLoading()">
+              <button type="submit" class="adm-btn adm-btn--solid stu-submit" [disabled]="!canSubmit()">
                 @if (isLoading()) { Guardando… }
                 @else if (isEditMode()) { Guardar cambios }
                 @else { Crear alumno }
@@ -284,7 +280,9 @@
                     <h3 class="stu-cred__title">{{ asideFullName() || 'Nueva matrícula' }}</h3>
                   </div>
                 </div>
-                <p class="stu-cred__text">El código se asigna al guardar. La contraseña temporal aparece al terminar.</p>
+                <p class="stu-cred__text">
+                  {{ isEditMode() ? 'Para darle una contraseña nueva usa el botón «Resetear contraseña».' : 'El código se asigna al guardar. La contraseña temporal aparece al terminar.' }}
+                </p>
                 <dl class="stu-cred__list">
                   <div>
                     <dt>Usuario</dt>
@@ -418,7 +416,7 @@
                   <span class="stu-step" aria-hidden="true">2</span>
                   <div>
                     <h2 id="tea-access-title" class="stu-block__title">Acceso</h2>
-                    <p class="stu-block__lead">Deja la contraseña vacía si no quieres cambiarla</p>
+                    <p class="stu-block__lead">Decide si esta cuenta puede entrar al portal</p>
                   </div>
                 </header>
                 <div class="stu-grid">
@@ -434,18 +432,20 @@
                     <span class="stu-hint">El docente entra con su correo</span>
                   </div>
                   <div class="stu-field">
-                    <label class="stu-label" for="tea-password">Nueva contraseña</label>
-                    <input
-                      type="password"
-                      id="tea-password"
+                    <label class="stu-label" for="tea-status">Estado de la cuenta</label>
+                    <select
+                      id="tea-status"
+                      name="status"
                       class="stu-input"
-                      [ngModel]="formData().password"
-                      (ngModelChange)="update('password', $event)"
-                      name="newPassword"
-                      [attr.minlength]="MIN_PASSWORD_LENGTH"
-                      autocomplete="new-password"
-                    />
-                    <span class="stu-hint">Mínimo {{ MIN_PASSWORD_LENGTH }} caracteres</span>
+                      [ngModel]="formData().status"
+                      (ngModelChange)="update('status', $event)"
+                      [disabled]="isOwnAccount()"
+                    >
+                      <option value="ACTIVE">Activa</option>
+                      <option value="SUSPENDED">Suspendida</option>
+                      <option value="INACTIVE">Inactiva</option>
+                    </select>
+                    <span class="stu-hint">{{ isOwnAccount() ? 'No puedes cambiar el estado de tu propia cuenta' : 'Suspendida o inactiva no puede entrar al portal' }}</span>
                   </div>
                 </div>
               </section>
@@ -516,7 +516,7 @@
 
             <div class="stu-actions">
               <a [routerLink]="strategy().listPath" class="adm-btn cu-btn--body">Cancelar</a>
-              <button type="submit" class="adm-btn adm-btn--solid stu-submit" [disabled]="isLoading()">
+              <button type="submit" class="adm-btn adm-btn--solid stu-submit" [disabled]="!canSubmit()">
                 @if (isLoading()) { Guardando… }
                 @else if (isEditMode()) { Guardar cambios }
                 @else { Crear profesor }
@@ -539,7 +539,9 @@
                     <h3 class="stu-cred__title">{{ asideFullName() || 'Nuevo docente' }}</h3>
                   </div>
                 </div>
-                <p class="stu-cred__text">Entra con su correo. La contraseña temporal aparece al terminar.</p>
+                <p class="stu-cred__text">
+                  {{ isEditMode() ? 'Entra con su correo. Para darle una contraseña nueva usa el botón «Resetear contraseña».' : 'Entra con su correo. La contraseña temporal aparece al terminar.' }}
+                </p>
                 <dl class="stu-cred__list">
                   <div>
                     <dt>Usuario</dt>
@@ -547,7 +549,7 @@
                   </div>
                   <div>
                     <dt>Contraseña</dt>
-                    <dd>{{ isEditMode() ? 'Sin cambios salvo que la escribas' : 'Se genera al guardar' }}</dd>
+                    <dd>{{ isEditMode() ? 'Sin cambios' : 'Se genera al guardar' }}</dd>
                   </div>
                 </dl>
               </div>
@@ -657,10 +659,11 @@
                     class="stu-input"
                     [ngModel]="formData().email"
                     (ngModelChange)="update('email', $event)"
+                    [disabled]="isEditMode() && isAdminForm()"
                     placeholder="ana.garcia@correo.com"
                     required
                   />
-                  <span class="stu-hint">Será el usuario de acceso al portal</span>
+                  <span class="stu-hint">{{ isEditMode() && isAdminForm() ? 'El correo de un administrador solo se define al crearlo' : 'Será el usuario de acceso al portal' }}</span>
                   @if (emailError()) {
                     <span class="stu-error">{{ emailError() }}</span>
                   }
@@ -674,7 +677,7 @@
                   <span class="stu-step" aria-hidden="true">2</span>
                   <div>
                     <h2 id="cred-access-title" class="stu-block__title">Acceso</h2>
-                    <p class="stu-block__lead">Deja la contraseña vacía si no quieres cambiarla</p>
+                    <p class="stu-block__lead">Decide si esta cuenta puede entrar al portal</p>
                   </div>
                 </header>
                 <div class="stu-grid">
@@ -690,18 +693,20 @@
                     <span class="stu-hint">Entra con su correo</span>
                   </div>
                   <div class="stu-field">
-                    <label class="stu-label" for="cred-password">Nueva contraseña</label>
-                    <input
-                      type="password"
-                      id="cred-password"
+                    <label class="stu-label" for="cred-status">Estado de la cuenta</label>
+                    <select
+                      id="cred-status"
+                      name="status"
                       class="stu-input"
-                      [ngModel]="formData().password"
-                      (ngModelChange)="update('password', $event)"
-                      name="newPassword"
-                      [attr.minlength]="MIN_PASSWORD_LENGTH"
-                      autocomplete="new-password"
-                    />
-                    <span class="stu-hint">Mínimo {{ MIN_PASSWORD_LENGTH }} caracteres</span>
+                      [ngModel]="formData().status"
+                      (ngModelChange)="update('status', $event)"
+                      [disabled]="isOwnAccount()"
+                    >
+                      <option value="ACTIVE">Activa</option>
+                      <option value="SUSPENDED">Suspendida</option>
+                      <option value="INACTIVE">Inactiva</option>
+                    </select>
+                    <span class="stu-hint">{{ isOwnAccount() ? 'No puedes cambiar el estado de tu propia cuenta' : 'Suspendida o inactiva no puede entrar al portal' }}</span>
                   </div>
                 </div>
               </section>
@@ -723,7 +728,7 @@
                     } @else if (isParentForm()) {
                       Teléfono, relación y ocupación
                     } @else {
-                      Teléfono y dirección
+                      Teléfono
                     }
                   </span>
                 </span>
@@ -771,19 +776,6 @@
                         />
                       </div>
                     }
-                    @if (isAdminForm()) {
-                      <div class="stu-field stu-field--wide">
-                        <label class="stu-label" for="cred-address">Dirección</label>
-                        <input
-                          type="text"
-                          id="cred-address"
-                          name="address"
-                          class="stu-input"
-                          [ngModel]="formData().address"
-                          (ngModelChange)="update('address', $event)"
-                        />
-                      </div>
-                    }
                   </div>
                 </div>
               }
@@ -791,7 +783,7 @@
 
             <div class="stu-actions">
               <a [routerLink]="strategy().listPath" class="adm-btn cu-btn--body">Cancelar</a>
-              <button type="submit" class="adm-btn adm-btn--solid stu-submit" [disabled]="isLoading()">
+              <button type="submit" class="adm-btn adm-btn--solid stu-submit" [disabled]="!canSubmit()">
                 @if (isLoading()) { Guardando… }
                 @else if (isEditMode()) { Guardar cambios }
                 @else if (isParentForm()) { Crear apoderado }
@@ -815,7 +807,9 @@
                     <h3 class="stu-cred__title">{{ asideFullName() || (isParentForm() ? 'Nuevo apoderado' : 'Nuevo administrador') }}</h3>
                   </div>
                 </div>
-                <p class="stu-cred__text">Entra con su correo. La contraseña temporal aparece al terminar.</p>
+                <p class="stu-cred__text">
+                  {{ isEditMode() ? 'Entra con su correo. Para darle una contraseña nueva usa el botón «Resetear contraseña».' : 'Entra con su correo. La contraseña temporal aparece al terminar.' }}
+                </p>
                 <dl class="stu-cred__list">
                   <div>
                     <dt>Usuario</dt>
@@ -823,7 +817,7 @@
                   </div>
                   <div>
                     <dt>Contraseña</dt>
-                    <dd>{{ isEditMode() ? 'Sin cambios salvo que la escribas' : 'Se genera al guardar' }}</dd>
+                    <dd>{{ isEditMode() ? 'Sin cambios' : 'Se genera al guardar' }}</dd>
                   </div>
                 </dl>
               </div>

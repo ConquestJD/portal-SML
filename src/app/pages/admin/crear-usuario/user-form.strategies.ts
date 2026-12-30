@@ -60,6 +60,11 @@ export function usernameFromDni(dni: string): string {
   return (dni || '').replace(/\D/g, '');
 }
 
+/** El formulario maneja `primaria`; la API guarda `Primaria`. */
+export function levelForApi(level: string): string | undefined {
+  return level ? level.charAt(0).toUpperCase() + level.slice(1) : undefined;
+}
+
 /** Ejemplo de código de acceso de alumno: s + año + correlativo (s2026001). */
 export function studentAccessCodeExample(year = new Date().getFullYear()): string {
   return `s${year}001`;
@@ -91,7 +96,7 @@ export const STUDENT_STRATEGY: UserFormStrategy = {
   singular: roleSingularLabel('student'),
   subtitle: 'Información académica y personal del estudiante',
   /** Campos médicos y código de estudiante se omiten del alta a pedido del colegio. */
-  roleFields: ['level', 'grade', 'birthDate', 'gender', 'dni', 'emergencyPhone', 'address'],
+  roleFields: ['level', 'grade', 'birthDate', 'gender', 'dni', 'address'],
   /** En alta la contraseña temporal la genera el backend. En edición solo si se escribe una nueva. */
   requiresCredentials: (d, isEditMode) => isEditMode ? !!d.password : false,
   buildCreateDto: (d) => ({
@@ -104,7 +109,7 @@ export const STUDENT_STRATEGY: UserFormStrategy = {
     address: d.address || undefined,
     dni: usernameFromDni(d.dni) || d.dni,
     grade: d.grade || undefined,
-    level: d.level ? (d.level.charAt(0).toUpperCase() + d.level.slice(1)) : undefined,
+    level: levelForApi(d.level),
   }),
   create: (svc, dto) => svc.createStudent(dto as never),
   successMessage: 'Estudiante creado correctamente',
@@ -166,7 +171,7 @@ export const ADMIN_STRATEGY: UserFormStrategy = {
   listLabel: roleListLabel('admin'),
   singular: roleSingularLabel('admin'),
   subtitle: 'Cuenta de administrador del sistema',
-  roleFields: ['dni', 'address'],
+  roleFields: ['dni'],
   requiresCredentials: (_d, isEditMode) => isEditMode ? !!_d.password : false,
   buildCreateDto: (d) => ({
     email: d.email.trim(),

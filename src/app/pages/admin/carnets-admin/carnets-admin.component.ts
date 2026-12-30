@@ -46,7 +46,7 @@ export class CarnetsAdminComponent implements OnInit {
   constructor(private admin: AdminService) {}
 
   ngOnInit() {
-    this.loadAll(1, []);
+    this.load();
   }
 
   @HostListener('document:keydown.escape')
@@ -54,15 +54,10 @@ export class CarnetsAdminComponent implements OnInit {
     if (this.preview()) this.closePreview();
   }
 
-  private loadAll(page: number, acc: StudentItem[]) {
-    this.admin.getStudents({ page, pageSize: 100 }).subscribe({
-      next: ({ data, meta }) => {
-        const next = acc.concat(data);
-        if (page < (meta.totalPages || 1)) {
-          this.loadAll(page + 1, next);
-          return;
-        }
-        this.students.set(next);
+  private load() {
+    this.admin.getAllStudents().subscribe({
+      next: ({ data }) => {
+        this.students.set(data);
         this.loading.set(false);
       },
       error: () => {

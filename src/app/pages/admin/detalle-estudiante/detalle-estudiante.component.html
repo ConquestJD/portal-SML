@@ -101,6 +101,9 @@
               <h2>Familia</h2>
               <button type="button" class="adm-link" (click)="openAssignParentModal()">Vincular</button>
             </header>
+            @if (familyError()) {
+              <p class="adm-alert" role="alert">{{ familyError() }}</p>
+            }
             @if (parents().length === 0) {
               <p class="mod__empty">Sin apoderados vinculados.</p>
             } @else {
@@ -110,7 +113,7 @@
                     <a [routerLink]="['/admin/padres', p.id]" class="family__name">{{ p.name }}</a>
                     <span class="family__rel">{{ p.relationship | relationshipLabel }}</span>
                     <span class="family__meta">{{ p.phone || p.email || '—' }}</span>
-                    <button type="button" class="adm-link adm-link--danger" (click)="removeParent(p.id)">Quitar</button>
+                    <button type="button" class="adm-link adm-link--danger" (click)="removeParent(p)">Quitar</button>
                   </li>
                 }
               </ul>
@@ -377,6 +380,9 @@
             <h2>Archivo</h2>
             <button type="button" class="adm-link" (click)="openUploadModal()">Subir</button>
           </header>
+          @if (documentError()) {
+            <p class="adm-alert" role="alert">{{ documentError() }}</p>
+          }
           @if (documents().length === 0) {
             <p class="mod__empty">Sin documentos.</p>
           } @else {
@@ -387,7 +393,7 @@
                   <span class="log__course">{{ formatFileSize(doc.size) }}</span>
                   <span class="roster-actions">
                     <button type="button" class="adm-link" (click)="downloadDocument(doc)">Bajar</button>
-                    <button type="button" class="adm-link adm-link--danger" (click)="deleteDocument(doc.id)">Quitar</button>
+                    <button type="button" class="adm-link adm-link--danger" (click)="deleteDocument(doc)">Quitar</button>
                   </span>
                 </li>
               }

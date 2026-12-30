@@ -364,7 +364,7 @@ export class DetalleProfesorComponent implements OnInit {
     this._selectedCourseId.set('');
     this._selectedSectionId.set('');
     forkJoin({
-      courses: this.adminService.getCourses({ pageSize: 100 }),
+      courses: this.adminService.getAllCourses(),
       sections: this.adminService.getSections(),
       years: this.adminService.getAcademicYears(),
     }).subscribe({

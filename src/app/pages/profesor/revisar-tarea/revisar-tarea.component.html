@@ -170,13 +170,16 @@
         </div>
         <div class="rev-modal__body">
           <p class="rev-modal__student">{{ getStudentName(sub) }} — {{ sub.student.studentCode }}</p>
+          @if (gradeError()) {
+            <p class="prof-alert" role="alert">{{ gradeError() }}</p>
+          }
           <div class="rev-field">
             <label class="rev-label">Nota (máx. {{ t.maxScore }})</label>
             <input
               type="number"
               class="rev-input"
               [ngModel]="gradeForm().score"
-              (ngModelChange)="updateGradeScore(+$event)"
+              (ngModelChange)="updateGradeScore($event)"
               min="0"
               [max]="t.maxScore"
               step="0.5"
@@ -194,6 +197,9 @@
           </div>
         </div>
         <div class="rev-modal__foot">
+          @if (sub.status === 'GRADED' && sub.id) {
+            <button type="button" class="prof-link prof-link--danger rev-modal__remove" (click)="removeGrade()" [disabled]="saving()">Quitar nota</button>
+          }
           <button type="button" class="prof-btn prof-btn--outline" (click)="closeGradeModal()" [disabled]="saving()">Cancelar</button>
           <button type="button" class="prof-btn prof-btn--solid" (click)="saveGrade()" [disabled]="saving()">
             @if (saving()) { Guardando… } @else { Guardar }

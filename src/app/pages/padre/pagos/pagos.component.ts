@@ -2,6 +2,7 @@ import { Component, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { FileDownloadService } from '../../../services/file-download.service';
 import { ParentService, Child, ParentPayment } from '../../../services/parent.service';
 
 export type PaymentStatusVm = 'completado' | 'pendiente' | 'proximo' | 'vencido';
@@ -84,7 +85,7 @@ export class PagosComponent implements OnInit {
     };
   });
 
-  constructor(private parentService: ParentService) {}
+  constructor(private parentService: ParentService, private downloads: FileDownloadService) {}
 
   ngOnInit() {
     this.parentService.getChildren().subscribe({
@@ -140,7 +141,12 @@ export class PagosComponent implements OnInit {
 
   downloadReceipt(payment: PaymentRowVm) {
     const childId = this.selectedChildId();
-    if (childId) window.open(this.parentService.getReceiptUrl(childId, payment.id));
+    if (!childId) return;
+    this.error.set('');
+    const name = `recibo ${payment.concept || payment.description}`;
+    this.downloads.save(this.parentService.getReceiptUrl(childId, payment.id), name).subscribe({
+      error: (err: Error) => this.error.set(err.message),
+    });
   }
 
   getChildName(c: Child): string {

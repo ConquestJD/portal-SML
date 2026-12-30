@@ -21,7 +21,7 @@ function montar() {
           getTeacherActiveCourses: () => of([
             { id: 'as0', courseId: 'c0', course: curso('c0', 'Arte', '1ro Secundaria'), section: seccion('secA', 'A', '1ro Secundaria'), academicYear: { name: '2026' } },
           ]),
-          getCourses: () => of({ data: [
+          getAllCourses: () => of({ data: [
             curso('c1', 'Historia', '1ro Secundaria'), curso('c2', 'Inglés', '2do Secundaria'), curso('c3', 'Física', '5to Secundaria'),
           ] }),
           getSections: () => of({ data: [

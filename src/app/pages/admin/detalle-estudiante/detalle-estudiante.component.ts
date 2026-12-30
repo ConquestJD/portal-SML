@@ -3,6 +3,7 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AdminService, StudentPaymentItem, RegisterStudentPaymentDto } from '../../../services/admin.service';
+import { FileDownloadService } from '../../../services/file-download.service';
 import { ADMIN_SHARED, AccessInfo } from '../_shared';
 import { uploadErrorMessage } from '../../../shared/utils/upload-error';
 import type { AdminTab } from '../_shared/components/tabs/admin-tabs.component';
@@ -61,6 +62,8 @@ export class DetalleEstudianteComponent implements OnInit {
   studentPayments = signal<StudentPaymentItem[]>([]);
   paymentsLoading = signal(false);
   paymentError = signal('');
+  familyError = signal('');
+  documentError = signal('');
   paymentSuccess = signal('');
   showPaymentForm = signal(false);
   expandedCourse = signal('');
@@ -76,7 +79,7 @@ export class DetalleEstudianteComponent implements OnInit {
     category: 'matricula'
   });
 
-  constructor(private route: ActivatedRoute, private adminService: AdminService) {}
+  constructor(private route: ActivatedRoute, private adminService: AdminService, private downloads: FileDownloadService) {}
 
   ngOnInit() {
     this.studentId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -194,9 +197,12 @@ export class DetalleEstudianteComponent implements OnInit {
     });
   }
 
-  unlinkParent(parentId: string) {
-    this.adminService.unlinkParent(this.studentId, parentId).subscribe({
-      next: () => this.loadParents()
+  removeParent(parent: { id: string; name?: string }) {
+    if (!confirm(`¿Quitar a ${parent.name || 'este apoderado'} de la familia de ${this.getFullName()}? Ya no podrá ver su información en el portal.`)) return;
+    this.familyError.set('');
+    this.adminService.unlinkParent(this.studentId, parent.id).subscribe({
+      next: () => this.loadParents(),
+      error: (err) => this.familyError.set(err?.error?.error?.message ?? 'No se pudo quitar al apoderado. Vuelve a intentarlo.'),
     });
   }
 
@@ -225,15 +231,20 @@ export class DetalleEstudianteComponent implements OnInit {
     });
   }
 
-  deleteDocument(docId: string) {
-    this.adminService.deleteStudentDocument(this.studentId, docId).subscribe({
-      next: () => this.loadDocuments()
+  deleteDocument(doc: { id: string; name?: string }) {
+    if (!confirm(`¿Borrar «${doc.name || 'este documento'}»? No se puede recuperar.`)) return;
+    this.documentError.set('');
+    this.adminService.deleteStudentDocument(this.studentId, doc.id).subscribe({
+      next: () => this.loadDocuments(),
+      error: (err) => this.documentError.set(err?.error?.error?.message ?? 'No se pudo borrar el documento. Vuelve a intentarlo.'),
     });
   }
 
-  downloadDocument(doc: { id: string } | string) {
-    const docId = typeof doc === 'string' ? doc : doc.id;
-    window.open(this.adminService.getDocumentDownloadUrl(this.studentId, docId));
+  downloadDocument(doc: { id: string; name?: string }) {
+    this.documentError.set('');
+    this.downloads.save(this.adminService.getDocumentDownloadUrl(this.studentId, doc.id), doc.name ?? 'documento').subscribe({
+      error: (err: Error) => this.documentError.set(err.message),
+    });
   }
 
   setTab(tab: string) { this.selectTab(tab); }
@@ -584,7 +595,7 @@ export class DetalleEstudianteComponent implements OnInit {
   openAssignParentModal() {
     this.showAssignParentModal.set(true);
     this._selectedParentId.set('');
-    this.adminService.getParents({ pageSize: 100 }).subscribe({
+    this.adminService.getAllParents().subscribe({
       next: ({ data }) => this.allAvailableParents.set(data as any[]),
     });
   }
@@ -599,5 +610,4 @@ export class DetalleEstudianteComponent implements OnInit {
       next: () => { this.closeAssignParentModal(); this.loadParents(); }
     });
   }
-  removeParent(parentId: string) { this.unlinkParent(parentId); }
 }

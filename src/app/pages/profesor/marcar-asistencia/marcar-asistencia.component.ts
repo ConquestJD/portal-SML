@@ -15,7 +15,7 @@ import {
   CourseScheduleSlot,
 } from '../_utils/course-attendance-window.util';
 
-type UiStatus = 'presente' | 'tarde' | 'falta';
+type UiStatus = 'presente' | 'tarde' | 'falta' | 'justificada';
 
 interface StudentRow {
   id: string;
@@ -58,15 +58,17 @@ export class MarcarAsistenciaComponent implements OnInit, OnDestroy {
     let present = 0;
     let late = 0;
     let absent = 0;
+    let justified = 0;
     let unmarked = 0;
     for (const s of this.students()) {
       const st = state[s.id]?.status;
       if (st === 'presente') present++;
       else if (st === 'tarde') late++;
       else if (st === 'falta') absent++;
+      else if (st === 'justificada') justified++;
       else unmarked++;
     }
-    return { present, late, absent, unmarked, total: this.students().length };
+    return { present, late, absent, justified, unmarked, total: this.students().length };
   });
 
   scheduleSummaryText = computed(() =>
@@ -219,7 +221,8 @@ export class MarcarAsistenciaComponent implements OnInit, OnDestroy {
     const u = (s ?? '').toUpperCase();
     if (u === 'PRESENT') return 'presente';
     if (u === 'LATE') return 'tarde';
-    if (u === 'ABSENT' || u === 'JUSTIFIED') return 'falta';
+    if (u === 'ABSENT') return 'falta';
+    if (u === 'JUSTIFIED') return 'justificada';
     return null;
   }
 
@@ -231,6 +234,8 @@ export class MarcarAsistenciaComponent implements OnInit, OnDestroy {
         return 'LATE';
       case 'falta':
         return 'ABSENT';
+      case 'justificada':
+        return 'JUSTIFIED';
     }
   }
 
@@ -275,7 +280,8 @@ export class MarcarAsistenciaComponent implements OnInit, OnDestroy {
     this.attendanceState.update(prev => {
       const next = { ...prev };
       for (const s of this.students()) {
-        next[s.id] = { ...next[s.id], status: 'falta' };
+        // Una falta ya justificada sigue siéndolo.
+        if (next[s.id].status !== 'justificada') next[s.id] = { ...next[s.id], status: 'falta' };
       }
       return next;
     });
@@ -295,12 +301,14 @@ export class MarcarAsistenciaComponent implements OnInit, OnDestroy {
   getStatusBadgeClass(status: UiStatus): string {
     if (status === 'presente') return 'badge-success';
     if (status === 'tarde') return 'badge-warning';
+    if (status === 'justificada') return 'badge-info';
     return 'badge-error';
   }
 
   getStatusLabel(status: UiStatus): string {
     if (status === 'presente') return 'Presente';
     if (status === 'tarde') return 'Tarde';
+    if (status === 'justificada') return 'Justificada';
     return 'Falta';
   }
 

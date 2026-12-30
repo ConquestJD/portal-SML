@@ -57,7 +57,7 @@ export class MatriculaComponent implements OnInit {
       },
       error: () => this.load(),
     });
-    this.adminService.getStudents({ pageSize: 100 }).subscribe({ next: ({ data }) => this.students.set(data) });
+    this.adminService.getAllStudents().subscribe({ next: ({ data }) => this.students.set(data) });
   }
 
   load() {
@@ -90,7 +90,7 @@ export class MatriculaComponent implements OnInit {
       next: () => {
         this.showForm.set(false);
         this.saving.set(false);
-        this.adminService.getStudents({ pageSize: 100 }).subscribe({ next: ({ data }) => this.students.set(data) });
+        this.adminService.getAllStudents().subscribe({ next: ({ data }) => this.students.set(data) });
         this.load();
       },
       error: (err) => {

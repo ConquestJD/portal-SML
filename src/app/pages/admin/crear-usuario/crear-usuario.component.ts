@@ -2,12 +2,14 @@ import { Component, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
-import { AdminService, Created, UserItem } from '../../../services/admin.service';
+import { Observable, map, of, switchMap } from 'rxjs';
+import { AdminService, Created, StudentItem } from '../../../services/admin.service';
+import { AuthService } from '../../../services/auth.service';
 import {
   USER_FORM_STRATEGIES, UserFormStrategy, UserFormData, emptyFormData, FieldKey, usernameFromDni,
-  studentAccessCodeExample,
+  studentAccessCodeExample, levelForApi,
 } from './user-form.strategies';
-import { RoleKind, apiRoleToKind } from '../_shared/models/role.model';
+import { RoleKind } from '../_shared/models/role.model';
 import { AdminBreadcrumbComponent } from '../_shared/components/breadcrumb/admin-breadcrumb.component';
 import { AccessInfo, AdminAccessDialogComponent } from '../_shared/components/access-dialog/admin-access-dialog.component';
 import { HERO } from '../../../shared/utils/hero-image';
@@ -38,8 +40,12 @@ export class CrearUsuarioComponent implements OnInit {
 
   isEditMode = signal(false);
   userId = signal('');
-  /** Id de `User` ligado al profesor (para reset/cambio de contraseña en edición). */
+  /** Id de la cuenta (`User`) de la ficha: es otro id que el de alumno, profesor o apoderado. */
   linkedUserId = signal('');
+  /** Datos tal como llegaron del servidor. Sin ellos no se deja guardar: se enviaría la ficha vacía. */
+  private original = signal<UserFormData | null>(null);
+  /** La API guarda el grado en la ficha, pero no mueve la matrícula del año vigente. */
+  gradeLocked = signal(false);
   isLoading = signal(false);
   error = signal('');
   success = signal('');
@@ -121,10 +127,10 @@ export class CrearUsuarioComponent implements OnInit {
         .filter(v => !!String(v ?? '').trim()).length;
     }
     if (this.roleKind() === 'admin') {
-      return [d.phone, d.address]
+      return [d.phone]
         .filter(v => !!String(v ?? '').trim()).length;
     }
-    return [d.email, d.phone, d.emergencyPhone, d.address, d.birthDate, d.gender]
+    return [d.email, d.phone, d.address, d.birthDate, d.gender]
       .filter(v => !!String(v ?? '').trim()).length;
   });
 
@@ -163,6 +169,11 @@ export class CrearUsuarioComponent implements OnInit {
 
   emailReady = computed(() => this.isValidEmail(this.formData().email));
 
+  canSubmit = computed(() => !this.isLoading() && (!this.isEditMode() || !!this.original()));
+
+  /** Nadie puede bloquearse a sí mismo desde su propia ficha. */
+  isOwnAccount = computed(() => !!this.linkedUserId() && this.linkedUserId() === this.auth.user()?.id);
+
   toggleOptional() {
     this.showOptional.update(v => !v);
   }
@@ -171,6 +182,7 @@ export class CrearUsuarioComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private adminService: AdminService,
+    private auth: AuthService,
   ) {}
 
   ngOnInit() {
@@ -200,84 +212,76 @@ export class CrearUsuarioComponent implements OnInit {
     const kindFromRoute = this.route.snapshot.data['roleKind'] as RoleKind | undefined;
     if (kindFromRoute) this.roleKind.set(kindFromRoute);
 
-    const stateUser: UserItem | undefined = history.state?.user;
-    if (stateUser && stateUser.id === id) {
-      this.populateFormFromUser(stateUser);
-      const kind = apiRoleToKind(stateUser.role?.name);
-      if (kind) this.roleKind.set(kind);
+    this.original.set(null);
+    this.fetchFormData(id).subscribe({
+      next: (data) => {
+        const loaded = { ...emptyFormData(), ...data };
+        this.formData.set(loaded);
+        this.original.set(loaded);
+      },
+      error: (err) => this.error.set(
+        this.parseError(err) ?? 'No se pudieron cargar los datos. Vuelve a abrir la ficha.',
+      ),
+    });
+  }
 
-      if (kind === 'student') {
-        this.adminService.getStudentById(id).subscribe({
-          next: (student) => {
-            this.formData.update(d => ({
-              ...d,
-              studentCode:  student.studentCode ?? student.code ?? '',
-              birthDate:    student.birthDate ?? '',
-              gender:       student.gender ?? '',
-              address:      student.address ?? '',
-              bloodType:    student.bloodType ?? '',
-              medicalNotes: student.medicalNotes ?? '',
-              grade:        student.grade ?? '',
-              level:        (student.level ?? '').toLowerCase(),
-              dni:          student.dni ?? d.dni ?? '',
-            }));
-          },
-        });
-      }
-    }
-
-    if (this.roleKind() === 'teacher') {
-      this.adminService.getTeacher(id).subscribe({
-        next: (teacher) => {
-          this.linkedUserId.set(teacher.user?.id ?? '');
-          this.formData.update(d => ({
-            ...d,
-            firstName:   teacher.user?.firstName ?? d.firstName,
-            lastName:    teacher.user?.lastName ?? d.lastName,
-            username:    teacher.username ?? teacher.user?.username ?? d.username,
-            email:       teacher.email ?? teacher.user?.email ?? d.email,
-            phone:       teacher.phone ?? teacher.user?.phone ?? d.phone,
-            dni:         /^\d{8,}$/.test(teacher.dni ?? '') ? teacher.dni! : d.dni,
-            status:      ((teacher.status ?? teacher.user?.status) as UserFormData['status']) || d.status,
-            teacherCode: teacher.teacherCode ?? '',
-            bio:         teacher.bio ?? '',
-          }));
-        },
-      });
-    }
-
-    if (this.roleKind() === 'parent') {
-      this.adminService.getParent(id).subscribe({
-        next: (parent) => {
-          this.linkedUserId.set(parent.user?.id ?? '');
-          this.formData.update(d => ({
-            ...d,
-            firstName:     parent.user?.firstName ?? d.firstName,
-            lastName:      parent.user?.lastName ?? d.lastName,
-            username:      parent.username ?? parent.user?.username ?? d.username,
-            email:         parent.email ?? parent.user?.email ?? d.email,
-            phone:         parent.phone ?? parent.user?.phone ?? d.phone,
-            dni:           /^\d{8,}$/.test(parent.dni ?? '') ? parent.dni! : d.dni,
-            status:        ((parent.status ?? parent.user?.status) as UserFormData['status']) || d.status,
-            relationship:  parent.relationship ?? '',
-            occupation:    parent.occupation ?? '',
-          }));
-        },
-      });
+  private fetchFormData(id: string): Observable<Partial<UserFormData>> {
+    switch (this.roleKind()) {
+      case 'student':
+        return this.adminService.getStudent(id).pipe(map((s) => {
+          this.gradeLocked.set(this.isEnrolledThisYear(s));
+          return {
+            ...this.accountFields(s.user),
+            username:     s.studentCode || s.user?.username || '',
+            studentCode:  s.studentCode ?? '',
+            dni:          s.dni ?? '',
+            grade:        s.grade ?? '',
+            level:        (s.level ?? '').toLowerCase(),
+            birthDate:    (s.birthDate ?? '').slice(0, 10),
+            gender:       s.gender ?? '',
+            address:      s.address ?? '',
+            bloodType:    s.bloodType ?? '',
+            medicalNotes: s.medicalNotes ?? '',
+          };
+        }));
+      case 'teacher':
+        return this.adminService.getTeacher(id).pipe(map((t) => ({
+          ...this.accountFields(t.user),
+          teacherCode: t.teacherCode ?? '',
+          bio:         t.bio ?? '',
+        })));
+      case 'parent':
+        return this.adminService.getParent(id).pipe(map((p) => ({
+          ...this.accountFields(p.user),
+          relationship: p.relationship ?? '',
+          occupation:   p.occupation ?? '',
+        })));
+      default:
+        // La API no tiene consulta de una sola cuenta: se busca en la lista de administradores.
+        return this.adminService.getAllUsers({ role: 'ADMIN' }).pipe(map(({ data }) => {
+          const user = data.find((u) => u.id === id);
+          if (!user) throw new Error('Cuenta no encontrada');
+          return this.accountFields(user);
+        }));
     }
   }
 
-  private populateFormFromUser(user: UserItem) {
-    this.formData.update(d => ({
-      ...d,
-      firstName: user.firstName ?? '',
-      lastName:  user.lastName ?? '',
-      username:  user.username ?? '',
-      email:     user.email ?? '',
-      phone:     user.phone ?? '',
-      status:    (user.status as UserFormData['status']) ?? 'ACTIVE',
-      dni: user.dni ?? (/^\d{8,}$/.test(user.username ?? '') ? usernameFromDni(user.username ?? '') : ''),
-    }));
+  private accountFields(user: {
+    id: string; firstName?: string; lastName?: string; username?: string; email?: string; phone?: string; status?: string;
+  } | undefined): Partial<UserFormData> {
+    this.linkedUserId.set(user?.id ?? '');
+    return {
+      firstName: user?.firstName ?? '',
+      lastName:  user?.lastName ?? '',
+      username:  user?.username ?? '',
+      email:     user?.email ?? '',
+      phone:     user?.phone ?? '',
+      status:    (user?.status as UserFormData['status']) || 'ACTIVE',
+    };
+  }
+
+  private isEnrolledThisYear(s: StudentItem): boolean {
+    return (s.enrollments ?? []).some((e) => e.academicYear?.status === 'ACTIVE');
   }
 
   hasField(key: FieldKey): boolean {
@@ -306,7 +310,7 @@ export class CrearUsuarioComponent implements OnInit {
   }
 
   dniError(): string {
-    if (this.isEditMode() || !this.hasField('dni')) return '';
+    if (!this.hasField('dni') || (this.isEditMode() && !this.isStudentForm())) return '';
     const digits = usernameFromDni(this.formData().dni);
     if (!digits) return 'El DNI es obligatorio';
     if (digits.length < this.MIN_DNI_DIGITS) {
@@ -316,7 +320,7 @@ export class CrearUsuarioComponent implements OnInit {
   }
 
   emailError(): string {
-    if (this.isEditMode() || (this.roleKind() !== 'teacher' && this.roleKind() !== 'parent' && this.roleKind() !== 'admin')) return '';
+    if (this.roleKind() === 'student' || (this.isEditMode() && this.roleKind() === 'admin')) return '';
     const email = this.formData().email.trim();
     if (!email) return 'El correo es obligatorio';
     if (!this.isValidEmail(email)) return 'Ingresa un correo válido';
@@ -346,62 +350,9 @@ export class CrearUsuarioComponent implements OnInit {
     this.success.set('');
     const d = this.formData();
 
-    if (!this.isEditMode()) {
-      const dErr = this.dniError();
-      if (dErr) {
-        this.error.set(dErr);
-        this.isLoading.set(false);
-        return;
-      }
-    }
-
-    if (this.roleKind() === 'student' && !this.isEditMode()) {
-      if (!d.firstName.trim() || !d.lastName.trim()) {
-        this.error.set('Nombre y apellido son obligatorios');
-        this.isLoading.set(false);
-        return;
-      }
-      if (!d.level || !d.grade) {
-        this.error.set('Nivel y grado son obligatorios');
-        this.isLoading.set(false);
-        return;
-      }
-    }
-
-    if (this.roleKind() === 'teacher' && !this.isEditMode()) {
-      if (!d.firstName.trim() || !d.lastName.trim()) {
-        this.error.set('Nombre y apellido son obligatorios');
-        this.isLoading.set(false);
-        return;
-      }
-      const mailErr = this.emailError();
-      if (mailErr) {
-        this.error.set(mailErr);
-        this.isLoading.set(false);
-        return;
-      }
-    }
-
-    if ((this.roleKind() === 'parent' || this.roleKind() === 'admin') && !this.isEditMode()) {
-      if (!d.firstName.trim() || !d.lastName.trim()) {
-        this.error.set('Nombre y apellido son obligatorios');
-        this.isLoading.set(false);
-        return;
-      }
-      const mailErr = this.emailError();
-      if (mailErr) {
-        this.error.set(mailErr);
-        this.isLoading.set(false);
-        return;
-      }
-    }
-
-    const mustValidatePassword =
-      this.isEditMode()
-        ? !!d.password
-        : this.roleKind() !== 'student' && this.roleKind() !== 'teacher' && this.roleKind() !== 'parent' && this.roleKind() !== 'admin' && this.credentialsRequired();
-    if (mustValidatePassword && d.password.length < this.MIN_PASSWORD_LENGTH) {
-      this.error.set(`La contraseña debe tener al menos ${this.MIN_PASSWORD_LENGTH} caracteres`);
+    const problem = this.validate(d);
+    if (problem) {
+      this.error.set(problem);
       this.isLoading.set(false);
       return;
     }
@@ -411,6 +362,14 @@ export class CrearUsuarioComponent implements OnInit {
       return;
     }
     this.doCreate(d);
+  }
+
+  private validate(d: UserFormData): string {
+    // Un alumno antiguo puede no tener DNI; solo se revisa si se está cambiando.
+    if (d.dni !== this.original()?.dni && this.dniError()) return this.dniError();
+    if (!d.firstName.trim() || !d.lastName.trim()) return 'Nombre y apellido son obligatorios';
+    if (this.isStudentForm() && !this.gradeLocked() && (!d.level || !d.grade)) return 'Nivel y grado son obligatorios';
+    return this.emailError();
   }
 
   private doCreate(d: UserFormData) {
@@ -452,87 +411,60 @@ export class CrearUsuarioComponent implements OnInit {
   }
 
   private doUpdate(d: UserFormData) {
-    if (this.roleKind() === 'parent') {
-      this.adminService.updateParent(this.userId(), {
-        firstName: d.firstName,
-        lastName: d.lastName,
-        phone: d.phone || undefined,
-        email: d.email || undefined,
-        relationship: d.relationship || undefined,
-        occupation: d.occupation || undefined,
-      }).subscribe({
-        next: () => {
-          if (d.password && this.linkedUserId()) {
-            this.adminService.updateUser(this.linkedUserId(), { password: d.password } as never).subscribe({
-              next: () => this.finishUpdate(),
-              error: (err) => {
-                this.error.set(this.parseError(err) ?? 'Datos guardados, pero no se pudo cambiar la contraseña');
-                this.isLoading.set(false);
-              },
-            });
-            return;
-          }
-          this.finishUpdate();
-        },
-        error: (err) => {
-          this.error.set(this.parseError(err) ?? 'Error al actualizar apoderado');
-          this.isLoading.set(false);
-        },
-      });
+    const statusChanged = d.status !== this.original()?.status;
+    if (statusChanged && d.status !== 'ACTIVE'
+      && !confirm(`${this.asideFullName()} no podrá entrar al portal. ¿Guardar de todos modos?`)) {
+      this.isLoading.set(false);
       return;
     }
 
-    if (this.roleKind() === 'teacher') {
-      this.adminService.updateTeacher(this.userId(), {
-        firstName: d.firstName,
-        lastName: d.lastName,
-        phone: d.phone || undefined,
-        email: d.email || undefined,
-        bio: d.bio || undefined,
-      }).subscribe({
-        next: () => {
-          if (d.password && this.linkedUserId()) {
-            this.adminService.updateUser(this.linkedUserId(), { password: d.password } as never).subscribe({
-              next: () => this.finishUpdate(),
-              error: (err) => {
-                this.error.set(this.parseError(err) ?? 'Datos guardados, pero no se pudo cambiar la contraseña');
-                this.isLoading.set(false);
-              },
-            });
-            return;
-          }
-          this.finishUpdate();
-        },
-        error: (err) => {
-          this.error.set(this.parseError(err) ?? 'Error al actualizar profesor');
-          this.isLoading.set(false);
-        },
-      });
-      return;
-    }
-
-    const dto: Record<string, unknown> = {
-      firstName: d.firstName,
-      lastName:  d.lastName,
-      phone:     d.phone || undefined,
-    };
-    if (d.password) dto['password'] = d.password;
-    if (this.roleKind() === 'student') {
-      dto['grade'] = d.grade || undefined;
-      dto['level'] = d.level || undefined;
-    }
-
-    this.adminService.updateUser(this.userId(), dto as never).subscribe({
+    let dataSaved = false;
+    this.saveData(d).pipe(
+      switchMap(() => {
+        dataSaved = true;
+        return statusChanged ? this.adminService.patchUserStatus(this.linkedUserId(), d.status) : of(null);
+      }),
+    ).subscribe({
       next: () => this.finishUpdate(),
       error: (err) => {
-        this.error.set(this.parseError(err) ?? 'Error al actualizar usuario');
+        const reason = this.parseError(err);
+        this.error.set(dataSaved
+          ? `Los datos se guardaron, pero no el estado de la cuenta. ${reason ?? 'Vuelve a intentarlo.'}`
+          : reason ?? `No se pudo actualizar: ${this.strategy().singular.toLowerCase()}`);
         this.isLoading.set(false);
       },
     });
   }
 
+  /** Cada rol se guarda en su propio endpoint; los textos vacíos se envían para poder borrar un dato. */
+  private saveData(d: UserFormData): Observable<unknown> {
+    const person = { firstName: d.firstName.trim(), lastName: d.lastName.trim(), phone: d.phone.trim() };
+    switch (this.roleKind()) {
+      case 'student':
+        return this.adminService.updateStudent(this.userId(), {
+          ...person,
+          ...(d.dni !== this.original()?.dni ? { dni: usernameFromDni(d.dni) } : {}),
+          ...(this.gradeLocked() ? {} : { grade: d.grade, level: levelForApi(d.level) }),
+          birthDate: d.birthDate || undefined,
+          gender: d.gender || undefined,
+          address: d.address.trim(),
+        });
+      case 'teacher':
+        return this.adminService.updateTeacher(this.userId(), { ...person, email: d.email.trim(), bio: d.bio.trim() });
+      case 'parent':
+        return this.adminService.updateParent(this.userId(), {
+          ...person,
+          email: d.email.trim(),
+          relationship: d.relationship || undefined,
+          occupation: d.occupation.trim(),
+        });
+      default:
+        return this.adminService.updateUser(this.userId(), person);
+    }
+  }
+
   private finishUpdate() {
-    this.success.set('Usuario actualizado correctamente');
+    this.success.set('Cambios guardados');
     this.isLoading.set(false);
     this.router.navigate([this.strategy().listPath]);
   }
@@ -540,6 +472,7 @@ export class CrearUsuarioComponent implements OnInit {
   private parseError(err: unknown): string | null {
     const anyErr = err as { error?: { error?: { message?: string | string[] } } };
     const msg = anyErr?.error?.error?.message;
+    if (msg === 'Email already registered') return 'Ese correo ya lo usa otra cuenta.';
     if (Array.isArray(msg)) return msg.join(', ');
     return msg ?? null;
   }

@@ -10,6 +10,7 @@
         <p class="adm-page__brand">Santa María Laura</p>
       </div>
       <div class="adm-page__hero-actions">
+        <a routerLink="/admin/configuracion" class="adm-btn adm-btn--ghost">Volver</a>
         <button type="button" class="adm-btn adm-btn--primary" (click)="createNewYear()">Nuevo año</button>
       </div>
     </div>
@@ -70,7 +71,7 @@
           </div>
           <div class="form-actions">
             <button type="button" class="adm-link" (click)="cancelForm()">Cancelar</button>
-            <button type="submit" class="adm-btn adm-btn--solid">Guardar</button>
+            <button type="submit" class="adm-btn adm-btn--solid" [disabled]="saving()">Guardar</button>
           </div>
         </form>
       </section>
@@ -93,7 +94,7 @@
                 <span class="feed-row__body">
                   <span class="feed-row__kicker">{{ statusLabel(year.status) }}</span>
                   <span class="feed-row__title">{{ year.name || year.year }}</span>
-                  <span class="feed-row__meta">{{ year.startDate }} → {{ year.endDate }}</span>
+                  <span class="feed-row__meta">{{ year.startDate | date:'dd/MM/yyyy':'UTC' }} → {{ year.endDate | date:'dd/MM/yyyy':'UTC' }}</span>
                 </span>
                 <span class="feed-row__actions">
                   <button type="button" class="adm-link" (click)="editYear(year)">Editar</button>
@@ -114,7 +115,7 @@
                       @for (period of periodsFor(year.id); track period.id) {
                         <li class="periods-list__item">
                           <span class="periods-list__name">{{ period.name }}</span>
-                          <span class="periods-list__range">{{ period.startDate }} — {{ period.endDate }}</span>
+                          <span class="periods-list__range">{{ period.startDate | date:'dd/MM/yyyy':'UTC' }} — {{ period.endDate | date:'dd/MM/yyyy':'UTC' }}</span>
                         </li>
                       }
                     </ul>

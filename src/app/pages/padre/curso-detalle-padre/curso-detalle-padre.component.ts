@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import { FileDownloadService } from '../../../services/file-download.service';
 import { ParentService, ParentMaterial, ParentPeriod } from '../../../services/parent.service';
 import { isMaterialFolder, materialFolderTitle } from '../../../services/teacher.service';
 import {
@@ -87,6 +88,7 @@ interface MaterialBin {
 export class CursoDetallePadreComponent implements OnInit {
   loading = signal(true);
   error = signal('');
+  materialError = signal('');
   readonly isLoading = this.loading;
 
   childId = '';
@@ -228,6 +230,7 @@ export class CursoDetallePadreComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private parentService: ParentService,
+    private downloads: FileDownloadService,
   ) {}
 
   ngOnInit() {
@@ -398,9 +401,11 @@ export class CursoDetallePadreComponent implements OnInit {
 
   downloadMaterial(file: MaterialBinFile) {
     if (!file.id || !this.childId || !this.courseId) return;
-    window.open(
+    this.materialError.set('');
+    this.downloads.save(
       this.parentService.getChildCourseMaterialDownloadUrl(this.childId, this.courseId, file.id),
-    );
+      file.name,
+    ).subscribe({ error: (err: Error) => this.materialError.set(err.message) });
   }
 
   downloadFolderFile(item: FolderContentEntry) {

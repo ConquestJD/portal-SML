@@ -183,6 +183,9 @@
       }
 
       @if (activeTab() === 'materiales') {
+        @if (materialError()) {
+          <p class="padre-alert" role="alert">{{ materialError() }}</p>
+        }
         @if (openFolder(); as folder) {
           <section class="archive">
             <header class="mod-head">

@@ -51,6 +51,8 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+const FRAME_ID = 'carnets-impresion';
+
 const PRINT_CSS = `
   @page { size: 85.6mm 54mm; margin: 0; }
   * { box-sizing: border-box; }
@@ -131,13 +133,25 @@ const PRINT_CSS = `
   }
 `;
 
+/** Imprime desde un marco oculto: una ventana emergente la puede bloquear el navegador sin avisar. */
 export function printStudentCarnets(students: CarnetPrintData[]): void {
   const cards = students.filter((s) => !!s.code).map(cardHtml).join('');
   if (!cards) return;
-  const w = window.open('', '_blank', 'noopener,noreferrer,width=520,height=420');
-  if (!w) return;
-  w.document.open();
-  w.document.write(`<!doctype html>
+  document.getElementById(FRAME_ID)?.remove();
+
+  const frame = document.createElement('iframe');
+  frame.id = FRAME_ID;
+  frame.title = 'Impresión de carnets';
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  // `load` llega cuando ya cargaron el escudo y las fotos, o cuando alguna falló.
+  frame.addEventListener('load', () => {
+    const view = frame.contentWindow;
+    view?.addEventListener('afterprint', () => setTimeout(() => frame.remove()));
+    view?.focus();
+    view?.print();
+  });
+  frame.srcdoc = `<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8" />
@@ -147,27 +161,6 @@ export function printStudentCarnets(students: CarnetPrintData[]): void {
 <body>
   <div class="sheet">${cards}</div>
 </body>
-</html>`);
-  w.document.close();
-  const printWhenReady = () => {
-    w.focus();
-    w.print();
-  };
-  const imgs = Array.from(w.document.images);
-  if (!imgs.length) {
-    w.setTimeout(printWhenReady, 200);
-    return;
-  }
-  let left = imgs.length;
-  imgs.forEach((img) => {
-    img.addEventListener('load', () => {
-      left -= 1;
-      if (left <= 0) printWhenReady();
-    });
-    img.addEventListener('error', () => {
-      left -= 1;
-      if (left <= 0) printWhenReady();
-    });
-  });
-  w.setTimeout(printWhenReady, 1500);
+</html>`;
+  document.body.appendChild(frame);
 }

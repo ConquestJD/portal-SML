@@ -13,12 +13,21 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { retry, throwError, timeout, timer } from 'rxjs';
 import {
   AdminService,
   CampusAttendanceDay,
   CampusScanResult,
 } from '../../../services/admin.service';
 import { GateReaderInfo, GateReaderWatch } from './gate-reader';
+
+const SCAN_TIMEOUT_MS = 10_000;
+
+/** Sin red, sin respuesta a tiempo o servidor caído: el carnet puede ser válido y toca reintentar. */
+function isConnectionProblem(err: unknown): boolean {
+  const status = (err as { status?: number } | null)?.status;
+  return status === undefined || status === 0 || status >= 500;
+}
 
 @Component({
   selector: 'app-asistencia-ingreso',
@@ -50,6 +59,9 @@ export class AsistenciaIngresoComponent implements OnInit, OnDestroy {
   private readonly admin = inject(AdminService);
   private readonly watch = new GateReaderWatch();
   private buffer = '';
+  /** Carnets leídos mientras se registra otro: se atienden en orden para no perder ninguno. */
+  private queue: string[] = [];
+  private current = '';
   private lastKeyAt = 0;
   private clockTimer?: ReturnType<typeof setInterval>;
   private pollTimer?: ReturnType<typeof setInterval>;
@@ -166,27 +178,47 @@ export class AsistenciaIngresoComponent implements OnInit, OnDestroy {
 
   submitCode(raw: string) {
     const code = raw.replace(/[\u0000-\u001F]/g, '').trim();
-    if (!code || this.scanning() || !this.readerReady()) return;
+    if (!code || !this.readerReady()) return;
+    // El lector repite el código si el carnet se queda apoyado.
+    if (code === this.current || this.queue.includes(code)) return;
+    this.queue.push(code);
+    this.registerNext();
+  }
+
+  private registerNext() {
+    if (this.scanning()) return;
+    const code = this.queue.shift();
+    if (!code) return;
+    this.current = code;
     this.scanning.set(true);
     this.error.set('');
-    this.admin.scanCampusAttendance(code).subscribe({
+    // Repetir es seguro: la API marca como repetido un ingreso que ya registró.
+    this.admin.scanCampusAttendance(code).pipe(
+      timeout(SCAN_TIMEOUT_MS),
+      retry({ count: 2, delay: (err) => (isConnectionProblem(err) ? timer(800) : throwError(() => err)) }),
+    ).subscribe({
       next: (result) => {
         this.last.set(result);
         this.flash.set(result.duplicate ? 'dup' : result.status === 'LATE' ? 'late' : 'ok');
-        this.scanning.set(false);
+        this.finishScan();
         this.loadDay();
-        this.focusScanner();
       },
       error: (err) => {
         this.last.set(null);
         this.flash.set('err');
-        this.error.set(
-          err?.error?.error?.message ?? 'No se reconoció el carnet. Vuelve a acercarlo al lector.',
-        );
-        this.scanning.set(false);
-        this.focusScanner();
+        this.error.set(isConnectionProblem(err)
+          ? `Sin conexión: el ingreso de ${code} no se registró. Vuelve a pasar ese carnet.`
+          : err?.error?.error?.message ?? 'No se reconoció el carnet. Vuelve a acercarlo al lector.');
+        this.finishScan();
       },
     });
+  }
+
+  private finishScan() {
+    this.current = '';
+    this.scanning.set(false);
+    this.focusScanner();
+    this.registerNext();
   }
 
   statusLabel(hit: CampusScanResult): string {

@@ -1,0 +1,43 @@
+.acc { background: var(--surface); padding: .4rem 1.3rem; }
+
+.acc__row { padding: 1.15rem 0; border-bottom: 1px solid var(--line); }
+.acc__row:last-child { border-bottom: none; }
+
+.acc__row h2 {
+  margin: 0 0 .55rem;
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.acc__row p { margin: 0 0 .85rem; font-size: .9rem; line-height: 1.5; color: var(--ink); }
+.acc__row p:last-child { margin-bottom: 0; }
+
+.acc__facts { margin: 0; display: flex; flex-wrap: wrap; gap: .75rem 2.5rem; }
+.acc__facts dt { font-size: .78rem; color: var(--muted); }
+.acc__facts dd { margin: .1rem 0 0; font-size: 1rem; color: var(--ink); word-break: break-word; }
+
+.acc__btn {
+  display: inline-block;
+  padding: .6rem 1.1rem;
+  background: var(--navy);
+  color: #fff;
+  font-size: .85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.acc__btn:hover { opacity: .9; }
+
+.acc__logout {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--crimson);
+  cursor: pointer;
+}
+.acc__logout:hover { text-decoration: underline; }

@@ -183,7 +183,7 @@ export class DetallePadreComponent implements OnInit {
     this.linkSearch.set('');
     this.linkAsPrimary.set(false);
     this.loadingStudents.set(true);
-    this.adminService.getStudents({ pageSize: 100 }).subscribe({
+    this.adminService.getAllStudents().subscribe({
       next: ({ data }) => {
         this.allStudents.set(data);
         this.loadingStudents.set(false);

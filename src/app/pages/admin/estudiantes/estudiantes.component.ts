@@ -141,9 +141,7 @@ export class EstudiantesComponent implements OnInit {
 
   load() {
     this.loading.set(true);
-    this.adminService.getStudents({
-      page: 1,
-      pageSize: 100,
+    this.adminService.getAllStudents({
       academicYearId: this.selectedYearId() || undefined,
     }).subscribe({
       next: ({ data, meta }) => {
@@ -217,7 +215,7 @@ export class EstudiantesComponent implements OnInit {
 
   toggleSuspend(s: StudentItem) {
     if (this.isSuspended(s)) {
-      if (!confirm(`¿Reactivar la cuenta de ${s.name || 'este alumno'}? Volverá a quedar matriculado en el año vigente.`)) return;
+      if (!confirm(`¿Reactivar la cuenta de ${s.name || 'este alumno'}? Podrá volver a entrar al portal. La matrícula y las pensiones no cambian.`)) return;
       this.patchStatus(s, 'ACTIVE');
       return;
     }

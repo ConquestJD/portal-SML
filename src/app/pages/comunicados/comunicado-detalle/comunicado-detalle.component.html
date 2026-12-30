@@ -51,6 +51,9 @@
             <h2>Adjuntos</h2>
             <button type="button" class="cdet__btn" (click)="downloadAllAttachments()">Descargar todos</button>
           </div>
+          @if (downloadError()) {
+            <p class="file-error" role="alert">{{ downloadError() }}</p>
+          }
           <ul class="file-list">
             @for (attachment of c.attachments; track attachment.id) {
               <li>

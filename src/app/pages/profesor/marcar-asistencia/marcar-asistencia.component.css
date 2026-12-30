@@ -164,6 +164,18 @@
   color: var(--crimson);
 }
 
+.metrics--5 { grid-template-columns: repeat(5, 1fr); }
+
+@media (max-width: 900px) {
+  .metrics--5 { grid-template-columns: 1fr 1fr; }
+}
+
+.btn-status.active.btn-info {
+  border-color: var(--navy);
+  background: #eef1f5;
+  color: var(--navy);
+}
+
 .observation-input {
   width: 100%;
   padding: .55rem 0;
@@ -188,6 +200,7 @@
 
 .badge-success { background: #eef8f2; color: #1a6b4a; }
 .badge-warning { background: #fff8e8; color: #9a6b12; }
+.badge-info { background: #eef1f5; color: var(--navy); }
 .badge-error { background: #fff5f6; color: var(--crimson); }
 
 .footer-actions {
