@@ -1,165 +1,389 @@
-<div class="admin-dash">
+<!-- Fallo de un área: se avisa ahí mismo y las demás siguen a la vista -->
+<ng-template #failed let-retry="retry">
+  <p class="failed" role="alert">
+    No se pudo cargar esta información.
+    <button type="button" class="sml-link" (click)="retry()">Reintentar</button>
+  </p>
+</ng-template>
 
-  @if (loading()) {
-    <div class="admin-dash__loading" aria-busy="true">
-      <div class="skel skel--hero"></div>
-      <div class="skel-board">
-        <div class="skel skel--sheet"></div>
-        <div class="skel skel--sheet skel--sheet-narrow"></div>
-      </div>
-    </div>
-  } @else if (error()) {
-    <div class="admin-dash__error" role="alert">
-      <p>{{ error() }}</p>
-      <button type="button" class="admin-dash__retry" (click)="loadDashboard()">Reintentar</button>
-    </div>
-  } @else {
+<ng-template #waiting>
+  <div class="waiting" role="status"><span class="visually-hidden">Cargando</span></div>
+</ng-template>
 
-    <header class="mast">
-      <img class="mast__photo" src="/images/fondo.webp" alt="" decoding="async" />
-      <div class="mast__veil"></div>
-      <div class="mast__inner">
-        <div class="mast__brand">
-          <img src="/only-logo.png" alt="" class="mast__crest" />
-          <div>
-            <p class="mast__kicker">Dirección general</p>
-            <h1 class="mast__title">
-              <em>{{ greeting() }},</em>
-              {{ firstName() }}
-            </h1>
-            <p class="mast__place">Abancay · Colegio de alto rendimiento</p>
-            @if (hasAttention()) {
-              <p class="mast__status">{{ statusLine() }}</p>
-            }
-          </div>
-        </div>
-        <div class="mast__date" aria-label="Fecha de hoy">
-          <span class="mast__date-week">{{ weekdayLabel() }}</span>
-          <span class="mast__date-day">{{ dayNumber() }}</span>
-          <span class="mast__date-month">{{ monthYearLabel() }}</span>
-        </div>
-      </div>
-    </header>
-
-    <div class="folio">
-
-      <div class="board">
-        <section class="order" aria-labelledby="order-title">
-          <header class="order__head">
-            <p class="folio-kicker">Mesa de dirección</p>
-            <h2 id="order-title">Orden del día</h2>
-          </header>
-          @if (deskItems().length) {
-            <ul class="order__list">
-              @for (item of deskItems(); track item.link + item.label) {
-                <li>
-                  <a [routerLink]="item.link" class="matter">
-                    <span class="matter__n" [class.matter__n--quiet]="!item.n">{{ item.n || '—' }}</span>
-                    <span class="matter__copy">
-                      <span class="matter__l">{{ item.label }}</span>
-                      <span class="matter__hint">{{ item.hint }}</span>
-                    </span>
-                  </a>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="order__ok">Sin asuntos pendientes. El colegio está al día.</p>
+<!-- Tabla con barra. Los encabezados son también la leyenda; el tono sin columna propia va sobre la barra -->
+<ng-template #shares let-rows="rows" let-caption="caption" let-first="first" let-onBar="onBar" let-heads="heads">
+  <table class="shares">
+    <caption class="visually-hidden">{{ caption }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{{ first }}</th>
+        <th scope="col" class="shares__bar">
+          @if (onBar) { <span class="key key--{{ onBar.tone }}"></span>{{ onBar.label }} }
+        </th>
+        @for (head of heads; track head.tone) {
+          <th scope="col"><span class="key key--{{ head.tone }}"></span>{{ head.label }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows; track row.label) {
+        <tr>
+          <th scope="row">{{ row.label }}</th>
+          <td class="shares__bar">
+            @if (onBar) { <span class="visually-hidden">{{ money(row[onBar.tone]) }}</span> }
+            <span class="bar" aria-hidden="true">
+              @if (row.done) { <i class="bar__done" [style.flex-grow]="row.done"></i> }
+              @if (row.alert) { <i class="bar__alert" [style.flex-grow]="row.alert"></i> }
+              @if (row.rest) { <i class="bar__rest" [style.flex-grow]="row.rest"></i> }
+            </span>
+          </td>
+          @for (head of heads; track head.tone) {
+            <td [class.zero]="!row[head.tone]">{{ money(row[head.tone]) }}</td>
           }
-        </section>
+        </tr>
+      }
+    </tbody>
+  </table>
+</ng-template>
 
-        <aside class="year" aria-labelledby="year-title">
-          <p class="folio-kicker">Año lectivo</p>
-          <h2 id="year-title" class="year__name">
-            @if (activeYear(); as year) {
-              {{ year.name }}
-            } @else {
-              Sin periodo
-            }
-          </h2>
-          <p class="year__note">{{ enrollmentNote() }}</p>
-          <div class="register">
-            <a routerLink="/admin/matricula" class="register__row" [class.register__row--alert]="notEnrolled() > 0">
-              <span class="register__k">Matrícula</span>
-              <span class="register__v">{{ activeEnrollments() }}</span>
-              <span class="register__m">
-                @if (totalStudents() === 0) {
-                  Sin estudiantes
-                } @else {
-                  de {{ totalStudents() }}
-                }
-              </span>
-            </a>
-            <a routerLink="/admin/profesores" class="register__row" [class.register__row--alert]="totalTeachers() === 0">
-              <span class="register__k">Claustro</span>
-              <span class="register__v">{{ totalTeachers() }}</span>
-              <span class="register__m">{{ totalTeachers() === 1 ? 'Profesor' : 'Profesores' }}</span>
-            </a>
-            <a routerLink="/admin/reportes" class="register__row" [class.register__row--alert]="pendingPayments() > 0">
-              <span class="register__k">Pensiones</span>
-              <span class="register__v">{{ pendingPayments() }}</span>
-              <span class="register__m">{{ pendingPayments() === 0 ? 'Al día' : 'Por regularizar' }}</span>
-            </a>
-            <a routerLink="/admin/padres" class="register__row" [class.register__row--alert]="totalParents() === 0 && totalStudents() > 0">
-              <span class="register__k">Familias</span>
-              <span class="register__v">{{ totalParents() }}</span>
-              <span class="register__m">{{ totalParents() === 1 ? 'Hogar' : 'Hogares' }}</span>
-            </a>
-          </div>
-        </aside>
-      </div>
+<div class="dash">
+  <header class="day">
+    <div class="day__title">
+      <h1>{{ todayLabel() }}</h1>
+      <p>
+        @if (year(); as year) {
+          Año escolar {{ year.name }}, del {{ yearStart() }} al {{ yearEnd() }}
+        } @else if (school().data) {
+          No hay un año escolar registrado
+        } @else {
+          &nbsp;
+        }
+      </p>
+    </div>
 
-      <div class="press">
-        <section class="gazette" aria-labelledby="gazette-title">
-          <header class="gazette__head">
-            <div>
-              <p class="folio-kicker">Gaceta</p>
-              <h2 id="gazette-title">Mural institucional</h2>
-            </div>
-            <a routerLink="/admin/comunicados" class="folio-link">Ver todos</a>
-          </header>
-          @if (recentAnnouncements().length === 0) {
-            <p class="gazette__empty">
-              El mural está en silencio.
-              <a routerLink="/admin/comunicados">Publica el primer comunicado del periodo.</a>
-            </p>
-          } @else {
-            <ul class="gazette__list">
-              @for (item of recentAnnouncements(); track item.id) {
-                <li>
-                  <a routerLink="/admin/comunicados" class="dispatch">
-                    <span class="dispatch__meta">
-                      <span class="dispatch__kicker">{{ announcementKicker(item) }}</span>
-                      @if (formatAnnouncementDate(item)) {
-                        <time>{{ formatAnnouncementDate(item) }}</time>
-                      }
-                    </span>
-                    <span class="dispatch__title">{{ item.title }}</span>
-                    @if (announcementExcerpt(item); as excerpt) {
-                      <span class="dispatch__excerpt">{{ excerpt }}</span>
-                    }
-                  </a>
-                </li>
-              }
-            </ul>
+    @if (gate().data ? roster().length : !gate().failed) {
+      <div
+        class="finder"
+        role="search"
+        (focusout)="leaveSearch($event)"
+        (keydown.arrowdown)="moveInResults($event, 1)"
+        (keydown.arrowup)="moveInResults($event, -1)"
+        (keydown.escape)="clearSearch(true)"
+      >
+        <label for="finder">Buscar alumno</label>
+        <input
+          #searchInput
+          id="finder"
+          class="sml-input"
+          type="search"
+          autocomplete="off"
+          placeholder="Nombre o código"
+          [disabled]="!gate().data"
+          (input)="query.set(searchInput.value)"
+          (keydown.enter)="openFirst()"
+        />
+        <p class="visually-hidden" role="status">
+          @if (query().trim()) {
+            {{ found().length ? found().length + (found().length === 1 ? ' alumno encontrado' : ' alumnos encontrados') : 'Sin resultados' }}
           }
-        </section>
-
-        <nav class="programme" aria-labelledby="programme-title">
-          <p class="folio-kicker">Altas</p>
-          <h2 id="programme-title">Programa</h2>
-          <ol class="programme__list">
-            @for (a of actions; track a.link) {
+        </p>
+        @if (query().trim()) {
+          <ul class="finder__list">
+            @for (row of found(); track row.student.id) {
               <li>
-                <a [routerLink]="a.link" class="programme__item">
-                  <span class="programme__label">{{ a.label }}</span>
-                  <span class="programme__hint">{{ a.hint }}</span>
+                <a [routerLink]="['/admin/estudiantes', row.student.id]">
+                  <span class="finder__name">{{ row.student.fullName }}</span>
+                  <span>{{ row.student.grade }}</span>
+                  <span>{{ arrival(row) || row.student.studentCode }}</span>
                 </a>
               </li>
+            } @empty {
+              <li class="finder__none">
+                Ningún alumno matriculado coincide. <a routerLink="/admin/estudiantes">Ver todos los estudiantes</a>
+              </li>
             }
-          </ol>
-        </nav>
+          </ul>
+        }
       </div>
+    }
+  </header>
+
+  <!-- ── Ingreso de hoy ── -->
+  <section class="area" aria-labelledby="gate-title">
+    <div class="area__lead">
+      <h2 id="gate-title">Ingreso de hoy</h2>
+      @if (gate().data && schoolDay()) {
+        <p class="figure">
+          <strong>{{ arrived() }}</strong>
+          @if (roster().length) { <span>&ngsp;de {{ roster().length }}</span> }
+        </p>
+        <p>
+          {{ arrived() === 1 ? 'alumno ingresó' : 'alumnos ingresaron' }}@if (late()) {, {{ late() }} con tardanza}
+        </p>
+        @if (gate().failed) {
+          <p class="stale" role="status">Sin conexión. Este dato puede no estar al día.</p>
+        }
+      }
+      <p class="area__actions">
+        @if (schoolDay()) {
+          <a routerLink="/admin/asistencia-ingreso/lector" class="sml-button sml-button--quiet">Abrir lector</a>
+        }
+        <a routerLink="/admin/asistencia-ingreso" class="sml-link">Ver registro diario</a>
+      </p>
     </div>
-  }
+
+    <div class="area__proof">
+      @if (!gate().data) {
+        @if (gate().failed) {
+          <ng-container [ngTemplateOutlet]="failed" [ngTemplateOutletContext]="{ retry: loadGate.bind(this) }" />
+        } @else {
+          <ng-container [ngTemplateOutlet]="waiting" />
+        }
+      } @else if (!schoolDay()) {
+        @if (year(); as year) {
+          <p class="plain">
+            Hoy no hay clases.
+            @if (phase() === 'after') {
+              El año escolar {{ year.name }} terminó el {{ yearEnd() }}.
+            } @else {
+              El año escolar {{ year.name }} empieza el {{ yearStart() }}.
+            }
+          </p>
+        }
+      } @else if (!arrived()) {
+        <p class="plain">Todavía nadie ha pasado su carnet hoy. El ingreso es tardanza desde las {{ gate().data?.lateCutoff }}.</p>
+      } @else {
+        <ng-container
+          [ngTemplateOutlet]="shares"
+          [ngTemplateOutletContext]="{
+            rows: grades(), first: 'Grado', caption: 'Ingreso de hoy por grado',
+            onBar: { tone: 'done', label: 'A tiempo' },
+            heads: [{ tone: 'alert', label: 'Tardanza' }, { tone: 'rest', label: 'Sin ingreso' }]
+          }"
+        />
+        <div>
+          @if (absent().length) {
+            <table class="people">
+              <thead>
+                <tr><th scope="col" colspan="2">Quiénes no han ingresado</th></tr>
+              </thead>
+              <tbody>
+                @for (row of absentShown(); track row.student.id) {
+                  <tr>
+                    <th scope="row"><a [routerLink]="['/admin/estudiantes', row.student.id]">{{ row.student.fullName }}</a></th>
+                    <td>{{ row.student.grade }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (absent().length > absentShown().length) {
+              <a routerLink="/admin/asistencia-ingreso" [queryParams]="{ filter: 'absent' }" class="sml-link">
+                Ver los {{ absent().length }}
+              </a>
+            }
+          } @else {
+            <p class="all-good">Ingresaron todos.</p>
+          }
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- ── Pensiones ── -->
+  <section class="area" aria-labelledby="fees-title">
+    <div class="area__lead">
+      <h2 id="fees-title">Pensiones{{ fees().data?.academicYear ? ' ' + fees().data?.academicYear : '' }}</h2>
+      @if (months().length) {
+        @if (overdue()) {
+          <p class="figure"><span>S/</span> <strong>{{ money(overdue()) }}</strong></p>
+          <p>
+            en retraso, de {{ debtors().length }} {{ debtors().length === 1 ? 'alumno' : 'alumnos' }}.
+            Se han cobrado S/&nbsp;{{ money(collected()) }}.
+          </p>
+        } @else {
+          <p class="figure"><span>S/</span> <strong>{{ money(collected()) }}</strong></p>
+          <p>cobrados en el año</p>
+        }
+        <p class="area__actions">
+          @if (overdue()) {
+            <a
+              routerLink="/admin/reportes"
+              [queryParams]="{ tab: 'payments', status: 'OVERDUE' }"
+              class="sml-button sml-button--quiet"
+            >Ver pagos en retraso</a>
+          } @else {
+            <a routerLink="/admin/reportes" [queryParams]="{ tab: 'payments' }" class="sml-link">Ver todas las pensiones</a>
+          }
+        </p>
+      }
+    </div>
+
+    <div class="area__proof">
+      @if (!fees().data) {
+        @if (fees().failed) {
+          <ng-container [ngTemplateOutlet]="failed" [ngTemplateOutletContext]="{ retry: loadFees.bind(this) }" />
+        } @else {
+          <ng-container [ngTemplateOutlet]="waiting" />
+        }
+      } @else if (!months().length) {
+        <p class="plain">Todavía no hay pensiones en este año. Se crean al matricular a cada alumno.</p>
+      } @else {
+        <ng-container
+          [ngTemplateOutlet]="shares"
+          [ngTemplateOutletContext]="{
+            rows: months(), first: 'Mes', caption: 'Pensiones por mes, en soles',
+            onBar: upcoming() ? { tone: 'rest', label: 'Pendiente' } : null,
+            heads: [{ tone: 'done', label: 'Cobrado' }, { tone: 'alert', label: 'Retraso' }]
+          }"
+        />
+        @if (debtors().length) {
+          <table class="people">
+            <thead>
+              <tr>
+                <th scope="col">Con más retraso</th>
+                <th scope="col">Meses</th>
+                <th scope="col">Soles</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (person of debtorsShown(); track person.name + person.grade) {
+                <tr>
+                  <th scope="row">
+                    @if (person.id) {
+                      <a [routerLink]="['/admin/estudiantes', person.id]" [queryParams]="{ tab: 'pagos' }">{{ person.name }}</a>
+                    } @else {
+                      {{ person.name }}, {{ person.grade }}
+                    }
+                  </th>
+                  <td>{{ person.months }}</td>
+                  <td>{{ money(person.amount) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p class="all-good">Ningún alumno debe pensiones.</p>
+        }
+      }
+    </div>
+  </section>
+
+  <!-- ── Matrícula y cursos ── -->
+  <section class="area" aria-labelledby="school-title">
+    <div class="area__lead">
+      <h2 id="school-title">Matrícula y cursos</h2>
+      @if (school().data && year(); as year) {
+        <p class="figure"><strong>{{ enrolled() }}</strong></p>
+        <p>{{ enrolled() === 1 ? 'alumno matriculado' : 'alumnos matriculados' }} en {{ year.name }}</p>
+      }
+      <p class="area__actions">
+        <a routerLink="/admin/estudiantes/nuevo" class="sml-button sml-button--quiet">Registrar estudiante</a>
+        <a routerLink="/admin/matricula" class="sml-link">Ver matrículas</a>
+      </p>
+    </div>
+
+    <div class="area__proof">
+      @if (!school().data) {
+        @if (school().failed) {
+          <ng-container [ngTemplateOutlet]="failed" [ngTemplateOutletContext]="{ retry: loadSchool.bind(this) }" />
+        } @else {
+          <ng-container [ngTemplateOutlet]="waiting" />
+        }
+      } @else {
+        <ul class="todo">
+          @if (!year()) {
+            <li>
+              <h3>No hay un año escolar registrado</h3>
+              <p>Sin él no se puede matricular ni asignar cursos.</p>
+              <a routerLink="/admin/anio-academico" class="sml-link">Crear año escolar</a>
+            </li>
+          } @else if (phase() === 'after') {
+            <li>
+              <h3>El año escolar {{ year()?.name }} ya terminó</h3>
+              <p>Para matricular en el siguiente, primero hay que crearlo.</p>
+              <a routerLink="/admin/anio-academico" class="sml-link">Preparar el año siguiente</a>
+            </li>
+          }
+          @if (notEnrolled(); as people) {
+            @if (people.length) {
+              <li>
+                <h3>{{ people.length }} {{ people.length === 1 ? 'alumno activo' : 'alumnos activos' }} sin matrícula en {{ year()?.name }}</h3>
+                <p>{{ names(people) }}</p>
+                @if (previousYear(); as previous) {
+                  <a routerLink="/admin/pasar-anio" class="sml-link">Pasar alumnos de {{ previous.name }}</a>
+                } @else {
+                  <a routerLink="/admin/matricula" class="sml-link">Matricular</a>
+                }
+              </li>
+            }
+          }
+          @if (noCourses()) {
+            <li>
+              <h3>No hay cursos registrados</h3>
+              <p>Los alumnos y profesores todavía no ven ningún curso.</p>
+              <a routerLink="/admin/cursos/crear" class="sml-link">Crear curso</a>
+            </li>
+          }
+          @if (orphanCourses(); as courses) {
+            @if (courses.length) {
+              <li>
+                <h3>{{ courses.length }} {{ courses.length === 1 ? 'curso' : 'cursos' }} sin profesor</h3>
+                <p>
+                  @for (course of courses.slice(0, 4); track course.id) {<a [routerLink]="['/admin/cursos', course.id, 'editar']">{{ course.name }}{{ course.grade ? ' de ' + course.grade : '' }}</a>{{ $last ? '' : ', ' }}}
+                </p>
+                <a routerLink="/admin/cursos" class="sml-link">Ver cursos</a>
+              </li>
+            }
+          }
+          @if (idleTeachers(); as teachers) {
+            @if (teachers.length) {
+              <li>
+                <h3>{{ teachers.length }} {{ teachers.length === 1 ? 'profesor' : 'profesores' }} sin cursos en {{ year()?.name }}</h3>
+                <p>{{ names(teachers) }}</p>
+                <a routerLink="/admin/profesores" class="sml-link">Ver profesores</a>
+              </li>
+            }
+          }
+        </ul>
+        @if (schoolComplete()) {
+          <p class="plain">Todos los alumnos activos están matriculados y todos los cursos tienen profesor.</p>
+        }
+      }
+    </div>
+  </section>
+
+  <!-- ── Comunicados ── -->
+  <section class="area" aria-labelledby="news-title">
+    <div class="area__lead">
+      <h2 id="news-title">Comunicados</h2>
+      <p class="area__actions">
+        <a routerLink="/admin/comunicados" [queryParams]="{ new: 1 }" class="sml-button sml-button--quiet">Escribir comunicado</a>
+      </p>
+    </div>
+
+    <div class="area__proof">
+      @if (!news().data) {
+        @if (news().failed) {
+          <ng-container [ngTemplateOutlet]="failed" [ngTemplateOutletContext]="{ retry: loadNews.bind(this) }" />
+        } @else {
+          <ng-container [ngTemplateOutlet]="waiting" />
+        }
+      } @else {
+        <div class="news">
+          @for (item of news().data; track item.id) {
+            <details>
+              <summary>
+                <span class="news__title">{{ item.title }}</span>
+                <span>{{ newsAudience(item) }}</span>
+                <span>{{ newsDate(item) }}</span>
+              </summary>
+              <p>{{ newsText(item) || 'Este comunicado no tiene texto.' }}</p>
+            </details>
+          } @empty {
+            <p class="plain">Todavía no se ha publicado ningún comunicado.</p>
+          }
+        </div>
+      }
+    </div>
+  </section>
 </div>

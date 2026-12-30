@@ -1,6 +1,7 @@
 import { Component, signal, computed, OnInit } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
   AdminService,
@@ -88,9 +89,14 @@ export class ReportesComponent implements OnInit {
     this.years().find(y => y.id === this._academicYearId())?.name ?? this.report()?.academicYear ?? ''
   );
 
-  constructor(private adminService: AdminService) {}
+  constructor(private adminService: AdminService, private route: ActivatedRoute) {}
 
   ngOnInit() {
+    const link = this.route.snapshot.queryParamMap;
+    const tab = this.tabs.find(t => t.id === link.get('tab'));
+    if (tab) this.selectedType.set(tab.id as ReportType);
+    this._status.set(this.statusOptions().find(o => o.value === link.get('status'))?.value ?? '');
+
     forkJoin({
       years: this.adminService.getAcademicYears(),
       sections: this.adminService.getSections(),

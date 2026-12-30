@@ -213,6 +213,22 @@
   width: 100%;
 }
 
+/* Acción de un área dentro del portal: más baja y sin relleno */
+.sml-button--quiet {
+  min-height: 2.75rem;
+  padding: 0.375rem 1.125rem;
+  border: 1px solid var(--sml-blue);
+  background: none;
+  font-size: 1rem;
+  color: var(--sml-blue);
+  text-decoration: none;
+}
+
+.sml-button--quiet:hover:not(:disabled) {
+  background: var(--sml-blue);
+  color: #fff;
+}
+
 .sml-button__spinner {
   width: 1.125rem;
   height: 1.125rem;
@@ -230,6 +246,8 @@
 
 /* ── Enlace de texto (también sirve en un <button>) ──────────────── */
 .sml-link {
+  display: inline-flex;
+  align-items: center;
   min-height: 2.75rem;
   border: 0;
   background: none;

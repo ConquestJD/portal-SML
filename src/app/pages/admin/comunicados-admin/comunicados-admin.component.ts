@@ -1,7 +1,7 @@
 import { Component, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AnnouncementService, Announcement, CreateAnnouncementDto } from '../../../services/announcement.service';
 
 @Component({
@@ -36,9 +36,12 @@ export class ComunicadosAdminComponent implements OnInit {
   priorities = ['LOW', 'MEDIUM', 'HIGH'];
   allRoles = ['ADMIN', 'TEACHER', 'STUDENT', 'PARENT'];
 
-  constructor(private announcementService: AnnouncementService) {}
+  constructor(private announcementService: AnnouncementService, private route: ActivatedRoute) {}
 
-  ngOnInit() { this.load(); }
+  ngOnInit() {
+    if (this.route.snapshot.queryParamMap.has('new')) this.createComunicado();
+    this.load();
+  }
 
   load() {
     this.loading.set(true);

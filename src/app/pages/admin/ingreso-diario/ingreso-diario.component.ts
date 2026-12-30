@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   AdminService,
   CampusAttendanceDay,
@@ -85,9 +85,10 @@ export class IngresoDiarioComponent implements OnInit, OnDestroy {
   private poll?: ReturnType<typeof setInterval>;
   private students: StudentItem[] = [];
 
-  constructor(private admin: AdminService) {}
+  constructor(private admin: AdminService, private route: ActivatedRoute) {}
 
   ngOnInit() {
+    if (this.route.snapshot.queryParamMap.get('filter') === 'absent') this.filter.set('absent');
     this.admin.getAcademicYears().subscribe({
       next: (years) => {
         const yearId = activeAcademicYear(years)?.id;
