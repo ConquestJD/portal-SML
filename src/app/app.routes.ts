@@ -260,6 +260,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/admin/anio-academico/anio-academico.component').then(m => m.AnioAcademicoComponent)
       },
       {
+        path: 'admin/pasar-anio',
+        loadComponent: () => import('./pages/admin/pasar-anio/pasar-anio.component').then(m => m.PasarAnioComponent)
+      },
+      {
         path: 'admin/grados-secciones',
         loadComponent: () => import('./pages/admin/grados-secciones/grados-secciones.component').then(m => m.GradosSeccionesComponent)
       },
