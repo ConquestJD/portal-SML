@@ -226,7 +226,7 @@ export interface EnrollmentItem {
   id: string; status: string;
   enrolledAt?: string;
   withdrawnAt?: string | null;
-  student: { id: string; studentCode: string; user: { firstName: string; lastName: string } };
+  student: { id: string; studentCode: string; status?: string; user: { firstName: string; lastName: string } };
   section: { id: string; name: string; grade: string };
   academicYear: { id: string; name: string };
   grade?: string; // flat alias from section.grade
@@ -264,7 +264,7 @@ export interface RegisterStudentPaymentDto {
 
 // ─── TEACHER ASSIGNMENTS ────────────────────────────────────────────────────
 export interface AssignmentItem {
-  id: string; isActive: boolean;
+  id: string; isActive: boolean; academicYearId?: string | null;
   teacher: { id: string; user: { firstName: string; lastName: string } };
   course: { id: string; name: string };
   section: { id: string; name: string; grade: string; academicYearId?: string };
@@ -676,6 +676,9 @@ export class AdminService {
   // ─── ENROLLMENTS ──────────────────────────────────────────────────────────
   getEnrollments(f: { grade?: string; section?: string; year?: string; page?: number; pageSize?: number } = {}) {
     return this.getList<EnrollmentItem>('/enrollments', buildParams(f));
+  }
+  getAllEnrollments(f: { grade?: string; section?: string; year?: string } = {}) {
+    return this.allPages(page => this.getEnrollments({ ...f, page, pageSize: LIST_PAGE_SIZE }));
   }
   createEnrollment(dto: CreateEnrollmentDto): Observable<EnrollmentItem> {
     return this.http.post<{ success: boolean; data: EnrollmentItem }>(`${this.url}/enrollments`, dto).pipe(map(r => r.data));
