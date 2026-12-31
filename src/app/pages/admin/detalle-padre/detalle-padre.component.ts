@@ -1,277 +1,243 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
-import { RouterLink, ActivatedRoute } from '@angular/router';
+import { Location } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 import { AdminService, ParentItem, StudentItem } from '../../../services/admin.service';
-import { ADMIN_SHARED, AccessInfo } from '../_shared';
-import type { AdminTab } from '../_shared/components/tabs/admin-tabs.component';
+import {
+  AdminAccountComponent, Load, Notice, PEOPLE_SHARED, byLastName, dayAndMonth, formatMoney, fullName, initials, limaToday,
+  matchesWords, personName, plural, relationshipLabel, rememberTab, serverMessage, takeNotice,
+} from '../_shared';
 
-interface ChildView {
-  id: string;
-  name: string;
-  grade: string;
-  level: string;
-  relationship: string;
-  status: string;
-  enrollmentDate: string | null;
-  isPrimary: boolean;
-  studentCode: string;
+interface RawChild {
+  studentId?: string;
+  isPrimary?: boolean;
+  student?: {
+    id?: string;
+    studentCode?: string;
+    grade?: string | null;
+    user?: { firstName?: string; lastName?: string } | null;
+    enrollments?: { section?: { name?: string; grade?: string } | null }[];
+  } | null;
 }
 
-interface PaymentView {
+interface RawPayment {
   id: string;
-  concept: string;
-  amount: number;
-  dueDate?: string;
-  status: string;
+  studentId?: string | null;
+  amount?: number;
+  description?: string | null;
+  status?: string;
+  dueDate?: string | null;
+  paidAt?: string | null;
+}
+
+interface Child {
+  id: string;
+  name: string;
+  initials: string;
+  place: string;
+  code: string;
+  isPrimary: boolean;
 }
 
 @Component({
   selector: 'app-detalle-padre',
   standalone: true,
-  imports: [CommonModule, DatePipe, RouterLink, FormsModule, ...ADMIN_SHARED],
+  imports: [FormsModule, RouterLink, AdminAccountComponent, ...PEOPLE_SHARED],
   templateUrl: './detalle-padre.component.html',
-  styleUrl: './detalle-padre.component.css'
+  styleUrl: './detalle-padre.component.css',
 })
 export class DetallePadreComponent implements OnInit {
-  loading = signal(true);
-  error = signal('');
-  activeTab = signal('ficha');
-  parentId = '';
+  private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
+  private readonly admin = inject(AdminService);
+  private parentId = '';
 
-  readonly tabs: AdminTab[] = [
-    { id: 'ficha', label: 'Ficha' },
-    { id: 'hijos', label: 'Hijos' },
-    { id: 'pagos', label: 'Pagos' },
-  ];
+  protected readonly tabs = [{ id: 'ficha', label: 'Ficha' }, { id: 'pagos', label: 'Pagos' }];
+  protected readonly tab = signal('ficha');
+  protected readonly parent = signal<ParentItem | null>(null);
+  protected readonly failed = signal(false);
+  protected readonly notice = signal<Notice | null>(takeNotice());
 
-  parent = signal<ParentItem | null>(null);
-  children = signal<ChildView[]>([]);
-  payments = signal<PaymentView[]>([]);
-
-  showLinkPanel = signal(false);
-  allStudents = signal<StudentItem[]>([]);
-  loadingStudents = signal(false);
-  linkSearch = signal('');
-  selectedStudentIds = signal<Set<string>>(new Set());
-  linkAsPrimary = signal(false);
-  linkLoading = signal(false);
-  linkError = signal('');
-
-  availableStudents = computed(() => {
-    const linkedIds = new Set(this.children().map(c => c.id).filter(Boolean));
-    const q = this.linkSearch().trim().toLowerCase();
-    return this.allStudents()
-      .filter(s => !linkedIds.has(s.id))
-      .filter(s => {
-        if (!q) return true;
-        const name = (s.name ?? `${s.user?.firstName ?? ''} ${s.user?.lastName ?? ''}`).toLowerCase();
-        const dni = (s.dni ?? '').toLowerCase();
-        const code = (s.studentCode ?? s.code ?? '').toLowerCase();
-        const grade = (s.grade ?? '').toLowerCase();
-        return name.includes(q) || dni.includes(q) || code.includes(q) || grade.includes(q);
-      });
-  });
-
-  selectedCount = computed(() => this.selectedStudentIds().size);
-
-  paidPayments = computed(() => this.payments().filter(p => p.status === 'PAID'));
-  pendingPayments = computed(() => this.payments().filter(p => p.status !== 'PAID'));
-  totalPaid = computed(() => this.paidPayments().reduce((a, p) => a + (p.amount ?? 0), 0));
-  totalPending = computed(() => this.pendingPayments().reduce((a, p) => a + (p.amount ?? 0), 0));
-
-  constructor(private route: ActivatedRoute, private adminService: AdminService) {}
+  protected readonly plural = plural;
+  protected readonly money = formatMoney;
+  private readonly name = computed(() => personName(this.parent()));
+  protected readonly fullName = computed(() => fullName(this.name()));
+  protected readonly initials = computed(() => this.parent() ? initials(this.name()) : '');
+  protected readonly relationship = computed(() => relationshipLabel(this.parent()?.relationship));
 
   ngOnInit() {
     this.parentId = this.route.snapshot.paramMap.get('id') ?? '';
     this.loadParent();
     this.loadChildren();
+    this.setTab(this.route.snapshot.queryParamMap.get('tab') ?? 'ficha');
   }
 
-  loadParent() {
-    this.loading.set(true);
-    this.adminService.getParent(this.parentId).subscribe({
-      next: (data) => { this.parent.set(data); this.loading.set(false); },
-      error: () => { this.error.set('No se pudo cargar el apoderado'); this.loading.set(false); }
+  protected loadParent() {
+    this.failed.set(false);
+    this.admin.getParent(this.parentId).subscribe({
+      next: parent => this.parent.set(parent),
+      error: () => this.failed.set(true),
     });
   }
 
-  setTab(tab: string) {
-    this.activeTab.set(tab);
-    if (tab === 'hijos') this.loadChildren();
+  protected setTab(id: string) {
+    const tab = this.tabs.some(t => t.id === id) ? id : 'ficha';
+    this.tab.set(tab);
+    rememberTab(this.location, tab, 'ficha');
     if (tab === 'pagos') this.loadPayments();
   }
 
-  loadChildren() {
-    this.adminService.getParentChildren(this.parentId).subscribe({
-      next: (data) => this.children.set(this.normalizeChildren(data as Record<string, unknown>[])),
+  // ── Hijos ───────────────────────────────────────────────────────────────────
+
+  protected readonly children = signal<Child[]>([]);
+  protected readonly childrenState = signal<Load>('loading');
+
+  protected loadChildren() {
+    this.admin.getParentChildren(this.parentId).subscribe({
+      next: data => {
+        this.children.set((data as RawChild[]).map(toChild));
+        this.childrenState.set('ready');
+      },
+      error: () => this.childrenState.set('failed'),
     });
   }
 
-  private normalizeChildren(raw: Record<string, unknown>[]): ChildView[] {
-    return (raw ?? []).map(c => {
-      const s = (c['student'] as Record<string, unknown> | undefined) ?? c;
-      const u = (s['user'] as Record<string, unknown> | undefined) ?? (c['user'] as Record<string, unknown> | undefined) ?? {};
-      const fallbackName = `${u['firstName'] ?? ''} ${u['lastName'] ?? ''}`.toString().trim() || String(s['studentCode'] ?? '(sin nombre)');
+  protected unlink(child: Child) {
+    if (!confirm(`¿Quitar a ${child.name} de los hijos de ${this.fullName()}? Ya no podrá ver su información en el portal.`)) return;
+    this.notice.set(null);
+    this.admin.unlinkParent(child.id, this.parentId).subscribe({
+      next: () => this.loadChildren(),
+      error: err => this.notice.set({ text: serverMessage(err) || `No se pudo quitar a ${child.name}. Vuelve a intentarlo.`, error: true }),
+    });
+  }
+
+  // ── Vincular hijos ──────────────────────────────────────────────────────────
+
+  protected readonly linking = signal(false);
+  protected readonly studentsState = signal<Load>('loading');
+  protected readonly studentQuery = signal('');
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  protected readonly asPrimary = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly linkError = signal('');
+  private readonly students = signal<StudentItem[]>([]);
+
+  protected readonly studentOptions = computed(() => {
+    const linked = new Set(this.children().map(child => child.id));
+    return this.students()
+      .filter(student => !linked.has(student.id))
+      .map(student => ({ id: student.id, name: personName(student), grade: student.grade ?? '', dni: student.dni ?? '', code: student.code ?? '' }))
+      .filter(student => matchesWords(this.studentQuery(), fullName(student.name), student.dni, student.code, student.grade))
+      .sort((a, b) => byLastName(a.name, b.name));
+  });
+
+  protected openLink() {
+    this.studentQuery.set('');
+    this.selected.set(new Set());
+    this.asPrimary.set(false);
+    this.linkError.set('');
+    this.studentsState.set('loading');
+    this.linking.set(true);
+    this.admin.getAllStudents().subscribe({
+      next: ({ data }) => {
+        this.students.set(data);
+        this.studentsState.set('ready');
+      },
+      error: () => this.studentsState.set('failed'),
+    });
+  }
+
+  protected toggleStudent(id: string) {
+    const next = new Set(this.selected());
+    if (!next.delete(id)) next.add(id);
+    this.selected.set(next);
+  }
+
+  protected linkSelected() {
+    const ids = [...this.selected()];
+    if (!ids.length) return this.linkError.set('Elige al menos a un estudiante.');
+    this.linkError.set('');
+    this.saving.set(true);
+    forkJoin(ids.map(id => this.admin.linkParent(id, this.parentId, this.asPrimary()).pipe(
+      map(() => ''),
+      catchError(() => of(id)),
+    ))).subscribe(results => {
+      const failed = results.filter(Boolean);
+      this.saving.set(false);
+      this.selected.set(new Set(failed));
+      if (failed.length) {
+        this.linkError.set(failed.length === ids.length
+          ? 'No se pudo vincular. Vuelve a intentarlo.'
+          : `Se vincularon ${ids.length - failed.length} de ${ids.length}. Los que faltan siguen marcados: vuelve a intentarlo.`);
+      } else {
+        this.linking.set(false);
+      }
+      if (failed.length < ids.length) this.loadChildren();
+    });
+  }
+
+  // ── Pagos ───────────────────────────────────────────────────────────────────
+
+  private readonly payments = signal<RawPayment[]>([]);
+  protected readonly paymentsState = signal<Load>('loading');
+
+  /** Los pagos a nombre de este apoderado, separados por hijo. */
+  protected readonly paymentGroups = computed(() => {
+    const children = this.children();
+    const known = new Set(children.map(child => child.id));
+    const others = this.payments().filter(payment => !known.has(payment.studentId ?? ''));
+    const groups = children.map(child => ({
+      id: child.id, title: child.name, payments: this.payments().filter(payment => payment.studentId === child.id),
+    }));
+    if (others.length) groups.push({ id: '', title: 'Otros pagos', payments: others });
+    return groups.map(({ id, title, payments }) => {
+      const overdue = payments.filter(payment => payment.status === 'OVERDUE');
       return {
-        id: String(s['id'] ?? c['studentId'] ?? c['id'] ?? ''),
-        name: String(s['name'] ?? c['name'] ?? fallbackName),
-        grade: String(s['grade'] ?? c['grade'] ?? ''),
-        level: String(s['level'] ?? c['level'] ?? ''),
-        relationship: String(c['relationship'] ?? s['relationship'] ?? ''),
-        status: String(s['status'] ?? u['status'] ?? c['status'] ?? ''),
-        enrollmentDate: (c['enrollmentDate'] ?? s['enrollmentDate'] ?? null) as string | null,
-        isPrimary: !!(c['isPrimary'] ?? s['isPrimary']),
-        studentCode: String(s['studentCode'] ?? s['code'] ?? c['studentCode'] ?? ''),
+        id, title,
+        overdue: overdue.reduce((sum, payment) => sum + (payment.amount ?? 0), 0),
+        overdueCount: overdue.length,
+        rows: payments
+          .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))
+          .map(payment => ({
+            id: payment.id, concept: payment.description || 'Pago', amount: payment.amount ?? 0,
+            due: payment.dueDate ? dayAndMonth(payment.dueDate) : '', late: payment.status === 'OVERDUE', paid: payment.status === 'PAID', state: paymentState(payment),
+          })),
       };
     });
-  }
+  });
 
-  loadPayments() {
-    this.adminService.getParentPayments(this.parentId).subscribe({
-      next: (data) => this.payments.set(this.normalizePayments(data as Record<string, unknown>[])),
-    });
-  }
-
-  private normalizePayments(raw: Record<string, unknown>[]): PaymentView[] {
-    return (raw ?? []).map((p, i) => ({
-      id: String(p['id'] ?? i),
-      concept: String(p['concept'] ?? p['description'] ?? 'Pago'),
-      amount: Number(p['amount'] ?? 0),
-      dueDate: p['dueDate'] as string | undefined,
-      status: String(p['status'] ?? ''),
-    }));
-  }
-
-  getFullName(): string {
-    const p = this.parent();
-    if (!p) return '';
-    return (p.name ?? `${p.user?.firstName ?? ''} ${p.user?.lastName ?? ''}`).trim();
-  }
-
-  parentUsername(): string {
-    const p = this.parent();
-    return p?.email || p?.user?.email || '—';
-  }
-
-  relationship(): string {
-    return this.parent()?.relationship || 'Apoderado';
-  }
-
-  /** Datos de acceso recién restablecidos, mientras el administrador los copia. */
-  access = signal<AccessInfo | null>(null);
-
-  onResetPassword() {
-    const userId = this.parent()?.user?.id;
-    if (!userId) return;
-    this.adminService.resetUserPassword(userId).subscribe({
-      next: (res) => this.access.set({
-        title: 'Contraseña restablecida',
-        username: this.parentUsername(),
-        password: res.tempPassword,
-      }),
-      error: () => alert('No se pudo resetear la contraseña'),
-    });
-  }
-
-  openLinkPanel() {
-    this.showLinkPanel.set(true);
-    this.linkError.set('');
-    this.selectedStudentIds.set(new Set());
-    this.linkSearch.set('');
-    this.linkAsPrimary.set(false);
-    this.loadingStudents.set(true);
-    this.adminService.getAllStudents().subscribe({
-      next: ({ data }) => {
-        this.allStudents.set(data);
-        this.loadingStudents.set(false);
+  protected loadPayments() {
+    this.admin.getParentPayments(this.parentId).subscribe({
+      next: data => {
+        this.payments.set(data as RawPayment[]);
+        this.paymentsState.set('ready');
       },
-      error: () => {
-        this.linkError.set('No se pudo cargar el listado de estudiantes.');
-        this.loadingStudents.set(false);
-      },
+      error: () => this.paymentsState.set('failed'),
     });
   }
+}
 
-  closeLinkPanel() {
-    this.showLinkPanel.set(false);
-    this.linkError.set('');
-  }
+function toChild(link: RawChild): Child {
+  const student = link.student;
+  const section = student?.enrollments?.[0]?.section;
+  const name = personName(student as Parameters<typeof personName>[0]);
+  return {
+    id: student?.id ?? link.studentId ?? '',
+    name: fullName(name) || student?.studentCode || 'Sin nombre',
+    initials: initials(name),
+    place: [section?.grade ?? student?.grade, section?.name].filter(Boolean).join(' '),
+    code: student?.studentCode ?? '',
+    isPrimary: !!link.isPrimary,
+  };
+}
 
-  toggleStudent(id: string) {
-    this.selectedStudentIds.update(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  isStudentSelected(id: string): boolean {
-    return this.selectedStudentIds().has(id);
-  }
-
-  setLinkSearch(v: string) { this.linkSearch.set(v); }
-  setLinkAsPrimary(v: boolean) { this.linkAsPrimary.set(v); }
-
-  linkSelected() {
-    const ids = Array.from(this.selectedStudentIds());
-    if (!ids.length) {
-      this.linkError.set('Selecciona al menos un estudiante.');
-      return;
-    }
-    this.linkLoading.set(true);
-    this.linkError.set('');
-    const isPrimary = this.linkAsPrimary();
-    const calls = ids.map(studentId =>
-      this.adminService.linkParent(studentId, this.parentId, isPrimary).pipe(
-        catchError((err: unknown) => of({ error: err, studentId }))
-      )
-    );
-
-    forkJoin(calls).subscribe({
-      next: (results: unknown[]) => {
-        this.linkLoading.set(false);
-        const failures = results.filter(r => r && typeof r === 'object' && 'error' in (r as object));
-        if (failures.length === ids.length) {
-          this.linkError.set('No se pudo vincular ningún estudiante. Inténtalo de nuevo.');
-          return;
-        }
-        if (failures.length) {
-          this.linkError.set(`Se vincularon ${ids.length - failures.length} de ${ids.length}. Algunos fallaron.`);
-        } else {
-          this.closeLinkPanel();
-        }
-        this.loadChildren();
-      },
-      error: () => {
-        this.linkLoading.set(false);
-        this.linkError.set('Error al vincular estudiantes.');
-      },
-    });
-  }
-
-  unlinkChild(child: ChildView) {
-    if (!child.id) return;
-    if (!confirm(`¿Desvincular a ${child.name} de este apoderado?`)) return;
-    this.adminService.unlinkParent(child.id, this.parentId).subscribe({
-      next: () => this.loadChildren(),
-      error: () => alert('No se pudo desvincular al estudiante.'),
-    });
-  }
-
-  getStudentInitials(s: StudentItem): string {
-    const name = s.name ?? `${s.user?.firstName ?? ''} ${s.user?.lastName ?? ''}`.trim();
-    if (!name) return '?';
-    const parts = name.split(/\s+/).filter(Boolean);
-    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-  }
-
-  getStudentDisplayName(s: StudentItem): string {
-    const fallback = `${s.user?.firstName ?? ''} ${s.user?.lastName ?? ''}`.trim();
-    return s.name || fallback || '(sin nombre)';
+function paymentState({ status, paidAt, dueDate }: RawPayment): string {
+  switch (status) {
+    case 'PAID': return paidAt ? `Pagado el ${dayAndMonth(limaToday(new Date(paidAt)))}` : 'Pagado';
+    case 'OVERDUE': return 'En retraso';
+    case 'CANCELLED': return 'Omitido';
+    default: return dueDate ? 'Por vencer' : 'Pendiente';
   }
 }

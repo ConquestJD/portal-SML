@@ -36,6 +36,41 @@ function montar(roleKind: RoleKind, respuesta: object) {
 }
 
 describe('Alta de usuarios', () => {
+  it('al guardar con datos sin llenar dice qué falta en cada campo', () => {
+    const { c, fixture } = montar('teacher', {});
+    const html = fixture.nativeElement as HTMLElement;
+    c.closeAccess();
+    c.formData.update((d) => ({ ...d, dni: '', email: 'ana', firstName: '' }));
+    fixture.detectChanges();
+    c.onSubmit();
+    fixture.detectChanges();
+    const errores = [...html.querySelectorAll('.sml-field__error')].map((e) => e.textContent!.trim());
+    expect(errores).toEqual(['Escribe los nombres.', 'Escribe el DNI.', 'Debe ser como nombre@correo.com.']);
+    expect(html.querySelector('.missing')!.textContent).toBe('Falta: Nombres y DNI.');
+    expect(html.querySelector('[role=dialog]')).toBeNull();
+  });
+
+  it('empieza sin errores a la vista', () => {
+    TestBed.configureTestingModule({
+      imports: [CrearUsuarioComponent],
+      providers: [
+        provideRouter([]), sesion, { provide: AdminService, useValue: {} },
+        { provide: ActivatedRoute, useValue: { data: of({ roleKind: 'student' }), queryParams: of({}), params: of({}), snapshot: { data: {} } } },
+      ],
+    });
+    const fixture = TestBed.createComponent(CrearUsuarioComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.sml-field__error')).toBeNull();
+  });
+
+  it('el nivel sale del grado elegido', () => {
+    const { c, fixture } = montar('student', { studentCode: 's1', tempPassword: 'x' });
+    const grado = fixture.nativeElement.querySelector('#field-grade') as HTMLSelectElement;
+    grado.value = '4to Primaria';
+    grado.dispatchEvent(new Event('change'));
+    expect(c.formData()).toMatchObject({ grade: '4to Primaria', level: 'primaria' });
+  });
+
   it('muestra el código y la contraseña temporal del alumno, nunca su DNI', () => {
     const { dialogo } = montar('student', { studentCode: 's2026009', user: { username: 's2026009' }, tempPassword: 'Abcd-Efgh-2345' });
     expect(dialogo()?.textContent).toContain('s2026009');
@@ -132,6 +167,11 @@ describe('Edición de usuarios', () => {
 
   it('restablece la contraseña de la cuenta del alumno, no la de su ficha', () => {
     const { c, servicio } = editar('student', { getStudent: () => of(alumno) });
+    const preguntar = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    c.resetPassword();
+    expect(servicio.resetUserPassword).not.toHaveBeenCalled();
+
+    preguntar.mockReturnValue(true);
     c.resetPassword();
     expect(servicio.resetUserPassword).toHaveBeenCalledWith('cuenta-1');
   });

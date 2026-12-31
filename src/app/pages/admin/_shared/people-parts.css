@@ -1,0 +1,1095 @@
+/* Partes de las pantallas de Personas: listas, fichas y formularios de administración.
+   Comparte colores, letra y controles con el login (src/styles/sml-theme.css).
+   Las pantallas importan people.css, que añade el marco de la página. */
+
+.page {
+  container: page / inline-size;
+}
+
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+  font-family: inherit;
+  line-height: inherit;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.soft {
+  color: var(--sml-ink-soft);
+}
+
+.alert {
+  color: var(--sml-red);
+}
+
+/* ── Mesa y hojas ────────────────────────────────────────────────── */
+/* La pantalla es una mesa azul grisácea; cada asunto, una hoja blanca encima */
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23rem;
+  align-items: start;
+  gap: 1.5rem;
+  padding: 1.75rem var(--pad) 3.5rem;
+}
+
+.desk--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.desk__column {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.sheet {
+  min-width: 0;
+  border-radius: var(--sml-radius-sheet);
+  background: var(--sml-paper);
+  box-shadow: var(--sml-shadow-sheet);
+}
+
+.sheet__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem 1.5rem;
+  padding: 1.375rem 1.75rem 0;
+}
+
+.sheet__head h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.sheet h2 {
+  color: var(--sml-ink);
+  font-size: 1.375rem;
+  font-weight: var(--sml-title-weight);
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.sheet__body {
+  padding: 1.125rem 1.75rem 1.75rem;
+}
+
+.sheet__body > p + p {
+  margin-top: 0.5rem;
+}
+
+.sheet > .sheet__head + .roster {
+  margin-top: 0.75rem;
+}
+
+.sheet > .sheet__head + .sheet__body.details,
+.sheet__body > .details {
+  margin-top: 0;
+}
+
+.waiting {
+  height: 26rem;
+  background: linear-gradient(100deg, #fff 35%, var(--sml-blue-wash) 50%, #fff 65%) 100% 0 / 300% 100%;
+  animation: waiting 1.6s linear infinite;
+}
+
+@keyframes waiting {
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waiting {
+    animation: none;
+  }
+}
+
+.message {
+  padding: 2.5rem 1.75rem;
+  font-size: 1.125rem;
+  text-wrap: pretty;
+}
+
+/* ── Pestañas de una ficha ───────────────────────────────────────── */
+.views {
+  display: flex;
+  gap: 0 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.views button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 4rem;
+  padding: 0.1875rem 1.125rem 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--sml-ink-soft);
+  font: 500 1.0625rem/1.2 var(--sml-font);
+  cursor: pointer;
+}
+
+.views button:hover {
+  color: var(--sml-blue);
+}
+
+.views [aria-pressed='true'] {
+  border-bottom-color: var(--sml-red);
+  color: var(--sml-blue);
+  font-weight: 600;
+}
+
+.views button:focus-visible {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: -4px;
+  border-radius: var(--sml-radius);
+}
+
+/* En una lista son carpetas: cuántas personas hay en cada caso, sobre la foto */
+.views--folders {
+  gap: 0.375rem;
+  padding: 0 var(--pad);
+}
+
+.views--folders button {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.125rem;
+  min-width: 8.5rem;
+  min-height: 5.25rem;
+  padding: 0.625rem 1.25rem;
+  border: 0;
+  border-radius: var(--sml-radius-sheet) var(--sml-radius-sheet) 0 0;
+  background: rgb(0 32 63 / 0.86);
+  color: var(--sml-on-blue);
+  font-size: 0.9375rem;
+  text-align: left;
+  transition: background-color 0.16s;
+}
+
+.views--folders button:hover {
+  background: var(--sml-blue-crest);
+  color: #fff;
+}
+
+.views--folders [aria-pressed='true'],
+.views--folders [aria-pressed='true']:hover {
+  background: var(--sml-mist);
+  color: var(--sml-blue);
+}
+
+.views--folders button:focus-visible {
+  outline-color: #fff;
+}
+
+.views--folders [aria-pressed='true']:focus-visible {
+  outline-color: var(--sml-blue);
+}
+
+.views__count {
+  color: #fff;
+  font-size: 1.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+[aria-pressed='true'] .views__count {
+  color: var(--sml-blue);
+}
+
+[aria-pressed='true'] .views__count.alert {
+  color: var(--sml-red);
+}
+
+/* ── Buscador de una lista ───────────────────────────────────────── */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  padding: 1.5rem 1.75rem;
+}
+
+.tools__search {
+  position: relative;
+  flex: 1 1 16rem;
+}
+
+.tools__search admin-icon {
+  position: absolute;
+  bottom: 0.875rem;
+  left: 1rem;
+  color: var(--sml-ink-soft);
+  pointer-events: none;
+}
+
+.tools__search .sml-input {
+  padding-left: 2.875rem;
+}
+
+.tools__pick {
+  flex: 0 1 14rem;
+}
+
+.tools label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.tools .sml-input {
+  height: 3rem;
+}
+
+.tools__result {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.75rem;
+  margin: -0.25rem 0 -0.75rem;
+  color: var(--sml-ink-soft);
+}
+
+.tools__result:empty {
+  display: none;
+}
+
+/* ── Lista de personas ───────────────────────────────────────────── */
+.roster {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.roster th,
+.roster td {
+  padding: 0.75rem 1.25rem 0.75rem 0;
+  text-align: left;
+  vertical-align: middle;
+  font-weight: 400;
+}
+
+.roster tr > :first-child {
+  padding-left: 1.75rem;
+}
+
+.roster tr > :last-child {
+  padding-right: 1.75rem;
+}
+
+.roster thead th {
+  padding-block: 0.625rem;
+  background: var(--sml-blue-wash);
+  color: var(--sml-ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.roster .row + .row > * {
+  border-top: 1px solid var(--sml-line);
+}
+
+.roster .row > * {
+  height: 3rem;
+  transition: background-color 0.12s;
+}
+
+.roster .row:hover > * {
+  background: #f4f7fb;
+}
+
+.roster tbody:last-child > tr:last-child > :first-child {
+  border-bottom-left-radius: var(--sml-radius-sheet);
+}
+
+.roster tbody:last-child > tr:last-child > :last-child {
+  border-bottom-right-radius: var(--sml-radius-sheet);
+}
+
+/* El contacto está en la tarjeta; sin sitio para ella, vuelve a la fila */
+.roster .no-card {
+  display: none;
+}
+
+/* La fila cuya tarjeta se ve al lado */
+.roster .row--on > *,
+.roster .row--on:hover > * {
+  background: var(--sml-blue-wash);
+}
+
+.roster .row--on > :first-child {
+  box-shadow: inset 4px 0 var(--sml-blue);
+}
+
+.roster--pick .row {
+  cursor: pointer;
+}
+
+.roster .row td {
+  color: var(--sml-ink-soft);
+}
+
+.roster .row td.alert {
+  color: var(--sml-red);
+}
+
+.roster .number {
+  text-align: right;
+}
+
+.roster .nowrap {
+  white-space: nowrap;
+}
+
+/* Una lista sin nada encima llega hasta el borde redondeado de la hoja */
+.roster:first-child thead th:first-child {
+  border-top-left-radius: var(--sml-radius-sheet);
+}
+
+.roster:first-child thead th:last-child {
+  border-top-right-radius: var(--sml-radius-sheet);
+}
+
+/* El grado queda a la vista mientras se recorre su lista */
+.roster .group th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 0.75rem;
+  background: var(--sml-blue);
+  color: #fff;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.roster .group th > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+}
+
+.roster .group small {
+  color: var(--sml-on-blue);
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.roster .group small:nth-of-type(1) {
+  margin-left: auto;
+}
+
+.roster .actions {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.actions .sml-link {
+  vertical-align: middle;
+}
+
+.actions .sml-button,
+.actions .edit {
+  vertical-align: middle;
+}
+
+.actions > * + .sml-link {
+  margin-left: 1.25rem;
+}
+
+/* Acción única de una fila */
+.edit {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--sml-radius);
+  color: var(--sml-blue);
+}
+
+.edit:hover {
+  background: var(--sml-blue-wash);
+}
+
+.edit:focus-visible {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: -1px;
+}
+
+.actions admin-row-menu {
+  vertical-align: middle;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.person > :last-child {
+  min-width: 0;
+}
+
+/* El apellido manda: es el orden de la lista */
+.name {
+  color: var(--sml-ink);
+  font-size: 1.0625rem;
+  text-decoration: none;
+}
+
+.name b {
+  font-weight: 600;
+}
+
+a.name {
+  padding-block: 0.375rem;
+}
+
+a.name:hover {
+  color: var(--sml-blue);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.note {
+  display: block;
+  color: var(--sml-ink-soft);
+  font-size: 0.9375rem;
+}
+
+.note.alert {
+  color: var(--sml-red);
+}
+
+.quiet-link {
+  padding-block: 0.125rem;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(0 51 102 / 0.3);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.quiet-link.alert {
+  color: var(--sml-red);
+  text-decoration-color: rgb(185 28 44 / 0.4);
+}
+
+.quiet-link:hover {
+  text-decoration-color: currentColor;
+}
+
+a.name:focus-visible,
+.quiet-link:focus-visible {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* ── Tarjeta de la persona elegida ───────────────────────────────── */
+.desk__card {
+  position: sticky;
+  top: 1.5rem;
+}
+
+/* Un dato por renglón, con su icono */
+.details {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.details > div {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0 0.875rem;
+}
+
+.details admin-icon {
+  grid-row: span 2;
+  margin-top: 0.1875rem;
+  color: var(--sml-blue-crest);
+}
+
+.details dt {
+  color: var(--sml-ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.details dd {
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.details dd.soft {
+  font-weight: 400;
+}
+
+.card-actions {
+  margin-top: 1.125rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.625rem;
+}
+
+.card-actions > :first-child,
+.card-actions > .card-actions__wide {
+  grid-column: 1 / -1;
+}
+
+.card-block {
+  margin-top: 1.25rem;
+  padding-top: 1.125rem;
+  border-top: 1px solid var(--sml-line);
+}
+
+.card-block h3 {
+  margin-bottom: 0.625rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.card-block > p {
+  margin-top: 0.5rem;
+  color: var(--sml-ink-soft);
+}
+
+.card-block > p.alert {
+  color: var(--sml-red);
+}
+
+/* Un estado, con su icono: no depende solo del color */
+.state {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.state admin-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* ── Datos de una ficha ──────────────────────────────────────────── */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1.375rem 2rem;
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: 0 0.875rem;
+}
+
+.facts admin-icon {
+  grid-row: span 2;
+  box-sizing: border-box;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.625rem;
+  border-radius: 50%;
+  background: var(--sml-blue-wash);
+  color: var(--sml-blue);
+}
+
+.facts dt {
+  color: var(--sml-ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.facts dd {
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.facts dd.soft {
+  font-weight: 400;
+}
+
+.facts__wide {
+  grid-column: 1 / -1;
+}
+
+/* ── Resumen sobre azul: la cifra que importa de una parte de la ficha ── */
+.summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 1.25rem 3rem;
+  padding: 1.625rem 1.75rem 1.75rem;
+  border-radius: var(--sml-radius-sheet) var(--sml-radius-sheet) 0 0;
+  background: var(--sml-blue);
+  color: var(--sml-on-blue);
+}
+
+.sheet .summary h2 {
+  color: #fff;
+}
+
+.figure {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  color: #fff;
+  font-size: 1.375rem;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.figure strong {
+  font-size: 3.5rem;
+  font-weight: var(--sml-title-weight);
+  letter-spacing: var(--sml-title-spacing);
+}
+
+/* Partes de un total, con su cantidad escrita */
+.split {
+  display: flex;
+  gap: 3px;
+  height: 1rem;
+}
+
+.split > span {
+  flex: 1 1 0;
+  min-width: 0.375rem;
+  background: #7fa8d0;
+}
+
+.split > :first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.split > :last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.split > :only-child {
+  border-radius: 4px;
+}
+
+.split__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.75rem;
+  color: #fff;
+}
+
+.split__legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.split__legend li::before {
+  content: '';
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: #7fa8d0;
+}
+
+.split > .is-good,
+.split__legend .is-good::before {
+  background: #fff;
+}
+
+.split > .is-soft,
+.split__legend .is-soft::before {
+  background: #47749f;
+}
+
+.split > .is-late,
+.split__legend .is-late::before {
+  background: #f0596a;
+}
+
+/* ── Personas de una familia ─────────────────────────────────────── */
+.people > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 1rem 0;
+}
+
+.people > li + li {
+  border-top: 1px solid var(--sml-line);
+}
+
+.people > li:first-child {
+  padding-top: 0.25rem;
+}
+
+.people > li:last-child {
+  padding-bottom: 0;
+}
+
+.people admin-avatar {
+  --avatar: 3.25rem;
+}
+
+.contact {
+  grid-column: 2 / -1;
+  display: grid;
+  gap: 0.125rem;
+  color: var(--sml-ink-soft);
+}
+
+.contact > * {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+}
+
+.contact admin-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--sml-blue-crest);
+}
+
+/* ── Formularios ─────────────────────────────────────────────────── */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 1.5rem;
+}
+
+.fields__wide {
+  grid-column: 1 / -1;
+}
+
+.fields .sml-field {
+  align-content: flex-start;
+}
+
+/* Al llevar el cursor a un campo con error, su título también queda a la vista */
+.fields .sml-input {
+  scroll-margin-block: 8rem;
+}
+
+.hint {
+  order: 2;
+  flex: 0 0 100%;
+  margin-top: 0.375rem;
+  color: var(--sml-ink-soft);
+  font-size: 0.9375rem;
+}
+
+.optional {
+  color: var(--sml-ink-soft);
+  font-weight: 400;
+}
+
+textarea.sml-input {
+  display: block;
+  height: auto;
+  min-height: 6rem;
+  padding-block: 0.75rem;
+  resize: vertical;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.dialog-lead {
+  margin-bottom: 1.25rem;
+  color: var(--sml-ink-soft);
+}
+
+/* Elegir a una persona dentro de una ventana */
+.choices {
+  max-height: 17rem;
+  margin: 1rem 0;
+  overflow-y: auto;
+  border-block: 1px solid var(--sml-line);
+}
+
+.choices > p {
+  padding: 0.875rem 0;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 3rem;
+  padding: 0.375rem 0.5rem;
+  cursor: pointer;
+}
+
+.choice + .choice {
+  border-top: 1px solid var(--sml-line);
+}
+
+.choice:hover,
+.choice:has(:checked) {
+  background: var(--sml-blue-wash);
+}
+
+.choice input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--sml-blue);
+}
+
+.choice input:focus-visible {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: 2px;
+}
+
+.choice b {
+  font-weight: 600;
+}
+
+.file-input {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+
+.file-input::file-selector-button {
+  min-height: 2.75rem;
+  margin-right: 1rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--sml-blue);
+  border-radius: var(--sml-radius);
+  background: #fff;
+  color: var(--sml-blue);
+  font: 600 1rem var(--sml-font);
+  cursor: pointer;
+}
+
+/* ── Según el ancho que deja el menú ─────────────────────────────── */
+@container page (max-width: 64rem) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* La tarjeta repite lo que ya está en la lista o en el formulario */
+  .desk__card {
+    display: none;
+  }
+
+  .roster .no-card {
+    display: revert;
+  }
+
+  .roster--pick .row {
+    cursor: auto;
+  }
+
+  .roster .row--on:not(:hover) > * {
+    background: none;
+  }
+
+  .roster .row--on > :first-child {
+    box-shadow: none;
+  }
+}
+
+@container page (max-width: 46rem) {
+  .desk {
+    gap: 1rem;
+    padding: 1rem 0.75rem 2.5rem;
+  }
+
+  .sheet__head,
+  .sheet__body,
+  .tools,
+  .message {
+    padding-inline: 1.125rem;
+  }
+
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 1.125rem;
+  }
+
+  .tools__search,
+  .tools__pick {
+    flex: 1 1 100%;
+  }
+
+  /* Cada persona pasa a ser un bloque: el nombre arriba y sus datos en una línea debajo */
+  .roster,
+  .roster tbody {
+    display: block;
+  }
+
+  .roster thead {
+    display: none;
+  }
+
+  .roster .group,
+  .roster .group th {
+    display: block;
+  }
+
+  .roster .group > th {
+    top: 64px;
+    padding-inline: 1.125rem;
+  }
+
+  /* En una línea solo cabe un dato junto al grado: manda el retraso */
+  .roster .group small:has(+ small) {
+    display: none;
+  }
+
+  .roster .group small:last-child {
+    margin-left: auto;
+  }
+
+  .roster .row {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    padding: 0.875rem var(--row-actions, 4.5rem) 0.875rem 1.125rem;
+  }
+
+  .roster .row + .row {
+    border-top: 1px solid var(--sml-line);
+  }
+
+  .roster .row > :is(th, td) {
+    height: auto;
+    padding: 0;
+    border: 0 !important;
+    text-align: left;
+  }
+
+  .roster .row:hover > * {
+    background: none;
+  }
+
+  .roster .row > th {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+
+  /* Los datos empiezan donde empieza el nombre, no debajo del retrato */
+  .roster--faces .row > td:not(.actions) {
+    margin-left: 3.75rem;
+  }
+
+  .roster .row > .line {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+
+  .roster--faces .row > .line {
+    flex-basis: calc(100% - 3.75rem);
+  }
+
+  .roster .row:has(> .actions:empty) {
+    padding-right: 1.125rem;
+  }
+
+  .roster .row > td:empty {
+    display: none;
+  }
+
+  .roster .row > td.actions {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.625rem;
+    width: auto;
+  }
+
+  .roster .row > td.actions.below {
+    position: static;
+    flex: 0 0 100%;
+  }
+
+  .roster [data-label]::before {
+    content: attr(data-label) ' ';
+  }
+}
+
+@container page (max-width: 34rem) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .views:not(.views--folders) {
+    gap: 0;
+  }
+
+  .views button {
+    min-height: 3.5rem;
+    padding-inline: 0.5rem;
+    font-size: 1rem;
+  }
+
+  .views--folders {
+    scroll-padding-inline: var(--pad);
+  }
+
+  .views--folders button {
+    min-width: 7rem;
+    min-height: 4.75rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.9375rem;
+    white-space: nowrap;
+  }
+
+  .views__count {
+    font-size: 1.625rem;
+  }
+}

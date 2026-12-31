@@ -2,25 +2,12 @@ import { Observable } from 'rxjs';
 import { AdminService, Created } from '../../../services/admin.service';
 import { RoleKind, roleListPath, roleListLabel, roleSingularLabel } from '../_shared/models/role.model';
 
-export type FieldKey =
-  | 'firstName' | 'lastName' | 'username' | 'email' | 'password' | 'phone' | 'dni' | 'address' | 'status'
-  // student
-  | 'level' | 'grade' | 'studentCode' | 'birthDate' | 'gender' | 'bloodType' | 'medicalNotes' | 'emergencyPhone'
-  // teacher
-  | 'department' | 'specialization' | 'degree' | 'university' | 'teacherCode' | 'bio'
-  // parent
-  | 'relationship' | 'occupation';
-
-/**
- * Shape del formulario completo (unificado para todos los roles).
- * Cada strategy decide qué campos se muestran y cómo se mapean a DTOs.
- */
+/** Datos del formulario, unificado para todos los roles. Qué campos se muestran lo decide `user-form.fields.ts`. */
 export interface UserFormData {
   firstName: string;
   lastName: string;
   username: string;
   email: string;
-  password: string;
   phone: string;
   dni: string;
   address: string;
@@ -31,14 +18,7 @@ export interface UserFormData {
   studentCode: string;
   birthDate: string;
   gender: string;
-  bloodType: string;
-  medicalNotes: string;
-  emergencyPhone: string;
   // teacher
-  department: string;
-  specialization: string;
-  degree: string;
-  university: string;
   teacherCode: string;
   bio: string;
   // parent
@@ -48,9 +28,9 @@ export interface UserFormData {
 
 export function emptyFormData(): UserFormData {
   return {
-    firstName: '', lastName: '', username: '', email: '', password: '', phone: '', dni: '', address: '', status: 'ACTIVE',
-    level: '', grade: '', studentCode: '', birthDate: '', gender: '', bloodType: '', medicalNotes: '', emergencyPhone: '',
-    department: '', specialization: '', degree: '', university: '', teacherCode: '', bio: '',
+    firstName: '', lastName: '', username: '', email: '', phone: '', dni: '', address: '', status: 'ACTIVE',
+    level: '', grade: '', studentCode: '', birthDate: '', gender: '',
+    teacherCode: '', bio: '',
     relationship: '', occupation: '',
   };
 }
@@ -65,129 +45,78 @@ export function levelForApi(level: string): string | undefined {
   return level ? level.charAt(0).toUpperCase() + level.slice(1) : undefined;
 }
 
-/** Ejemplo de código de acceso de alumno: s + año + correlativo (s2026001). */
-export function studentAccessCodeExample(year = new Date().getFullYear()): string {
-  return `s${year}001`;
-}
-
 export interface UserFormStrategy {
   kind: RoleKind;
   listPath: string;
   listLabel: string;
   singular: string;
-  /** Título secundario en el form */
-  subtitle: string;
-  /** Campos específicos del rol que se muestran en la sección "Información del rol" */
-  roleFields: FieldKey[];
-  /** Devuelve true si el rol requiere credenciales en creación */
-  requiresCredentials: (data: UserFormData, isEditMode: boolean) => boolean;
   /** Construye el DTO para creación */
   buildCreateDto: (d: UserFormData) => Record<string, unknown>;
   /** Llama al endpoint de creación */
   create: (svc: AdminService, dto: Record<string, unknown>) => Observable<Created<object>>;
-  /** Mensaje de éxito */
-  successMessage: string;
 }
 
-export const STUDENT_STRATEGY: UserFormStrategy = {
-  kind: 'student',
-  listPath: roleListPath('student'),
-  listLabel: roleListLabel('student'),
-  singular: roleSingularLabel('student'),
-  subtitle: 'Información académica y personal del estudiante',
-  /** Campos médicos y código de estudiante se omiten del alta a pedido del colegio. */
-  roleFields: ['level', 'grade', 'birthDate', 'gender', 'dni', 'address'],
-  /** En alta la contraseña temporal la genera el backend. En edición solo si se escribe una nueva. */
-  requiresCredentials: (d, isEditMode) => isEditMode ? !!d.password : false,
-  buildCreateDto: (d) => ({
-    email: d.email || undefined,
-    firstName: d.firstName,
-    lastName: d.lastName,
-    phone: d.phone || undefined,
-    birthDate: d.birthDate || undefined,
-    gender: d.gender || undefined,
-    address: d.address || undefined,
-    dni: usernameFromDni(d.dni) || d.dni,
-    grade: d.grade || undefined,
-    level: levelForApi(d.level),
-  }),
-  create: (svc, dto) => svc.createStudent(dto as never),
-  successMessage: 'Estudiante creado correctamente',
-};
+const role = (kind: RoleKind) => ({
+  kind, listPath: roleListPath(kind), listLabel: roleListLabel(kind), singular: roleSingularLabel(kind),
+});
 
-export const TEACHER_STRATEGY: UserFormStrategy = {
-  kind: 'teacher',
-  listPath: roleListPath('teacher'),
-  listLabel: roleListLabel('teacher'),
-  singular: roleSingularLabel('teacher'),
-  subtitle: 'Identidad, acceso y datos profesionales del docente',
-  /**
-   * El correo es el usuario de acceso y el backend genera una contraseña temporal.
-   * `username`/`password` los ignora.
-   */
-  roleFields: ['dni'],
-  requiresCredentials: (_d, isEditMode) => isEditMode ? !!_d.password : false,
-  buildCreateDto: (d) => ({
-    email: d.email.trim(),
-    firstName: d.firstName,
-    lastName: d.lastName,
-    phone: d.phone || undefined,
-    dni: usernameFromDni(d.dni) || d.dni,
-    teacherCode: d.teacherCode || undefined,
-    bio: d.bio || undefined,
-  }),
-  create: (svc, dto) => svc.createTeacher(dto as never),
-  successMessage: 'Profesor creado correctamente',
-};
-
-export const PARENT_STRATEGY: UserFormStrategy = {
-  kind: 'parent',
-  listPath: roleListPath('parent'),
-  listLabel: roleListLabel('parent'),
-  singular: roleSingularLabel('parent'),
-  subtitle: 'Información personal y de contacto del apoderado',
-  /**
-   * El correo es el usuario de acceso y el backend genera una contraseña temporal.
-   * `username`/`password` los ignora.
-   */
-  roleFields: ['relationship', 'occupation', 'dni'],
-  requiresCredentials: (_d, isEditMode) => isEditMode ? !!_d.password : false,
-  buildCreateDto: (d) => ({
-    email: d.email.trim(),
-    firstName: d.firstName,
-    lastName: d.lastName,
-    phone: d.phone || undefined,
-    dni: usernameFromDni(d.dni) || d.dni,
-    relationship: d.relationship || undefined,
-    occupation: d.occupation || undefined,
-  }),
-  create: (svc, dto) => svc.createParent(dto as never),
-  successMessage: 'Apoderado creado correctamente',
-};
-
-export const ADMIN_STRATEGY: UserFormStrategy = {
-  kind: 'admin',
-  listPath: roleListPath('admin'),
-  listLabel: roleListLabel('admin'),
-  singular: roleSingularLabel('admin'),
-  subtitle: 'Cuenta de administrador del sistema',
-  roleFields: ['dni'],
-  requiresCredentials: (_d, isEditMode) => isEditMode ? !!_d.password : false,
-  buildCreateDto: (d) => ({
-    email: d.email.trim(),
-    firstName: d.firstName,
-    lastName: d.lastName,
-    phone: d.phone || undefined,
-    role: 'ADMIN',
-    dni: usernameFromDni(d.dni) || d.dni,
-  }),
-  create: (svc, dto) => svc.createUser(dto as never),
-  successMessage: 'Usuario creado correctamente',
-};
-
+/**
+ * El usuario de un alumno es su código; el de los demás, su correo. La contraseña temporal
+ * la genera siempre el servidor.
+ */
 export const USER_FORM_STRATEGIES: Record<RoleKind, UserFormStrategy> = {
-  student: STUDENT_STRATEGY,
-  teacher: TEACHER_STRATEGY,
-  parent: PARENT_STRATEGY,
-  admin: ADMIN_STRATEGY,
+  student: {
+    ...role('student'),
+    buildCreateDto: (d) => ({
+      email: d.email || undefined,
+      firstName: d.firstName,
+      lastName: d.lastName,
+      phone: d.phone || undefined,
+      birthDate: d.birthDate || undefined,
+      gender: d.gender || undefined,
+      address: d.address || undefined,
+      dni: usernameFromDni(d.dni) || d.dni,
+      grade: d.grade || undefined,
+      level: levelForApi(d.level),
+    }),
+    create: (svc, dto) => svc.createStudent(dto as never),
+  },
+  teacher: {
+    ...role('teacher'),
+    buildCreateDto: (d) => ({
+      email: d.email.trim(),
+      firstName: d.firstName,
+      lastName: d.lastName,
+      phone: d.phone || undefined,
+      dni: usernameFromDni(d.dni) || d.dni,
+      teacherCode: d.teacherCode || undefined,
+      bio: d.bio || undefined,
+    }),
+    create: (svc, dto) => svc.createTeacher(dto as never),
+  },
+  parent: {
+    ...role('parent'),
+    buildCreateDto: (d) => ({
+      email: d.email.trim(),
+      firstName: d.firstName,
+      lastName: d.lastName,
+      phone: d.phone || undefined,
+      dni: usernameFromDni(d.dni) || d.dni,
+      relationship: d.relationship || undefined,
+      occupation: d.occupation || undefined,
+    }),
+    create: (svc, dto) => svc.createParent(dto as never),
+  },
+  admin: {
+    ...role('admin'),
+    buildCreateDto: (d) => ({
+      email: d.email.trim(),
+      firstName: d.firstName,
+      lastName: d.lastName,
+      phone: d.phone || undefined,
+      role: 'ADMIN',
+      dni: usernameFromDni(d.dni) || d.dni,
+    }),
+    create: (svc, dto) => svc.createUser(dto as never),
+  },
 };

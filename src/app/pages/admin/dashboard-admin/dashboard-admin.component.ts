@@ -10,6 +10,7 @@ import {
   AcademicYearItem, AdminService, AssignmentItem, CampusAttendanceDay, CampusAttendanceRow, CourseItem,
   ReportResult, activeAcademicYear,
 } from '../../../services/admin.service';
+import { PEOPLE_SHARED, initials } from '../_shared';
 import {
   coursesWithoutTeacher, dayAndMonth, debtors, enrolledCount, feesByMonth, findStudents, formatMoney, gateByGrade,
   limaToday, teachersWithoutCourses, withoutEnrollment, yearPhase,
@@ -30,7 +31,7 @@ interface School {
 }
 
 const GATE_REFRESH_MS = 30_000;
-const ABSENT_SHOWN = 8;
+const ABSENT_SHOWN = 7;
 const DEBTORS_SHOWN = 6;
 const NEWS_SHOWN = 3;
 
@@ -41,7 +42,7 @@ const AUDIENCE: Record<string, string> = {
 @Component({
   selector: 'app-dashboard-admin',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink],
+  imports: [NgTemplateOutlet, RouterLink, ...PEOPLE_SHARED],
   templateUrl: './dashboard-admin.component.html',
   styleUrl: './dashboard-admin.component.css',
 })
@@ -58,6 +59,7 @@ export class DashboardAdminComponent implements OnInit {
   protected readonly news = signal<Load<AdminAnnouncement[]>>({ data: null, failed: false });
 
   protected readonly money = formatMoney;
+  protected readonly initials = initials;
 
   // ── El día y el año escolar ─────────────────────────────────────────────────
   /** La fecha la da el servidor: así coincide con el ingreso aunque el equipo tenga mal el reloj. */
@@ -79,6 +81,8 @@ export class DashboardAdminComponent implements OnInit {
   protected readonly roster = computed(() => this.gate().data?.roster ?? []);
   protected readonly arrived = computed(() => this.gate().data?.total ?? 0);
   protected readonly late = computed(() => this.gate().data?.late ?? 0);
+  protected readonly onTime = computed(() => this.arrived() - this.late());
+  protected readonly students = computed(() => new Map(this.roster().map(({ student }) => [student.id, student])));
   protected readonly grades = computed(() => gateByGrade(this.roster()));
   protected readonly absent = computed(() => this.roster().filter(row => row.status === 'ABSENT'));
   protected readonly absentShown = computed(() => this.absent().slice(0, ABSENT_SHOWN));
@@ -93,7 +97,9 @@ export class DashboardAdminComponent implements OnInit {
   protected readonly months = computed(() => feesByMonth(this.fees().data));
   protected readonly collected = computed(() => this.months().reduce((sum, m) => sum + m.done, 0));
   protected readonly overdue = computed(() => this.months().reduce((sum, m) => sum + m.alert, 0));
-  protected readonly upcoming = computed(() => this.months().some(m => m.rest > 0));
+  protected readonly upcoming = computed(() => this.months().reduce((sum, m) => sum + m.rest, 0));
+  /** El mes con más por cobrar llega hasta arriba; los demás, en proporción. */
+  protected readonly fullMonth = computed(() => Math.max(...this.months().map(m => m.done + m.alert + m.rest)));
   protected readonly debtors = computed(() => debtors(this.fees().data, this.roster()));
   protected readonly debtorsShown = computed(() => this.debtors().slice(0, DEBTORS_SHOWN));
 

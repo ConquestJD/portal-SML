@@ -101,6 +101,8 @@ export interface TeacherItem {
   name?: string; email?: string; phone?: string; status?: string;
   username?: string; dni?: string; address?: string;
   department?: string; courses?: number; students?: number; grades?: string[];
+  /** Cursos vigentes que dicta. Los trae la lista de profesores. */
+  assignments?: { course?: { name?: string; grade?: string }; section?: { name?: string; grade?: string } | null }[];
 }
 /** Cuerpo esperado por `POST /teachers`. Usuario = correo; la contraseña temporal la genera el servidor. */
 export interface CreateTeacherDto {

@@ -1,7 +1,9 @@
 import type {
   AcademicYearItem, AssignmentItem, CampusAttendanceRow, CourseItem, ReportCell, ReportResult,
 } from '../../../services/admin.service';
-import { GRADE_ORDER } from '../../../shared/utils/grade-progression';
+import { compareGrades, matchesWords } from '../_shared/format';
+
+export { compareGrades, dayAndMonth, formatMoney, limaToday } from '../_shared/format';
 
 /** Una fila de la tabla con barra: lo cumplido, lo que pide atención y lo que aún falta. */
 export interface ShareRow {
@@ -32,32 +34,6 @@ const amountOf = (value: ReportCell | undefined): number => Number(text(value).r
 
 const reportRows = (report: ReportResult | null) => report?.groups.flatMap(group => group.rows) ?? [];
 
-function gradePosition(grade: string): number {
-  const index = GRADE_ORDER.findIndex(known => known === grade);
-  return index < 0 ? GRADE_ORDER.length : index;
-}
-
-export function compareGrades(a: string, b: string): number {
-  return gradePosition(a) - gradePosition(b) || a.localeCompare(b, 'es');
-}
-
-export function formatMoney(amount: number): string {
-  const digits = Number.isInteger(amount) ? 0 : 2;
-  return amount.toLocaleString('es-PE', { minimumFractionDigits: digits, maximumFractionDigits: 2 });
-}
-
-// ── Fechas: siempre "AAAA-MM-DD", sin zona horaria ────────────────────────────
-
-export function limaToday(now = new Date()): string {
-  return now.toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
-}
-
-export function dayAndMonth(iso: string, weekday = false): string {
-  return new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('es-PE', {
-    weekday: weekday ? 'long' : undefined, day: 'numeric', month: 'long', timeZone: 'UTC',
-  });
-}
-
 export type YearPhase = 'none' | 'before' | 'open' | 'after';
 
 export function yearPhase(year: AcademicYearItem | null, today: string): YearPhase {
@@ -81,18 +57,10 @@ export function gateByGrade(roster: CampusAttendanceRow[]): ShareRow[] {
   return [...rows.values()].sort((a, b) => compareGrades(a.label, b.label));
 }
 
-const plain = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
 /** Cada palabra escrita debe estar en el nombre o en el código, sin importar tildes ni orden. */
 export function findStudents(roster: CampusAttendanceRow[], query: string, limit = 6): CampusAttendanceRow[] {
-  const words = plain(query).split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  return roster
-    .filter(({ student }) => {
-      const haystack = plain(`${student.fullName} ${student.studentCode}`);
-      return words.every(word => haystack.includes(word));
-    })
-    .slice(0, limit);
+  if (!query.trim()) return [];
+  return roster.filter(({ student }) => matchesWords(query, student.fullName, student.studentCode)).slice(0, limit);
 }
 
 // ── Pensiones ─────────────────────────────────────────────────────────────────

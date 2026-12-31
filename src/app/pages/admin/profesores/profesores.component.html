@@ -1,127 +1,123 @@
-<div class="adm-page">
-
-  <header class="adm-page__hero">
-    <img class="adm-page__hero-photo" src="/images/heroes/teachers.webp" alt="" decoding="async" />
-    <div class="adm-page__hero-veil"></div>
-    <div class="adm-page__hero-content">
-      <img src="/only-logo.png" alt="" class="adm-page__crest" />
-      <div>
-        <h1 class="adm-page__title">Profesores</h1>
-        <p class="adm-page__brand">Santa María Laura</p>
-      </div>
-      <div class="adm-page__hero-actions">
-        <a routerLink="/admin/profesores/nuevo" class="adm-btn adm-btn--primary">Nuevo</a>
-      </div>
-    </div>
-  </header>
-
-  <div class="adm-page__body">
-
-    <section class="metrics metrics--3" aria-label="Resumen">
-      <div class="metric">
-        <span class="metric__n">{{ total() || profesores().length }}</span>
-        <span class="metric__l">Registrados</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ totalActive() }}</span>
-        <span class="metric__l">Activos</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ totalCourses() }}</span>
-        <span class="metric__l">Cursos asignados</span>
-      </div>
-    </section>
-
-    @if (error()) {
-      <p class="adm-alert" role="alert">{{ error() }}</p>
-    }
-
-    <div class="toolbar">
-      <label class="search">
-        <span class="visually-hidden">Buscar</span>
-        <input
-          type="search"
-          placeholder="Nombre o correo…"
-          [(ngModel)]="searchQuery"
-          name="searchQuery"
-        />
-      </label>
-      <select [(ngModel)]="filterStatus" name="filterStatus" aria-label="Estado">
-        <option value="">Estado</option>
-        <option value="activo">Activos</option>
-        <option value="suspendido">Suspendidos</option>
-      </select>
-      @if (hasActiveFilters()) {
-        <button type="button" class="adm-link" (click)="resetFilters()">Limpiar</button>
+<admin-page-head heading="Profesores">
+  @if (!loading() && !failed()) { {{ plural(total(), 'profesor', 'profesores') }} }
+  <a headAction routerLink="/admin/profesores/nuevo" class="sml-button sml-button--light"><admin-icon name="plus" />Registrar profesor</a>
+  @if (views().length > 1) {
+    <div headTabs class="views views--folders" role="group" aria-label="Qué profesores mostrar">
+      @for (option of views(); track option.id) {
+        <button type="button" [attr.aria-pressed]="view() === option.id" (click)="view.set(option.id)">
+          <span class="views__count" [class.alert]="option.alert && option.count">{{ option.count }}</span>
+          {{ option.label }}
+        </button>
       }
     </div>
+  }
+</admin-page-head>
 
-    @if (hasActiveFilters()) {
-      <p class="roster-count">{{ filteredProfesores().length }} de {{ profesores().length }}</p>
-    }
+<div class="page">
+  <div class="desk" [class.desk--single]="!picked.row()">
+    <section class="sheet" aria-label="Lista de profesores">
+      @if (loading()) {
+        <div class="waiting" role="status"><span class="visually-hidden">Cargando profesores</span></div>
+      } @else if (failed()) {
+        <p class="message alert" role="alert">
+          No se pudo cargar la lista de profesores.
+          <button type="button" class="sml-link" (click)="load()">Reintentar</button>
+        </p>
+      } @else if (!total()) {
+        <p class="message">Todavía no hay profesores registrados.</p>
+      } @else {
+        <div class="tools" role="search">
+          <div class="tools__search">
+            <label for="teacher-query">Buscar</label>
+            <admin-icon name="search" />
+            <input id="teacher-query" class="sml-input" type="search" autocomplete="off" name="query"
+                   placeholder="Nombre, correo, curso o grado" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+          </div>
+          <p class="tools__result" role="status">
+            @if (filtering()) {
+              {{ shown().length }} de {{ plural(total(), 'profesor', 'profesores') }}
+              <button type="button" class="sml-link" (click)="clearFilters()">Quitar filtros</button>
+            }
+          </p>
+        </div>
 
-    @if (loading()) {
-      <p class="feed__empty">Cargando claustro…</p>
-    } @else if (filteredProfesores().length === 0) {
-      <admin-empty-state title="Sin profesores" message="No hay resultados con esos filtros."></admin-empty-state>
-    } @else {
-      <div class="roster" aria-label="Claustro docente">
-        <div class="roster-table-wrap">
-          <table class="roster-table">
+        @if (!shown().length) {
+          <p class="message">Ningún profesor coincide con lo que buscas.</p>
+        } @else {
+          <table class="roster roster--faces roster--pick">
+            <caption class="visually-hidden">Profesores, en orden de apellido</caption>
             <thead>
               <tr>
-                <th>Docente</th>
-                <th>Correo</th>
-                <th>Cursos</th>
-                <th>Estado</th>
-                <th><span class="visually-hidden">Acciones</span></th>
+                <th scope="col">Profesor</th>
+                <th scope="col">Cursos</th>
+                <th scope="col" class="no-card">Contacto</th>
+                <th scope="col"><span class="visually-hidden">Acciones</span></th>
               </tr>
             </thead>
             <tbody>
-              @for (profesor of filteredProfesores(); track profesor.id) {
-                <tr>
-                  <td>
-                    <a [routerLink]="['/admin/profesores', profesor.id]" class="roster-person">
-                      <span class="roster-person__mark">{{ getInitials(profesor) }}</span>
-                      <span class="roster-person__text">
-                        <span class="roster-person__name">{{ getFullName(profesor) }}</span>
-                        @if (profesor.teacherCode) {
-                          <span class="roster-person__meta">{{ profesor.teacherCode }}</span>
-                        }
-                      </span>
-                    </a>
+              @for (row of shown(); track row.id) {
+                <tr class="row" [class.row--on]="picked.row()?.id === row.id" (click)="picked.id.set(row.id)" (focusin)="picked.id.set(row.id)">
+                  <th scope="row">
+                    <div class="person">
+                      <admin-avatar [initials]="initials(row.name)" />
+                      <div>
+                        <a [routerLink]="['/admin/profesores', row.id]" class="name"><b>{{ row.name.lastName }}</b>{{ row.name.firstName ? ', ' + row.name.firstName : '' }}</a>
+                        @if (row.suspended) { <span class="note alert">Cuenta suspendida</span> }
+                      </div>
+                    </div>
+                  </th>
+                  <td class="line">
+                    @for (course of row.courses.slice(0, listed); track course.name) {
+                      <div><b class="course">{{ course.name }}</b> {{ course.grades }}</div>
+                    } @empty {
+                      <a class="quiet-link alert" [routerLink]="['/admin/profesores', row.id]">Sin cursos asignados</a>
+                    }
+                    @if (row.courses.length > listed) { <div>y {{ plural(row.courses.length - listed, 'curso', 'cursos') }} más</div> }
                   </td>
-                  <td>
-                    <span class="roster-code">{{ teacherEmail(profesor) }}</span>
+                  <td class="line no-card">
+                    @if (row.email) { <div><admin-email [value]="row.email" /></div> }
+                    @if (row.phone) { <a class="quiet-link nowrap" [href]="'tel:' + row.phone">{{ row.phone }}</a> }
                   </td>
-                  <td class="roster-dni">{{ courseCount(profesor) }}</td>
-                  <td>
-                    <admin-status-badge [value]="profesor.status ?? profesor.user?.status"></admin-status-badge>
-                  </td>
-                  <td class="roster-actions">
-                    <a [routerLink]="['/admin/profesores', profesor.id]" class="adm-link">Ver</a>
-                    <a [routerLink]="['/admin/profesores', profesor.id, 'editar']" class="adm-link">Editar</a>
-                    <button
-                      type="button"
-                      class="adm-link"
-                      [disabled]="busyId() === profesor.id"
-                      (click)="toggleSuspend(profesor)">
-                      {{ isSuspended(profesor) ? 'Reactivar' : 'Suspender' }}
-                    </button>
-                    <button
-                      type="button"
-                      class="adm-link adm-link--danger"
-                      [disabled]="busyId() === profesor.id"
-                      (click)="deleteTeacher(profesor)">
-                      Eliminar
-                    </button>
+                  <td class="actions">
+                    <admin-row-menu [label]="'Acciones para ' + fullName(row.name)" [disabled]="busyId() === row.id">
+                      <a class="sml-menu-item" [routerLink]="['/admin/profesores', row.id, 'editar']">Editar datos</a>
+                      <button type="button" class="sml-menu-item" (click)="toggleAccount(row)">{{ row.suspended ? 'Reactivar cuenta' : 'Suspender cuenta' }}</button>
+                      <button type="button" class="sml-menu-item sml-menu-item--danger" (click)="remove(row)">Eliminar</button>
+                    </admin-row-menu>
                   </td>
                 </tr>
               }
             </tbody>
           </table>
-        </div>
-      </div>
+        }
+      }
+    </section>
+
+    @if (picked.row(); as row) {
+      <aside class="desk__card" aria-label="Profesor elegido">
+        <admin-record-card [heading]="fullName(row.name)" [initials]="initials(row.name)" [line]="row.item.assignments?.length ? 'Dicta ' + plural(row.item.assignments!.length, 'curso', 'cursos') : 'Sin cursos asignados'">
+          <div class="card-actions">
+            <a class="sml-button sml-button--compact" [routerLink]="['/admin/profesores', row.id]">Abrir ficha<admin-icon name="open" /></a>
+            <a class="sml-button sml-button--quiet card-actions__wide" [routerLink]="['/admin/profesores', row.id, 'editar']">Editar datos</a>
+          </div>
+          @if (row.phone || row.email) {
+            <dl class="details card-block">
+              @if (row.phone) { <div><admin-icon name="phone" /><dt>Teléfono</dt><dd><a class="quiet-link" [href]="'tel:' + row.phone">{{ row.phone }}</a></dd></div> }
+              @if (row.email) { <div><admin-icon name="mail" /><dt>Correo</dt><dd><admin-email [value]="row.email" /></dd></div> }
+            </dl>
+          }
+          @if (row.courses.length) {
+            <section class="card-block">
+              <h3>Cursos que dicta</h3>
+              <ul class="courses">
+                @for (course of row.courses; track course.name) { <li><b>{{ course.name }}</b> <span>{{ course.grades }}</span></li> }
+              </ul>
+            </section>
+          }
+        </admin-record-card>
+      </aside>
     }
   </div>
 </div>
+
+<admin-toast [notice]="notice()" (closed)="notice.set(null)" />

@@ -1,106 +1,82 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink, Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AdminService, UserItem } from '../../../services/admin.service';
-import { ADMIN_SHARED } from '../_shared';
+import { AuthService } from '../../../services/auth.service';
+import {
+  AccessInfo, AdminRecordCardComponent, Notice, PEOPLE_SHARED, PersonName, byLastName, fullName, initials, matchesWords,
+  personName, pickRow, plural, takeNotice,
+} from '../_shared';
+
+/** Con pocas cuentas se ven todas a la vez y un buscador sobra. */
+const SEARCH_FROM = 9;
+
+const BLOCKED: Record<string, string> = { suspendido: 'Cuenta suspendida', inactivo: 'Cuenta inactiva' };
 
 @Component({
   selector: 'app-usuarios',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ...ADMIN_SHARED],
+  imports: [FormsModule, RouterLink, AdminRecordCardComponent, ...PEOPLE_SHARED],
   templateUrl: './usuarios.component.html',
-  styleUrl: './usuarios.component.css'
+  styleUrl: './usuarios.component.css',
 })
 export class UsuariosComponent implements OnInit {
-  loading = signal(true);
-  error = signal('');
-  total = signal(0);
+  private readonly admin = inject(AdminService);
+  private readonly auth = inject(AuthService);
 
-  users = signal<UserItem[]>([]);
-  resetPasswordResult = signal<{ userId: string; tempPassword: string } | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly failed = signal(false);
+  private readonly users = signal<UserItem[]>([]);
+  protected readonly query = signal('');
 
-  private _searchQuery = signal('');
-  get searchQuery(): string { return this._searchQuery(); }
-  set searchQuery(v: string) { this._searchQuery.set(v); }
+  protected readonly plural = plural;
+  protected readonly fullName = fullName;
+  protected readonly initials = initials;
 
-  private _filterStatus = signal('');
-  get filterStatus(): string { return this._filterStatus(); }
-  set filterStatus(v: string) { this._filterStatus.set(v); }
+  private readonly rows = computed(() => this.users()
+    .map(user => ({
+      id: user.id, name: personName(user), email: user.email, phone: user.phone ?? '',
+      own: user.id === this.auth.user()?.id, blocked: BLOCKED[user.displayStatus ?? ''] ?? '',
+    }))
+    .sort((a, b) => byLastName(a.name, b.name)));
+  protected readonly total = computed(() => this.rows().length);
+  protected readonly searchable = computed(() => this.total() >= SEARCH_FROM);
+  protected readonly shown = computed(() =>
+    this.rows().filter(row => matchesWords(this.query(), fullName(row.name), row.email, row.phone)));
 
-  filteredUsers = computed(() => {
-    const q = this._searchQuery().toLowerCase().trim();
-    const status = this._filterStatus();
-    return this.users().filter(u => {
-      if (status === 'activo' && !this.isActive(u)) return false;
-      if (status === 'inactivo' && (this.isActive(u) || this.isSuspended(u))) return false;
-      if (status === 'suspendido' && !this.isSuspended(u)) return false;
-      if (q) {
-        const name = (u.name ?? `${u.firstName} ${u.lastName}`).toLowerCase();
-        const email = (u.email ?? '').toLowerCase();
-        const username = (u.username ?? '').toLowerCase();
-        if (!name.includes(q) && !email.includes(q) && !username.includes(q)) return false;
-      }
-      return true;
-    });
-  });
+  protected readonly picked = pickRow(this.shown);
 
-  totalActive = computed(() => this.users().filter(u => this.isActive(u)).length);
+  /** Datos de acceso recién restablecidos, mientras el administrador los copia. */
+  protected readonly access = signal<AccessInfo | null>(null);
+  protected readonly notice = signal<Notice | null>(takeNotice());
 
-  hasActiveFilters = computed(() => !!this._searchQuery() || !!this._filterStatus());
+  ngOnInit() {
+    this.load();
+  }
 
-  constructor(private adminService: AdminService, private router: Router) {}
-
-  ngOnInit() { this.load(); }
-
-  load() {
+  protected load() {
     this.loading.set(true);
-    this.adminService.getAllUsers({ role: 'ADMIN' }).subscribe({
-      next: ({ data, meta }) => {
+    this.failed.set(false);
+    this.admin.getAllUsers({ role: 'ADMIN' }).subscribe({
+      next: ({ data }) => {
         this.users.set(data);
-        this.total.set(meta.total);
         this.loading.set(false);
       },
-      error: () => { this.error.set('Error al cargar administradores'); this.loading.set(false); }
+      error: () => {
+        this.failed.set(true);
+        this.loading.set(false);
+      },
     });
   }
 
-  resetFilters() {
-    this._searchQuery.set('');
-    this._filterStatus.set('');
-  }
-
-  navigateToEdit(user: UserItem) {
-    this.router.navigate(['/admin/administradores', user.id, 'editar']);
-  }
-
-  resetPassword(userId: string) {
-    this.adminService.resetUserPassword(userId).subscribe({
-      next: (res) => this.resetPasswordResult.set({ userId, tempPassword: res.tempPassword })
+  protected resetPassword(row: { id: string; name: PersonName; email: string }) {
+    const name = fullName(row.name);
+    if (!confirm(`¿Crear una contraseña temporal para ${name}? La actual dejará de funcionar y se cerrarán sus sesiones.`)) return;
+    this.notice.set(null);
+    this.admin.resetUserPassword(row.id).subscribe({
+      next: ({ tempPassword }) =>
+        this.access.set({ title: `Contraseña nueva de ${name}`, username: row.email, password: tempPassword }),
+      error: () => this.notice.set({ text: `No se pudo restablecer la contraseña de ${name}. Vuelve a intentarlo.`, error: true }),
     });
-  }
-
-  dismissResetResult() { this.resetPasswordResult.set(null); }
-
-  getFullName(u: UserItem): string {
-    return (u.name ?? `${u.firstName ?? ''} ${u.lastName ?? ''}`).trim() || '—';
-  }
-
-  getInitials(u: UserItem): string {
-    const name = this.getFullName(u);
-    if (!name || name === '—') return '?';
-    const parts = name.split(/\s+/).filter(Boolean);
-    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-  }
-
-  isActive(u: UserItem): boolean {
-    const s = (u.displayStatus ?? u.status ?? '').toLowerCase();
-    return s === 'active' || s === 'activo';
-  }
-
-  isSuspended(u: UserItem): boolean {
-    const s = (u.displayStatus ?? u.status ?? '').toLowerCase();
-    return s === 'suspended' || s === 'suspendido';
   }
 }

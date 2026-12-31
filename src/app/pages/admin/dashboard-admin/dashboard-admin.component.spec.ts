@@ -7,7 +7,7 @@ import { DashboardAdminComponent } from './dashboard-admin.component';
 const YEAR = { id: 'y', name: '2026', startDate: '2026-03-01T00:00:00.000Z', endDate: '2026-12-20T00:00:00.000Z', status: 'ACTIVE' };
 const row = (id: string, status: string, fullName: string): { id: string; status: string; scannedAt: string | null; student: object } => ({
   id, status, scannedAt: status === 'ABSENT' ? null : '2026-10-14T12:45:00.000Z',
-  student: { id, fullName, studentCode: id, grade: '1ro Primaria', level: '', photoUrl: null },
+  student: { id, firstName: fullName.split(' ')[0], lastName: fullName.split(' ')[1], fullName, studentCode: id, grade: '1ro Primaria', level: '', photoUrl: null },
 });
 const report = (...rows: object[]): object => ({ academicYear: '2026', summary: [], columns: [], groups: [{ title: '', rows }] });
 
@@ -72,10 +72,35 @@ describe('Dashboard del administrador', () => {
     expect(root.querySelector('.people a')?.getAttribute('href')).toBe('/admin/estudiantes/b');
   });
 
+  it('reparte a los alumnos entre a tiempo, tardanza y sin ingreso, sin contar a nadie dos veces', () => {
+    const { root } = render({
+      '/campus-attendance': day('2026-10-14',
+        row('a', 'PRESENT', 'Ana Ríos'), row('b', 'ABSENT', 'Bruno Peña'), row('c', 'LATE', 'Carla Soto'), row('d', 'PRESENT', 'Diego Luna')),
+    });
+    const legend = root.querySelector('[aria-labelledby="gate-title"] .split__legend')!;
+    expect([...legend.children].map(li => li.textContent)).toEqual(['2 a tiempo', '1 con tardanza', '1 sin ingreso']);
+  });
+
+  it('dibuja cada mes en proporción al que más cobra y dice sus montos', () => {
+    const fee = (month: string, status: string, amount: string) => ({ name: 'Ana Ríos', grade: '1ro Primaria', month: `${month} 2026`, status, amount });
+    const { root } = render({
+      '/reports/payments': report(fee('Marzo', 'Pagado', 'S/ 300.00'), fee('Marzo', 'Retraso', 'S/ 100.00'), fee('Abril', 'Pendiente', 'S/ 200.00')),
+    });
+    const months = [...root.querySelectorAll('[aria-labelledby="fees-title"] tbody tr')].map(tr => ({
+      name: tr.querySelector('.shares__name')!.textContent,
+      share: tr.querySelector<HTMLElement>('.bar')!.style.getPropertyValue('--share'),
+      paid: tr.children[2].textContent, late: tr.children[3].textContent,
+    }));
+    expect(months).toEqual([
+      { name: 'Marzo', share: '1', paid: '300', late: '100' },
+      { name: 'Abril', share: '0.5', paid: '0', late: '0' },
+    ]);
+  });
+
   it('avisa las pensiones en retraso y lleva a los pagos del alumno', () => {
     const { root, area } = render();
 
-    expect(area('fees-title')).toContain('en retraso, de 1 alumno.');
+    expect(area('fees-title')).toContain('en retraso, de 1 alumno');
     expect(root.querySelector('a[href="/admin/estudiantes/b?tab=pagos"]')).not.toBeNull();
     const links = [...root.querySelectorAll('a')].map(a => a.getAttribute('href'));
     expect(links).toContain('/admin/reportes?tab=payments&status=OVERDUE');

@@ -1,177 +1,163 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminService, TeacherItem } from '../../../services/admin.service';
-import { ADMIN_SHARED } from '../_shared';
+import {
+  AdminRecordCardComponent, Notice, PEOPLE_SHARED, PersonName, byLastName, fullName, initials, keepFilters, listGrades,
+  matchesWords, personName, pickRow, plural, serverMessage, takeNotice,
+} from '../_shared';
+
+type View = '' | 'sin-cursos' | 'suspendidos';
+
+interface Row {
+  id: string;
+  userId: string;
+  name: PersonName;
+  email: string;
+  phone: string;
+  /** Un renglón por curso: "Matemática" y los grados donde lo dicta. */
+  courses: { name: string; grades: string }[];
+  suspended: boolean;
+  item: TeacherItem;
+}
+
+const VIEWS: { id: View; label: string; has: (row: Row) => boolean; alert?: boolean }[] = [
+  { id: '', label: 'Todos', has: () => true },
+  { id: 'sin-cursos', label: 'Sin cursos', has: row => !row.courses.length, alert: true },
+  { id: 'suspendidos', label: 'Cuenta suspendida', has: row => row.suspended },
+];
 
 @Component({
   selector: 'app-profesores',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ...ADMIN_SHARED],
+  imports: [FormsModule, RouterLink, AdminRecordCardComponent, ...PEOPLE_SHARED],
   templateUrl: './profesores.component.html',
-  styleUrl: './profesores.component.css'
+  styleUrl: './profesores.component.css',
 })
 export class ProfesoresComponent implements OnInit {
-  loading = signal(true);
-  error = signal('');
-  total = signal(0);
-  busyId = signal('');
+  private readonly admin = inject(AdminService);
 
-  profesores = signal<TeacherItem[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly failed = signal(false);
+  private readonly teachers = signal<TeacherItem[]>([]);
 
-  private _searchQuery = signal('');
-  get searchQuery(): string { return this._searchQuery(); }
-  set searchQuery(v: string) { this._searchQuery.set(v); }
+  protected readonly query = signal('');
+  protected readonly view = signal('');
 
-  private _filterStatus = signal('');
-  get filterStatus(): string { return this._filterStatus(); }
-  set filterStatus(v: string) { this._filterStatus.set(v); }
+  protected readonly plural = plural;
+  protected readonly fullName = fullName;
+  protected readonly initials = initials;
+  /** Cursos que se escriben en cada fila; todos se ven en la tarjeta. */
+  protected readonly listed = 3;
 
-  filteredProfesores = computed(() => {
-    const status = this._filterStatus();
-    const q = this._searchQuery().trim().toLowerCase();
+  private readonly rows = computed(() => this.teachers().map(toRow).sort((a, b) => byLastName(a.name, b.name)));
+  protected readonly total = computed(() => this.rows().length);
 
-    return this.profesores()
-      .filter(p => {
-        if (status === 'activo' && !this.isActive(p)) return false;
-        if (status === 'suspendido' && !this.isSuspended(p)) return false;
-        if (status === 'inactivo' && (this.isActive(p) || this.isSuspended(p))) return false;
-        if (q) {
-          const text = [
-            this.getFullName(p),
-            p.email ?? p.user?.email ?? '',
-            p.teacherCode ?? '',
-            p.phone ?? '',
-          ].join(' ').toLowerCase();
-          if (!text.includes(q)) return false;
-        }
-        return true;
-      })
-      .slice()
-      .sort((a, b) => this.getFullName(a).localeCompare(this.getFullName(b), 'es'));
+  private readonly matching = computed(() => this.rows().filter(row => matchesWords(
+    this.query(), fullName(row.name), row.email, row.phone, row.item.teacherCode,
+    ...row.courses.map(course => `${course.name} ${course.grades}`))));
+
+  protected readonly views = computed(() => VIEWS
+    .filter(view => !view.id || view.id === this.view() || this.rows().some(view.has))
+    .map(({ id, label, has, alert }) => ({ id, label, alert, count: this.matching().filter(has).length })));
+
+  protected readonly shown = computed(() => {
+    const view = VIEWS.find(v => v.id === this.view()) ?? VIEWS[0];
+    return this.matching().filter(view.has);
   });
 
-  totalActive = computed(() => this.profesores().filter(p => this.isActive(p)).length);
+  protected readonly picked = pickRow(this.shown);
 
-  totalCourses = computed(() =>
-    this.profesores().reduce((acc, p) => acc + this.courseCount(p), 0),
-  );
+  protected readonly filtering = computed(() => !!this.query().trim() || !!this.view());
 
-  hasActiveFilters = computed(() =>
-    !!this._searchQuery() || !!this._filterStatus()
-  );
+  protected readonly busyId = signal('');
+  protected readonly notice = signal<Notice | null>(takeNotice());
 
-  constructor(private adminService: AdminService) {}
+  constructor() {
+    keepFilters({ buscar: this.query, vista: this.view });
+  }
 
-  ngOnInit() { this.load(); }
+  ngOnInit() {
+    this.load();
+  }
 
-  load() {
+  protected load() {
     this.loading.set(true);
-    this.adminService.getAllTeachers().subscribe({
-      next: ({ data, meta }) => {
-        this.profesores.set(data.map(p => this.withCourseCount(p)));
-        this.total.set(meta?.total ?? data.length);
+    this.failed.set(false);
+    this.admin.getAllTeachers().subscribe({
+      next: ({ data }) => {
+        this.teachers.set(data);
         this.loading.set(false);
       },
-      error: () => { this.error.set('Error al cargar profesores'); this.loading.set(false); }
-    });
-  }
-
-  resetFilters() {
-    this._searchQuery.set('');
-    this._filterStatus.set('');
-  }
-
-  getFullName(p: TeacherItem): string {
-    return (p.name ?? `${p.user?.firstName ?? ''} ${p.user?.lastName ?? ''}`).trim() || '—';
-  }
-
-  getInitials(p: TeacherItem): string {
-    const name = this.getFullName(p);
-    if (!name || name === '—') return '?';
-    const parts = name.split(/\s+/).filter(Boolean);
-    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-  }
-
-  teacherEmail(p: TeacherItem): string {
-    return p.email || p.user?.email || '—';
-  }
-
-  courseCount(p: TeacherItem): number {
-    if (typeof p.courses === 'number' && p.courses > 0) return p.courses;
-    const assigns = (p as TeacherItem & { assignments?: unknown[] }).assignments;
-    return Array.isArray(assigns) ? assigns.length : 0;
-  }
-
-  isActive(p: TeacherItem): boolean {
-    const s = (p.status ?? p.user?.status ?? '').toLowerCase();
-    return s === 'active' || s === 'activo';
-  }
-
-  isSuspended(p: TeacherItem): boolean {
-    const s = (p.status ?? p.user?.status ?? '').toLowerCase();
-    return s === 'suspended' || s === 'suspendido';
-  }
-
-  toggleSuspend(p: TeacherItem) {
-    const userId = p.user?.id;
-    if (!userId) {
-      this.error.set('No se encontró la cuenta de este profesor.');
-      return;
-    }
-
-    const next = this.isSuspended(p) ? 'ACTIVE' : 'SUSPENDED';
-    const label = next === 'SUSPENDED' ? 'suspender' : 'reactivar';
-    if (!confirm(`¿${label.charAt(0).toUpperCase() + label.slice(1)} la cuenta de ${this.getFullName(p)}?`)) return;
-
-    this.error.set('');
-    this.busyId.set(p.id);
-    this.adminService.patchUserStatus(userId, next).subscribe({
-      next: () => {
-        this.profesores.update(list => list.map(t => {
-          if (t.id !== p.id) return t;
-          return {
-            ...t,
-            status: next,
-            user: t.user ? { ...t.user, status: next } : t.user,
-          };
-        }));
-        this.busyId.set('');
+      error: () => {
+        this.failed.set(true);
+        this.loading.set(false);
       },
-      error: (err) => {
-        this.error.set(this.extractApiMessage(err) || 'No se pudo actualizar el estado de la cuenta.');
-        this.busyId.set('');
-      }
     });
   }
 
-  deleteTeacher(p: TeacherItem) {
-    if (!confirm(`¿Eliminar la cuenta de ${this.getFullName(p)}? Dejará de aparecer en el claustro y no podrá ingresar.`)) return;
-    this.error.set('');
-    this.busyId.set(p.id);
-    this.adminService.deleteTeacher(p.id).subscribe({
+  protected clearFilters() {
+    this.query.set('');
+    this.view.set('');
+  }
+
+  protected toggleAccount(row: Row) {
+    const name = fullName(row.name);
+    const status = row.suspended ? 'ACTIVE' : 'SUSPENDED';
+    if (!confirm(row.suspended
+      ? `¿Reactivar la cuenta de ${name}? Podrá volver a entrar al portal.`
+      : `¿Suspender la cuenta de ${name}? No podrá entrar al portal. Sus cursos no cambian.`)) return;
+    this.notice.set(null);
+    this.busyId.set(row.id);
+    this.admin.patchUserStatus(row.userId, status).subscribe({
       next: () => {
-        this.profesores.update(list => list.filter(t => t.id !== p.id));
-        this.total.update(n => Math.max(0, n - 1));
-        this.busyId.set('');
+        this.teachers.update(list => list.map(t => t.id === row.id
+          ? { ...t, status: status === 'ACTIVE' ? 'activo' : 'suspendido', user: { ...t.user, status } }
+          : t));
+        this.done(`La cuenta de ${name} quedó ${status === 'ACTIVE' ? 'activa' : 'suspendida'}.`);
       },
-      error: (err) => {
-        this.error.set(this.extractApiMessage(err) || 'No se pudo eliminar la cuenta.');
-        this.busyId.set('');
-      }
+      error: err => this.done(serverMessage(err) || 'No se pudo cambiar la cuenta. Vuelve a intentarlo.', true),
     });
   }
 
-  private withCourseCount(p: TeacherItem): TeacherItem {
-    return { ...p, courses: this.courseCount(p) };
+  protected remove(row: Row) {
+    const name = fullName(row.name);
+    if (!confirm(`¿Eliminar la cuenta de ${name}? Dejará de aparecer en la lista, se quitarán sus cursos y no podrá entrar al portal.`)) return;
+    this.notice.set(null);
+    this.busyId.set(row.id);
+    this.admin.deleteTeacher(row.id).subscribe({
+      next: () => {
+        this.teachers.update(list => list.filter(t => t.id !== row.id));
+        this.done(`Se eliminó la cuenta de ${name}.`);
+      },
+      error: err => this.done(serverMessage(err) || `No se pudo eliminar la cuenta de ${name}. Vuelve a intentarlo.`, true),
+    });
   }
 
-  private extractApiMessage(err: unknown): string {
-    const e = err as { error?: { error?: { message?: unknown }; message?: unknown }; message?: unknown };
-    const raw = e?.error?.error?.message ?? e?.error?.message ?? e?.message;
-    if (Array.isArray(raw)) return raw.join(', ');
-    return typeof raw === 'string' ? raw : '';
+  private done(text: string, error = false) {
+    this.busyId.set('');
+    this.notice.set({ text, error });
   }
+}
+
+function toRow(item: TeacherItem): Row {
+  const courses = new Map<string, Set<string>>();
+  for (const { course, section } of item.assignments ?? []) {
+    const name = course?.name ?? '';
+    const grades = courses.get(name) ?? new Set<string>();
+    grades.add(section?.grade ?? course?.grade ?? '');
+    courses.set(name, grades);
+  }
+  return {
+    id: item.id,
+    userId: item.user?.id ?? '',
+    name: personName(item),
+    email: item.email ?? '',
+    phone: item.phone ?? '',
+    courses: [...courses]
+      .map(([name, grades]) => ({ name, grades: listGrades(grades) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'es')),
+    suspended: item.status === 'suspendido',
+    item,
+  };
 }
