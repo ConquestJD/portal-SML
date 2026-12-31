@@ -1,349 +1,196 @@
-<div class="adm-page">
+<admin-page-head [heading]="pageTitle()" [back]="{ label: 'Cursos', path: '/admin/cursos' }" [bare]="!isEditMode()">{{ savedName() }}</admin-page-head>
 
-  <header class="adm-page__hero">
-    <img class="adm-page__hero-photo" src="/images/heroes/courses.webp" alt="" decoding="async" />
-    <div class="adm-page__hero-veil"></div>
-    <div class="adm-page__hero-content">
-      <img src="/only-logo.png" alt="" class="adm-page__crest" />
-      <div>
-        <h1 class="adm-page__title">{{ pageTitle() }}</h1>
-        <p class="adm-page__brand">Santa María Laura</p>
-      </div>
-    </div>
-  </header>
-
-  <div class="adm-page__body">
-    <admin-breadcrumb [items]="breadcrumbItems()"></admin-breadcrumb>
-
-    @if (error()) {
-      <p class="adm-alert" role="alert">{{ error() }}</p>
-    }
-    @if (success()) {
-      <p class="adm-alert adm-alert--ok" role="status">{{ success() }}</p>
-    }
-
-    <form (ngSubmit)="onSubmit()" class="stu-form">
-      <div class="stu-form__layout">
-        <div class="stu-form__main">
-
-          <section class="stu-block" aria-labelledby="curso-grade-title">
-            <header class="stu-block__head">
-              <span class="stu-step" aria-hidden="true">1</span>
-              <div>
-                <h2 id="curso-grade-title" class="stu-block__title">Grado</h2>
-                <p class="stu-block__lead">La materia se oferta para un grado concreto</p>
+<div class="page">
+  @if (courseState() === 'failed') {
+    <div class="desk desk--single"><p class="sheet message alert" role="alert">
+      No se pudo cargar el curso.
+      <button type="button" class="sml-link" (click)="loadCourse(courseId())">Reintentar</button>
+    </p></div>
+  } @else if (courseState() === 'loading') {
+    <div class="desk desk--single"><div class="sheet waiting" role="status"><span class="visually-hidden">Cargando el curso</span></div></div>
+  } @else {
+    <form class="desk" (ngSubmit)="onSubmit()" autocomplete="off">
+      <div class="desk__column">
+        @if (isEditMode()) {
+          <ng-container [ngTemplateOutlet]="teacherSheet" />
+          <ng-container [ngTemplateOutlet]="scheduleSheet" />
+          @if (changingSubject()) {
+            <ng-container [ngTemplateOutlet]="subjectSheet" />
+          } @else {
+            <section class="sheet" aria-label="Grado y materia">
+              <div class="sheet__head">
+                <h2>Grado y materia</h2>
+                <button type="button" class="sml-button sml-button--quiet" (click)="changingSubject.set(true)">Cambiar</button>
               </div>
-              <span class="stu-badge stu-badge--req">Obligatorio</span>
-            </header>
-
-            <p class="choice-label">Nivel</p>
-            <div class="choice-row" role="listbox" aria-label="Nivel">
-              @for (lvl of levels; track lvl.key) {
-                <button
-                  type="button"
-                  class="choice"
-                  role="option"
-                  [class.is-on]="formData().level === lvl.key"
-                  [attr.aria-selected]="formData().level === lvl.key"
-                  (click)="selectLevel(lvl.key)">
-                  {{ lvl.label }}
-                </button>
-              }
-            </div>
-
-            @if (formData().level) {
-              <p class="choice-label">Grado</p>
-              <div class="choice-row" role="listbox" aria-label="Grado">
-                @for (grade of availableGrades(); track grade) {
-                  <button
-                    type="button"
-                    class="choice"
-                    role="option"
-                    [class.is-on]="formData().grade === grade"
-                    [attr.aria-selected]="formData().grade === grade"
-                    (click)="selectGrade(grade)">
-                    {{ grade }}
-                  </button>
-                }
-              </div>
-            }
-
-            @if (gradeSections().length > 1) {
-              <p class="choice-label">Sección</p>
-              <div class="choice-row" role="listbox" aria-label="Sección">
-                @for (section of gradeSections(); track section.id) {
-                  <button
-                    type="button"
-                    class="choice"
-                    role="option"
-                    [class.is-on]="selectedSectionId() === section.id"
-                    [attr.aria-selected]="selectedSectionId() === section.id"
-                    (click)="selectSection(section.id)">
-                    {{ section.name }}
-                  </button>
-                }
-              </div>
-            }
-          </section>
-
-          <section class="stu-block" aria-labelledby="curso-subject-title">
-            <header class="stu-block__head">
-              <span class="stu-step" aria-hidden="true">2</span>
-              <div>
-                <h2 id="curso-subject-title" class="stu-block__title">Materia</h2>
-                <p class="stu-block__lead">
-                  @if (!formData().level) { Elige el nivel para ver el plan de estudios }
-                  @else { Catálogo del colegio · no se escriben nombres libres }
-                </p>
-              </div>
-              <span class="stu-badge stu-badge--req">Obligatorio</span>
-            </header>
-
-            @if (!formData().level) {
-              <p class="stu-hint">Primero el nivel y el grado.</p>
-            } @else {
-              <div class="subject-pick">
-                @for (subject of catalogSubjects(); track subject.id) {
-                  <button
-                    type="button"
-                    class="subject-pick__card"
-                    [class.is-on]="formData().subjectId === subject.id || formData().name === subject.name"
-                    [class.is-taken]="isSubjectTaken(subject)"
-                    [disabled]="isSubjectTaken(subject)"
-                    [style.--accent]="subject.color"
-                    (click)="selectSubject(subject)">
-                    <img [src]="subjectCoverUrl(subject)" [alt]="subject.name" loading="lazy" />
-                    <span class="subject-pick__veil"></span>
-                    <span class="subject-pick__name">{{ subject.name }}</span>
-                    @if (isSubjectTaken(subject)) {
-                      <span class="subject-pick__taken">Ya en este grado</span>
-                    }
-                  </button>
-                }
-              </div>
-              @if (isEditMode() && formData().name && !selectedSubject()) {
-                <p class="stu-hint">Esta materia no está en el catálogo actual: {{ formData().name }}.</p>
-              }
-            }
-          </section>
-
-          <section class="stu-block" aria-labelledby="curso-teacher-title">
-            <header class="stu-block__head">
-              <span class="stu-step" aria-hidden="true">3</span>
-              <div>
-                <h2 id="curso-teacher-title" class="stu-block__title">Docente</h2>
-                <p class="stu-block__lead">Quién dicta la materia en este grado</p>
-              </div>
-              <span class="stu-badge stu-badge--req">Obligatorio</span>
-            </header>
-
-            <div class="stu-grid">
-              <div class="stu-field stu-field--wide">
-                <label class="stu-label">Profesor <span class="stu-req">*</span></label>
-                <admin-teacher-search-combobox
-                  [withoutLabel]="true"
-                  [teachers]="teachers()"
-                  [selectedId]="formData().teacherId"
-                  (selectedIdChange)="update('teacherId', $event)"
-                ></admin-teacher-search-combobox>
-              </div>
-            </div>
-          </section>
-
-          <section class="stu-block" aria-labelledby="curso-schedule-title">
-            <header class="stu-block__head">
-              <span class="stu-step" aria-hidden="true">4</span>
-              <div>
-                <h2 id="curso-schedule-title" class="stu-block__title">Horario</h2>
-                <p class="stu-block__lead">
-                  @if (formData().grade && occupiedBlockCount() > 0) {
-                    Horas ya tomadas en {{ formData().grade }} · elige un hueco libre
-                  } @else if (formData().grade) {
-                    Bloques semanales · este grado aún no tiene horario
-                  } @else {
-                    Elige el grado para ver las horas ya ocupadas
-                  }
-                </p>
-              </div>
-              <span class="stu-badge stu-badge--opt">Opcional</span>
-            </header>
-
-            @if (scheduleError()) {
-              <p class="adm-alert" role="alert">{{ scheduleError() }}</p>
-            }
-
-            <div class="schedule-compose">
-              <div class="stu-field">
-                <label class="stu-label">Día</label>
-                <select
-                  class="stu-input"
-                  [ngModel]="scheduleDraft().day"
-                  (ngModelChange)="updateScheduleDraft('day', $event)"
-                  name="draftDay">
-                  <option value="">Seleccionar</option>
-                  @for (day of weekDays; track day) {
-                    <option [value]="day">{{ day }}</option>
-                  }
-                </select>
-              </div>
-              <div class="stu-field">
-                <label class="stu-label">Inicio</label>
-                <input
-                  type="time"
-                  class="stu-input"
-                  [ngModel]="scheduleDraft().startTime"
-                  (ngModelChange)="updateScheduleDraft('startTime', $event)"
-                  name="draftStart"
-                />
-              </div>
-              <div class="stu-field">
-                <label class="stu-label">Fin</label>
-                <input
-                  type="time"
-                  class="stu-input"
-                  [ngModel]="scheduleDraft().endTime"
-                  (ngModelChange)="updateScheduleDraft('endTime', $event)"
-                  name="draftEnd"
-                />
-              </div>
-              <div class="schedule-compose__action">
-                <button type="button" class="adm-btn adm-btn--solid" (click)="addScheduleBlock()">
-                  Agregar
-                </button>
-              </div>
-            </div>
-
-            <div class="schedule-meta">
-              <span>
-                {{ formData().schedule.length }} bloque(s) de esta materia
-                @if (occupiedBlockCount() > 0) {
-                  · {{ occupiedBlockCount() }} ocupado(s) en el grado
-                }
-              </span>
-              @if (hasSchedule()) {
-                <button type="button" class="adm-link" (click)="clearAllSchedule()">Vaciar</button>
-              }
-            </div>
-
-            <div class="weekly-calendar" aria-label="Vista previa del horario">
-              <div class="calendar-header">
-                <div class="time-col-header">Hora</div>
-                @for (day of weekDays; track day; let i = $index) {
-                  <div class="day-col-header">
-                    <span class="day-col-header__full">{{ day }}</span>
-                    <span class="day-col-header__short">{{ weekDayShort[i] }}</span>
-                  </div>
-                }
-              </div>
-              <div class="calendar-body">
-                <div class="time-col">
-                  @for (slot of hourSlots(); track slot) {
-                    <div class="hour-mark">{{ slot }}</div>
-                  }
-                </div>
-                @for (day of weekDays; track day) {
-                  <div class="day-col">
-                    @for (slot of hourSlots(); track slot) {
-                      <div class="hour-cell"></div>
-                    }
-                    @for (item of getOccupiedBlocksForDay(day); track item.course.id + item.block.startTime + item.block.endTime) {
-                      <div
-                        class="calendar-block calendar-block--busy"
-                        [style.--block]="courseAccent(item.course)"
-                        [style.top.px]="getBlockTop(item.block.startTime)"
-                        [style.height.px]="getBlockHeight(item.block.startTime, item.block.endTime)"
-                        [title]="item.course.name + ' · ' + item.block.startTime + ' – ' + item.block.endTime">
-                        <strong>{{ item.course.name }}</strong>
-                        <span>{{ item.block.startTime }} – {{ item.block.endTime }}</span>
-                        <em>Ocupado</em>
-                      </div>
-                    }
-                    @for (block of getBlocksForDay(day); track block.startTime + block.endTime) {
-                      <div
-                        class="calendar-block calendar-block--own"
-                        [style.--block]="formData().color"
-                        [style.top.px]="getBlockTop(block.startTime)"
-                        [style.height.px]="getBlockHeight(block.startTime, block.endTime)">
-                        <strong>{{ formData().name || 'Materia' }}</strong>
-                        <span>{{ block.startTime }} – {{ block.endTime }}</span>
-                        <button type="button" class="calendar-block-remove" (click)="removeScheduleBlock(block)" title="Quitar">×</button>
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-            </div>
-
-            @if (occupiedCourses().length) {
-              <ul class="schedule-legend" aria-label="Materias ya horariadas en este grado">
-                @for (course of occupiedCourses(); track course.id) {
-                  <li>
-                    <span class="schedule-legend__swatch" [style.background]="courseAccent(course)"></span>
-                    {{ course.name }}
-                  </li>
-                }
-              </ul>
-            }
-          </section>
-
-          <div class="stu-actions">
-            <a routerLink="/admin/cursos" class="adm-btn cu-btn--cancel">Cancelar</a>
-            <button type="submit" class="adm-btn cu-btn--add" [class.is-ready]="formReady()" [disabled]="isLoading()">
-              @if (isLoading()) { Guardando… }
-              @else if (isEditMode()) { Guardar cambios }
-              @else { Agregar Curso }
-            </button>
-          </div>
-        </div>
-
-        <aside class="stu-aside" aria-label="Resumen de la materia">
-          <div class="stu-cred">
-            <div class="stu-cred__banner">
-              <img class="stu-cred__photo" [src]="coverPreview()" alt="" />
-              <div class="stu-cred__veil"></div>
-              <img src="/only-logo.png" alt="" class="stu-cred__crest" />
-            </div>
-            <div class="stu-cred__body">
-              <div class="stu-cred__who">
-                <span class="stu-cred__mark">{{ asideInitials() }}</span>
-                <div>
-                  <p class="stu-cred__kicker">Materia</p>
-                  <h3 class="stu-cred__title">{{ formData().name || 'Elige una materia' }}</h3>
-                </div>
-              </div>
-              <p class="stu-cred__text">
-                @if (formData().grade) { {{ formData().grade }} }
-                @else { Nivel y grado primero }
-              </p>
-              <dl class="stu-cred__list">
-                <div>
-                  <dt>Código</dt>
-                  <dd>{{ formData().code || 'Se genera al elegir' }}</dd>
-                </div>
-                <div>
-                  <dt>Horario</dt>
-                  <dd>{{ hasSchedule() ? (formData().schedule.length + ' bloque(s)') : 'Sin bloques aún' }}</dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-          @if (!isEditMode()) {
-            <div class="stu-check" [class.stu-check--ready]="formReady()" [class.stu-check--pending]="!formReady()">
-              <p class="stu-check__label">{{ formReady() ? 'Listo para agregar el curso' : 'Faltan datos para agregar el curso' }}</p>
-              <p class="stu-check__count">{{ readyCount() }} / 4 obligatorios</p>
-              <div class="stu-check__bar" aria-hidden="true">
-                <span [style.width.%]="readyCount() * 25"></span>
-              </div>
-              <ul class="stu-check__items">
-                <li [class.is-done]="!!formData().level">Nivel</li>
-                <li [class.is-done]="!!formData().grade">Grado</li>
-                <li [class.is-done]="!!formData().name">Materia</li>
-                <li [class.is-done]="!!formData().teacherId">Profesor</li>
-              </ul>
-            </div>
+              <div class="sheet__body"><p>{{ formData().name }}, {{ formData().grade || 'sin grado' }}</p></div>
+            </section>
           }
-        </aside>
+        } @else {
+          <ng-container [ngTemplateOutlet]="subjectSheet" />
+          <ng-container [ngTemplateOutlet]="teacherSheet" />
+          <ng-container [ngTemplateOutlet]="scheduleSheet" />
+        }
       </div>
+
+      <aside class="desk__card finish" [attr.aria-label]="isEditMode() ? 'Guardar cambios' : 'Crear curso'">
+        <article class="sheet preview">
+          <admin-course-cover [name]="formData().name" [photo]="photo()">
+            <h2>{{ formData().name || 'Elige la materia' }}</h2>
+            <p>{{ formData().grade || 'Sin grado elegido' }}</p>
+          </admin-course-cover>
+          <div class="preview__ribbon"><img src="/images/login/escudo-sml-400.webp" alt="" width="400" height="487" /></div>
+          <dl class="details">
+            <div><admin-icon name="person" /><dt>Profesor</dt><dd [class.soft]="!teacher()">{{ teacher()?.name ?? 'Sin elegir' }}</dd></div>
+            <div><admin-icon name="clock" /><dt>Horario</dt><dd [class.soft]="!when().length">@for (line of when(); track line) {<span>{{ line }}</span>} @empty {Sin clases todavía}</dd></div>
+            @if (formData().code) { <div><admin-icon name="id" /><dt>Código</dt><dd>{{ formData().code }}</dd></div> }
+          </dl>
+        </article>
+        @if (error()) { <p class="sml-notice sml-notice--error" role="alert">{{ error() }}</p> }
+        @if (missing()) { <p class="missing">Falta: {{ missing() }}.</p> }
+        <button type="submit" class="sml-button sml-button--compact" [disabled]="isLoading()">
+          {{ isLoading() ? 'Guardando…' : isEditMode() ? 'Guardar cambios' : 'Crear curso' }}
+        </button>
+        <button type="button" class="sml-button sml-button--quiet" (click)="goBack()">Cancelar</button>
+      </aside>
     </form>
-  </div>
+  }
 </div>
+
+<ng-template #subjectSheet>
+  <section class="sheet" aria-label="Grado y materia">
+    <div class="sheet__head"><h2>Grado</h2></div>
+    <div class="sheet__body grades">
+      @for (row of gradeRows(); track row.level) {
+        <fieldset>
+          <legend>{{ row.level }}</legend>
+          @for (option of row.grades; track option.grade) {
+            <label class="pick"><input type="radio" name="grade" [value]="option.grade" [checked]="formData().grade === option.grade"
+              [attr.aria-label]="option.grade" (change)="selectGrade(option.grade)" />{{ option.short }}</label>
+          }
+        </fieldset>
+      }
+    </div>
+    <div class="sheet__head"><h2>Materia</h2></div>
+    <div class="sheet__body">
+      @if (!formData().level) {
+        <p class="soft">Elige primero el grado para ver sus materias.</p>
+      } @else {
+        <div class="subjects" role="radiogroup" aria-label="Materia">
+          @for (option of subjects(); track option.subject.id) {
+            <label class="subject" [class.subject--taken]="option.taken">
+              <input type="radio" name="subject" class="visually-hidden" [value]="option.subject.id" [disabled]="option.taken"
+                     [checked]="formData().subjectId === option.subject.id || formData().name === option.subject.name" (change)="selectSubject(option.subject)" />
+              <admin-course-cover [name]="option.subject.name" [photo]="option.photo">
+                <b>{{ option.subject.name }}</b>
+                @if (option.taken) { <span>Ya está en este grado</span> }
+              </admin-course-cover>
+            </label>
+          }
+        </div>
+        @if (isEditMode() && formData().name && !selectedSubject()) {
+          <p class="soft extra">{{ formData().name }} no está en el plan de estudios de Configuración. Se conserva mientras no elijas otra.</p>
+        }
+      }
+    </div>
+  </section>
+</ng-template>
+
+<ng-template #teacherSheet>
+  <section class="sheet" aria-label="Profesor">
+    <div class="sheet__head">
+      <h2>Profesor</h2>
+      @if (isEditMode() && !changingTeacher() && teacher()) {
+        <button type="button" class="sml-button sml-button--quiet" (click)="changingTeacher.set(true)">Cambiar profesor</button>
+      }
+    </div>
+    <div class="sheet__body">
+      @if (gradeSections().length > 1) {
+        <fieldset class="sections">
+          <legend>Sección</legend>
+          @for (section of gradeSections(); track section.id) {
+            <label class="pick"><input type="radio" name="section" [value]="section.id" [checked]="selectedSectionId() === section.id" (change)="selectSection(section.id)" />{{ section.name }}</label>
+          }
+          <p>Cada sección tiene su propio profesor.</p>
+        </fieldset>
+      }
+      @if (teachersState() === 'failed') {
+        <p class="alert" role="alert">No se pudo cargar la lista de profesores. <button type="button" class="sml-link" (click)="loadTeachers()">Reintentar</button></p>
+      } @else if (teachersState() === 'loading') {
+        <p class="soft" role="status">Cargando profesores…</p>
+      } @else if (!teachers().length) {
+        <p>Todavía no hay profesores registrados.</p>
+      } @else if (isEditMode() && !changingTeacher() && teacher()) {
+        <div class="person chosen">
+          <admin-avatar [initials]="teacher()!.initials" />
+          <p><b>{{ teacher()!.name }}</b><span class="note">{{ teacher()!.load }}</span></p>
+        </div>
+      } @else {
+        <div class="tools__search">
+          <label class="visually-hidden" for="teacher-query">Buscar profesor</label>
+          <admin-icon name="search" />
+          <input id="teacher-query" class="sml-input" type="search" name="teacherQuery" autocomplete="off" placeholder="Buscar por nombre"
+                 [ngModel]="teacherQuery()" (ngModelChange)="teacherQuery.set($event)" (keydown.enter)="$event.preventDefault()" />
+        </div>
+        <div class="choices" role="radiogroup" aria-label="Profesor">
+          @for (option of teachersShown(); track option.id) {
+            <label class="choice">
+              <input type="radio" name="teacher" [value]="option.id" [checked]="formData().teacherId === option.id" (change)="update('teacherId', option.id)" />
+              <admin-avatar [initials]="option.initials" />
+              <span><b>{{ option.name }}</b><span class="note">{{ option.load }}</span>
+                @if (option.clash) { <span class="note alert">A esa hora dicta {{ option.clash }}</span> }</span>
+            </label>
+          } @empty {
+            <p>Ningún profesor coincide con «{{ teacherQuery() }}».</p>
+          }
+        </div>
+      }
+    </div>
+  </section>
+</ng-template>
+
+<ng-template #scheduleSheet>
+  <section class="sheet" aria-label="Horario">
+    <div class="sheet__head"><h2>Horario @if (!isEditMode()) { <span class="optional">(opcional)</span> }</h2></div>
+    <div class="sheet__body">
+      <div class="compose">
+        <fieldset>
+          <legend>Días</legend>
+          @for (day of weekDays; track day) {
+            <label class="pick"><input type="checkbox" name="day-{{ day }}" [checked]="draft().days.includes(day)" [attr.aria-label]="day" (change)="toggleDay(day)" />{{ day.slice(0, 3) }}</label>
+          }
+        </fieldset>
+        <div class="compose__time">
+          <label for="slot-start">Desde</label>
+          <input #start id="slot-start" type="time" class="sml-input" name="start" [value]="draft().startTime" (change)="setStart(start.value)" />
+        </div>
+        <div class="compose__time">
+          <label for="slot-end">Hasta</label>
+          <input #end id="slot-end" type="time" class="sml-input" name="end" [value]="draft().endTime" (change)="setEnd(end.value)" />
+        </div>
+        <button type="button" class="sml-button sml-button--compact" (click)="addScheduleBlock()">Agregar</button>
+      </div>
+      @if (scheduleError()) { <p class="alert compose__error" role="alert">{{ scheduleError() }}</p> }
+
+      @if (slots().length) {
+        <ul class="slots" aria-label="Clases de este curso">
+          @for (slot of slots(); track slot.day + slot.startTime) {
+            <li><b>{{ slot.day }}</b> {{ hoursLabel(slot) }}
+              <button type="button" [attr.aria-label]="'Quitar la clase del ' + slot.day.toLowerCase() + ', ' + hoursLabel(slot)" (click)="removeScheduleBlock(slot)"><admin-icon name="close" /></button></li>
+          }
+        </ul>
+      }
+      @if (teacherClash()) {
+        <p class="sml-notice sml-notice--error" role="status"><admin-icon name="alert" />A esa hora {{ teacher()?.name }} dicta {{ teacherClash() }}. Puedes guardar igual.</p>
+      }
+
+      <admin-week [blocks]="week()" />
+      @if (shows().busy || shows().away) {
+        <ul class="key" aria-label="Qué muestra el horario">
+          @if (shows().own) { <li class="key--own">Este curso</li> }
+          @if (shows().busy) { <li class="key--busy">Otros cursos de {{ formData().grade }}</li> }
+          @if (shows().away) { <li class="key--away">{{ teacher()?.name }}, en otros grados</li> }
+        </ul>
+      }
+    </div>
+  </section>
+</ng-template>

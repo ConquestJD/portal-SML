@@ -85,6 +85,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+@media print {
+  body {
+    background: #fff;
+  }
+}
+
 /* Utilidades */
 .container {
   width: 100%;

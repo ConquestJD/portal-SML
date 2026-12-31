@@ -1,17 +1,11 @@
 import type {
-  AcademicYearItem, AssignmentItem, CampusAttendanceRow, CourseItem, ReportCell, ReportResult,
+  AcademicYearItem, AssignmentItem, CampusAttendanceRow, CourseItem, ReportResult,
 } from '../../../services/admin.service';
 import { compareGrades, matchesWords } from '../_shared/format';
+import { ShareRow, amountOf, cellText as text, reportRows } from '../_shared/report';
 
+export { feesByMonth } from '../_shared/report';
 export { compareGrades, dayAndMonth, formatMoney, limaToday } from '../_shared/format';
-
-/** Una fila de la tabla con barra: lo cumplido, lo que pide atención y lo que aún falta. */
-export interface ShareRow {
-  label: string;
-  done: number;
-  alert: number;
-  rest: number;
-}
 
 export interface Debtor {
   /** Ficha del alumno. Vacío si el nombre no identifica a una sola persona. */
@@ -21,18 +15,6 @@ export interface Debtor {
   months: number;
   amount: number;
 }
-
-const MONTHS = [
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
-];
-
-const text = (value: ReportCell | undefined): string => String(value ?? '').trim();
-
-/** Los reportes entregan el dinero escrito: "S/ 250.00". */
-const amountOf = (value: ReportCell | undefined): number => Number(text(value).replace(/[^\d.]/g, '')) || 0;
-
-const reportRows = (report: ReportResult | null) => report?.groups.flatMap(group => group.rows) ?? [];
 
 export type YearPhase = 'none' | 'before' | 'open' | 'after';
 
@@ -64,29 +46,6 @@ export function findStudents(roster: CampusAttendanceRow[], query: string, limit
 }
 
 // ── Pensiones ─────────────────────────────────────────────────────────────────
-
-function monthPosition(label: string): number {
-  const [name, year] = label.toLowerCase().split(' ');
-  const month = MONTHS.indexOf(name);
-  return month < 0 ? Number.MAX_SAFE_INTEGER : Number(year) * 12 + month;
-}
-
-export function feesByMonth(report: ReportResult | null): ShareRow[] {
-  const rows = new Map<string, ShareRow>();
-  for (const fee of reportRows(report)) {
-    const label = text(fee['month']);
-    const row = rows.get(label) ?? { label, done: 0, alert: 0, rest: 0 };
-    const amount = amountOf(fee['amount']);
-    if (fee['status'] === 'Pagado') row.done += amount;
-    else if (fee['status'] === 'Retraso') row.alert += amount;
-    else if (fee['status'] === 'Pendiente') row.rest += amount;
-    else continue; // Omitido: no se cobra
-    rows.set(label, row);
-  }
-  return [...rows.values()]
-    .sort((a, b) => monthPosition(a.label) - monthPosition(b.label))
-    .map(row => ({ ...row, label: row.label.replace(/ \d{4}$/, '') }));
-}
 
 /** El reporte trae nombres, no fichas: la ficha sale de la nómina del día. */
 export function debtors(report: ReportResult | null, roster: CampusAttendanceRow[]): Debtor[] {

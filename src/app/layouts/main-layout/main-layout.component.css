@@ -53,3 +53,17 @@
     transition: none;
   }
 }
+
+/* En papel, solo el contenido */
+@media print {
+  app-navbar {
+    display: none;
+  }
+
+  .main-content {
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0;
+    background: #fff;
+  }
+}

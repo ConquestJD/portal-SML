@@ -1,231 +1,114 @@
-<div class="adm-page">
-
-  <header class="adm-page__hero">
-    <img class="adm-page__hero-photo" src="/images/heroes/courses.webp" alt="" decoding="async" />
-    <div class="adm-page__hero-veil"></div>
-    <div class="adm-page__hero-content">
-      <img src="/only-logo.png" alt="" class="adm-page__crest" />
-      <div>
-        <h1 class="adm-page__title">Plan de estudios</h1>
-        <p class="adm-page__brand">Santa María Laura</p>
-      </div>
-      <div class="adm-page__hero-actions">
-        <a routerLink="/admin/cursos/crear" class="adm-btn adm-btn--primary">Nuevo curso</a>
-      </div>
-    </div>
-  </header>
-
-  <div class="adm-page__body">
-
-    <section class="metrics" aria-label="Resumen">
-      <div class="metric">
-        <span class="metric__n">{{ courses().length }}</span>
-        <span class="metric__l">Cursos</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ withTeacherCount() }}</span>
-        <span class="metric__l">Con docente</span>
-      </div>
-      <div class="metric" [class.metric--alert]="withoutScheduleCount() > 0">
-        <span class="metric__n">{{ withoutScheduleCount() }}</span>
-        <span class="metric__l">Sin horario</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ availableGrades().length }}</span>
-        <span class="metric__l">Grados</span>
-      </div>
-    </section>
-
-    @if (error()) {
-      <p class="adm-alert" role="alert">{{ error() }}</p>
-    }
-
-    <div class="toolbar">
-      <label class="search">
-        <span class="visually-hidden">Buscar</span>
-        <input
-          type="search"
-          placeholder="Materia, código o profesor…"
-          [(ngModel)]="searchQuery"
-          name="searchQuery"
-        />
-      </label>
-      <select [(ngModel)]="filterLevel" name="filterLevel" aria-label="Nivel">
-        <option value="">Nivel</option>
-        @for (lvl of availableLevels(); track lvl) {
-          <option [value]="lvl">{{ lvl | levelLabel }}</option>
-        }
-      </select>
-      <select [(ngModel)]="filterGrade" name="filterGrade" aria-label="Grado">
-        <option value="">Grado</option>
-        @for (g of availableGrades(); track g) {
-          <option [value]="g">{{ g }}</option>
-        }
-      </select>
-      @if (hasActiveFilters()) {
-        <button type="button" class="adm-link" (click)="resetFilters()">Limpiar</button>
+<admin-page-head heading="Cursos">
+  @if (!loading() && !failed()) { {{ total() ? summary() : 'Ninguno registrado' }} }
+  <a headAction routerLink="/admin/cursos/crear" class="sml-button sml-button--light"><admin-icon name="plus" />Nuevo curso</a>
+  @if (total()) {
+    <div headTabs class="views views--folders" role="group" aria-label="Qué cursos mostrar">
+      @for (option of views(); track option.id) {
+        <button type="button" [attr.aria-pressed]="view() === option.id" (click)="view.set(option.id)">
+          <span class="views__count" [class.alert]="option.alert && option.count">{{ option.count }}</span>
+          {{ option.label }}
+        </button>
       }
-      <div class="view-toggle" role="group" aria-label="Tipo de vista">
-        <button type="button" [class.active]="viewMode() === 'catalog'" (click)="setView('catalog')">Catálogo</button>
-        <button type="button" [class.active]="viewMode() === 'timetable'" (click)="setView('timetable')">Horario</button>
-      </div>
     </div>
+  }
+</admin-page-head>
 
-    @if (hasActiveFilters()) {
-      <p class="roster-count">{{ filteredCourses().length }} de {{ courses().length }}</p>
-    }
+<div class="page">
+  @if (loading()) {
+    <div class="desk desk--single"><div class="sheet waiting" role="status"><span class="visually-hidden">Cargando cursos</span></div></div>
+  } @else if (failed()) {
+    <div class="desk desk--single"><p class="sheet message alert" role="alert">
+      No se pudieron cargar los cursos.
+      <button type="button" class="sml-link" (click)="load()">Reintentar</button>
+    </p></div>
+  } @else if (!total()) {
+    <div class="desk desk--single"><p class="sheet message">Todavía no hay cursos. Crea el primero para que profesores y estudiantes lo vean en su portal.</p></div>
+  } @else {
+    <div class="desk desk--index">
+      <section class="sheet index" aria-label="Buscar y elegir grado">
+        <div class="index__search tools__search" role="search">
+          <label for="course-query">Buscar</label>
+          <admin-icon name="search" />
+          <input id="course-query" class="sml-input" type="search" autocomplete="off" name="query"
+                 placeholder="Curso o profesor" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+        </div>
+        <div class="index__grades" role="group" aria-label="Grado">
+          <button type="button" class="index__all" [attr.aria-pressed]="!grade()" (click)="choose('')">Todo el colegio <span>{{ matches() }}</span></button>
+          @for (level of index(); track level.level) {
+            <button type="button" class="index__level" [attr.aria-pressed]="grade() === level.level" (click)="choose(level.level)">{{ level.level }} <span>{{ level.count }}</span></button>
+            @for (option of level.grades; track option.grade) {
+              <button type="button" [class.none]="!option.count" [attr.aria-pressed]="grade() === option.grade" [attr.aria-label]="option.grade + ', ' + plural(option.count, 'curso', 'cursos')"
+                      (click)="choose(option.grade)">{{ option.short }} <span>{{ option.count }}</span></button>
+            }
+          }
+        </div>
+      </section>
 
-    @if (loading()) {
-      <p class="feed__empty">Cargando plan de estudios…</p>
-    } @else if (courses().length === 0) {
-      <admin-empty-state title="Aún no hay cursos" message="Crea el primero para armar el horario de cada grado.">
-        <a routerLink="/admin/cursos/crear" class="adm-link">Nuevo curso</a>
-      </admin-empty-state>
-    } @else if (filteredCourses().length === 0) {
-      <admin-empty-state title="Sin coincidencias" message="No hay cursos con esos filtros."></admin-empty-state>
-    } @else if (viewMode() === 'catalog') {
-      <div class="roster" aria-label="Catálogo de cursos">
-        @for (group of groupedCourses(); track group.grade) {
-          <section class="roster-group">
-            <header class="roster-group__head">
-              <div>
-                <p class="roster-group__kicker">{{ group.level | levelLabel }}</p>
-                <h2 class="roster-group__title">{{ group.grade }}</h2>
-              </div>
-              <div class="grade-head-side">
-                <button type="button" class="adm-link" (click)="openTimetable(group.grade)">Ver horario</button>
-                <span class="roster-group__n">{{ group.courses.length }}</span>
-              </div>
+      <div class="desk__column list">
+        <p class="found" role="status">
+          @if (filtering()) {
+            {{ matches() }} de {{ plural(total(), 'curso', 'cursos') }}
+            <button type="button" class="sml-link" (click)="clearFilters()">Quitar filtros</button>
+          }
+        </p>
+
+        @for (group of groups(); track group.grade) {
+          <section class="sheet grade" [attr.aria-label]="group.grade">
+            <header class="grade__band">
+              <h2>{{ group.grade }}</h2>
+              <p>{{ group.facts }}</p>
+              @if (!oneGrade() && group.minutes) {
+                <button type="button" class="grade__action" [attr.aria-label]="'Ver horario de ' + group.grade" (click)="choose(group.grade)"><admin-icon name="clock" />Ver horario</button>
+              }
+              <a class="grade__action" routerLink="/admin/cursos/crear" [queryParams]="{ grado: group.grade }" [attr.aria-label]="'Agregar un curso a ' + group.grade"><admin-icon name="plus" />Agregar</a>
             </header>
-
-            <div class="subject-grid">
-              @for (course of group.courses; track course.id) {
-                <article class="subject-card" [style.--accent]="courseAccent(course)">
-                  <a [routerLink]="['/admin/cursos', course.id, 'editar']" class="subject-card__media">
-                    <img
-                      [src]="coverUrl(course)"
-                      [alt]="coverAlt(course)"
-                      class="subject-card__img"
-                      loading="lazy"
-                    />
-                    <div class="subject-card__veil"></div>
-                    <span class="subject-card__code">{{ course.code }}</span>
-                  </a>
-                  <div class="subject-card__body">
-                    <h3 class="subject-card__name">
-                      <a [routerLink]="['/admin/cursos', course.id, 'editar']">{{ course.name }}</a>
-                    </h3>
-                    <p class="subject-card__teacher" [class.is-muted]="!teacherName(course.id)">
-                      {{ teacherName(course.id) || 'Sin docente asignado' }}
-                    </p>
-                    <div class="day-strip" aria-label="Días de clase">
-                      @for (day of weekDays; track day; let i = $index) {
-                        <span
-                          class="day-strip__cell"
-                          [class.is-on]="dayHasClass(course, day)"
-                          [title]="day">{{ weekDayShort[i].charAt(0) }}</span>
-                      }
-                    </div>
-                    <p class="subject-card__meta">
-                      @if (hoursLabel(course)) { {{ hoursLabel(course) }} }
-                      @if (hoursLabel(course) && course.classroom) { · }
-                      @if (course.classroom) { {{ course.classroom }} }
-                      @if (!hoursLabel(course) && !course.classroom) { {{ scheduleHint(course) }} }
-                    </p>
-                    <div class="subject-card__actions">
-                      <a [routerLink]="['/admin/cursos', course.id, 'editar']" class="adm-link">Editar</a>
-                      <button type="button" class="adm-link adm-link--danger" (click)="deleteCourse(course.id)">
-                        Eliminar
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              }
-            </div>
-          </section>
-        }
-      </div>
-    } @else {
-      <nav class="adm-tabs" aria-label="Grados">
-        @for (grade of availableGrades(); track grade) {
-          <button
-            type="button"
-            class="adm-tabs__btn"
-            [class.active]="selectedGrade() === grade"
-            (click)="selectGrade(grade)">
-            {{ grade }}
-          </button>
-        }
-      </nav>
-
-      @if (selectedGrade()) {
-        <section class="timetable" aria-label="Horario semanal">
-          <header class="timetable__head">
-            <div>
-              <p class="timetable__kicker">Semana lectiva</p>
-              <h2 class="timetable__title">{{ selectedGrade() }}</h2>
-            </div>
-            <p class="timetable__count">{{ coursesOfSelectedGrade().length }} materias</p>
-          </header>
-
-          <div class="weekly-calendar">
-            <div class="calendar-header">
-              <div class="time-col-header">Hora</div>
-              @for (day of weekDays; track day; let i = $index) {
-                <div class="day-col-header">
-                  <span class="day-col-header__full">{{ day }}</span>
-                  <span class="day-col-header__short">{{ weekDayShort[i] }}</span>
-                </div>
-              }
-            </div>
-
-            <div class="calendar-body">
-              <div class="time-col">
-                @for (slot of hourSlots(); track slot) {
-                  <div class="hour-mark">{{ slot }}</div>
-                }
+            @if (week().length) {
+              <div class="timetable">
+                <h3 class="visually-hidden">Horario de la semana</h3>
+                <admin-week [blocks]="week()" />
+                @if (unscheduled()) { <p class="soft">Sin horario todavía: {{ unscheduled() }}.</p> }
               </div>
-
-              @for (day of weekDays; track day) {
-                <div class="day-col">
-                  @for (slot of hourSlots(); track slot) {
-                    <div class="hour-cell"></div>
-                  }
-                  @for (item of getBlocksForDay(day); track item.course.id + item.block.startTime) {
-                    <a
-                      class="calendar-block"
-                      [routerLink]="['/admin/cursos', item.course.id, 'editar']"
-                      [style.--block]="courseAccent(item.course)"
-                      [style.top.px]="getBlockTop(item.block.startTime)"
-                      [style.height.px]="getBlockHeight(item.block.startTime, item.block.endTime)"
-                      [title]="item.course.name + ' · ' + item.block.startTime + ' – ' + item.block.endTime">
-                      <strong>{{ item.course.name }}</strong>
-                      <span>{{ item.block.startTime }} – {{ item.block.endTime }}</span>
-                      @if (teacherName(item.course.id)) {
-                        <em>{{ teacherName(item.course.id) }}</em>
-                      }
-                    </a>
-                  }
-                </div>
-              }
-            </div>
-          </div>
-
-          @if (coursesOfSelectedGrade().length) {
-            <ul class="legend">
-              @for (course of coursesOfSelectedGrade(); track course.id) {
-                <li>
-                  <a [routerLink]="['/admin/cursos', course.id, 'editar']" class="legend__item">
-                    <span class="legend__swatch" [style.background]="courseAccent(course)"></span>
-                    <span class="legend__name">{{ course.name }}</span>
-                    <span class="legend__meta">{{ course.code }}</span>
-                  </a>
+            }
+            <ul class="courses">
+              @for (row of group.rows; track row.id) {
+                <li class="course">
+                  <admin-course-cover [name]="row.name">
+                    <h3><a [routerLink]="['/admin/cursos', row.id, 'editar']">{{ row.name }}</a></h3>
+                    <p>{{ row.code }}</p>
+                  </admin-course-cover>
+                  <div class="course__facts">
+                    @for (teacher of row.teachers; track $index) {
+                      <div class="course__teacher">
+                        <admin-avatar [initials]="teacher.initials" />
+                        <p>{{ teacher.name }}@if (teacher.sections) {<span class="note">{{ teacher.sections }}</span>}</p>
+                      </div>
+                    } @empty {
+                      <div class="course__teacher course__teacher--none"><admin-avatar /><p class="alert">Sin profesor</p></div>
+                    }
+                    @for (line of row.when; track line) { <p class="course__when">{{ line }}</p> }
+                    @empty { <p class="course__when alert">Sin horario</p> }
+                    <admin-row-menu class="course__menu" [label]="'Acciones para ' + row.name + ', ' + row.grade" [disabled]="busyId() === row.id">
+                      <a class="sml-menu-item" [routerLink]="['/admin/cursos', row.id, 'editar']">Editar curso</a>
+                      <button type="button" class="sml-menu-item sml-menu-item--danger" (click)="remove(row)">Eliminar</button>
+                    </admin-row-menu>
+                  </div>
                 </li>
               }
             </ul>
-          }
-        </section>
-      }
-    }
-  </div>
+          </section>
+        } @empty {
+          <p class="sheet message">
+            @if (filtering()) {
+              Ningún curso coincide con lo que buscas.
+            } @else {
+              {{ grade() }} todavía no tiene cursos.
+              <a class="sml-link" routerLink="/admin/cursos/crear" [queryParams]="{ grado: oneGrade() || null }">Agregar el primero</a>
+            }
+          </p>
+        }
+      </div>
+    </div>
+  }
 </div>
+
+<admin-toast [notice]="notice()" (closed)="notice.set(null)" />

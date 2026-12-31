@@ -1,392 +1,371 @@
-@import '../_shared/admin-editorial.css';
+@import '../_shared/people.css';
 
-.toolbar { justify-content: flex-start; }
-
-.view-toggle {
-  display: flex;
-  gap: .35rem;
-  margin-left: auto;
+:host {
+  --head-crop: 50% 62%;
 }
 
-.view-toggle button {
-  border: none;
-  background: transparent;
-  padding: .55rem .85rem;
-  font: inherit;
-  font-size: .8rem;
-  font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--muted);
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
+/* ── Índice de grados, siempre a la vista ────────────────────────── */
+.desk--index {
+  grid-template-columns: 15rem minmax(0, 1fr);
 }
 
-.view-toggle button.active {
-  color: var(--navy);
-  border-bottom-color: var(--navy);
+.index {
+  position: sticky;
+  top: 1.5rem;
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.view-toggle button:hover { color: var(--navy); }
-
-.grade-head-side {
-  display: flex;
-  align-items: flex-end;
-  gap: 1rem;
+.index__search {
+  padding: 1.25rem 1.25rem 0.75rem;
 }
 
-/* ── Subject catalog ───────────────────────────────── */
-.subject-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1px;
-  background: var(--line);
-}
-
-.subject-card {
-  --accent: #003366;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-}
-
-.subject-card__media {
-  position: relative;
+.index__search label {
   display: block;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  background: var(--navy-deep);
-}
-
-.subject-card__img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  transform: scale(1.02);
-  transition: transform .5s var(--ease);
-}
-
-.subject-card:hover .subject-card__img { transform: scale(1.07); }
-
-.subject-card__veil {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(0deg, rgba(0 21 40 / .72) 0%, transparent 55%);
-  pointer-events: none;
-}
-
-.subject-card__code {
-  position: absolute;
-  left: .9rem;
-  bottom: .75rem;
-  font-size: .68rem;
-  font-weight: 700;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: #fff;
-}
-
-.subject-card__body {
-  display: flex;
-  flex-direction: column;
-  gap: .4rem;
-  padding: 1rem 1.05rem 1.05rem;
-  border-bottom: 3px solid var(--accent);
-}
-
-.subject-card__name {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.25rem;
+  margin-bottom: 0.375rem;
+  font-size: 0.9375rem;
   font-weight: 600;
-  line-height: 1.2;
 }
 
-.subject-card__name a {
-  color: var(--navy);
-  text-decoration: none;
+.index__search .sml-input {
+  height: 2.75rem;
+  padding-right: 0.5rem;
 }
 
-.subject-card:hover .subject-card__name a { color: var(--crimson); }
-
-.subject-card__teacher {
-  margin: 0;
-  font-size: .82rem;
-  color: var(--ink);
+.index__search admin-icon {
+  bottom: 1.5rem;
+  left: 2.125rem;
 }
 
-.subject-card__teacher.is-muted {
-  color: var(--muted);
-  font-family: var(--font-display);
-  font-style: italic;
+.index__grades {
+  padding-bottom: 0.75rem;
 }
 
-.day-strip {
+.index__grades button {
   display: flex;
-  gap: .2rem;
-  margin-top: .15rem;
-}
-
-.day-strip__cell {
-  width: 1.35rem;
-  height: 1.35rem;
-  display: grid;
-  place-items: center;
-  font-size: .62rem;
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--muted);
-  background: #eef1f5;
-}
-
-.day-strip__cell.is-on {
-  background: var(--accent);
-  color: #fff;
-}
-
-.subject-card__meta {
-  margin: 0;
-  font-size: .75rem;
-  color: var(--muted);
-  font-family: var(--font-display);
-  font-style: italic;
-}
-
-.subject-card__actions {
-  display: flex;
-  gap: .75rem;
-  margin-top: .25rem;
-}
-
-/* ── Timetable ─────────────────────────────────────── */
-.timetable {
-  background: var(--surface);
-  box-shadow: 0 1px 0 rgba(20 32 51 / .04);
-}
-
-.timetable__head {
-  display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1.15rem 1.25rem 1rem;
-  border-bottom: 3px solid var(--navy);
+  width: 100%;
+  min-height: 2.375rem;
+  padding: 0.25rem 1.25rem 0.25rem 2rem;
+  border: 0;
+  background: none;
+  color: var(--sml-ink);
+  font: 400 1rem/1.3 var(--sml-font);
+  text-align: left;
+  cursor: pointer;
 }
 
-.timetable__kicker {
-  margin: 0 0 .15rem;
-  font-size: .68rem;
-  font-weight: 700;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.timetable__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.55rem;
+.index__grades .index__all,
+.index__grades .index__level {
+  padding-left: 1.25rem;
   font-weight: 600;
-  color: var(--navy);
-  line-height: 1.15;
 }
 
-.timetable__count {
-  margin: 0;
-  font-family: var(--font-display);
-  font-style: italic;
-  color: var(--muted);
+.index__grades .index__level {
+  margin-top: 0.5rem;
 }
 
-.weekly-calendar { overflow: hidden; }
+.index__grades span {
+  color: var(--sml-ink-soft);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
 
-.calendar-header {
-  display: grid;
-  grid-template-columns: 3.5rem repeat(6, minmax(0, 1fr));
-  background: var(--navy-deep);
+.index__grades .none {
+  color: var(--sml-ink-soft);
+}
+
+.index__grades button:hover {
+  background: var(--sml-blue-wash);
+}
+
+.index__grades [aria-pressed='true'],
+.index__grades [aria-pressed='true'] span {
+  background: var(--sml-blue);
   color: #fff;
 }
 
-.time-col-header,
-.day-col-header {
-  padding: .7rem .4rem;
-  text-align: center;
-  border-right: 1px solid rgba(255 255 255 / .12);
+.index__grades button:focus-visible {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: -3px;
 }
 
-.day-col-header:last-child { border-right: none; }
-
-.time-col-header {
-  font-size: .65rem;
-  font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: rgba(255 255 255 / .55);
+.index__grades [aria-pressed='true']:focus-visible {
+  outline-color: #fff;
 }
 
-.day-col-header__full {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 600;
+/* ── Cada grado ──────────────────────────────────────────────────── */
+.list {
+  scroll-margin-top: 1.5rem;
 }
 
-.day-col-header__short { display: none; }
-
-.calendar-body {
-  display: grid;
-  grid-template-columns: 3.5rem repeat(6, minmax(0, 1fr));
-}
-
-.time-col {
+.found {
   display: flex;
-  flex-direction: column;
-  background: #f4f6f9;
-  border-right: 1px solid var(--line);
+  align-items: center;
+  gap: 1rem;
+  color: var(--sml-ink-soft);
 }
 
-.hour-mark {
-  height: 60px;
-  font-size: .68rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  text-align: center;
-  padding-top: 4px;
-  border-bottom: 1px solid var(--line);
+.found:empty {
+  display: none;
 }
 
-.day-col {
-  position: relative;
-  border-right: 1px solid var(--line);
-  min-height: 720px;
-  background:
-    repeating-linear-gradient(
-      to bottom,
-      #fff 0,
-      #fff 59px,
-      var(--line) 59px,
-      var(--line) 60px
-    );
+.found .sml-link {
+  min-height: 2rem;
 }
 
-.day-col:last-child { border-right: none; }
-
-.hour-cell { height: 60px; }
-
-.calendar-block {
-  --block: #003366;
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: 1px;
-  padding: 5px 7px 5px 9px;
-  background: color-mix(in srgb, var(--block) 14%, #fff);
-  color: var(--navy);
-  border-left: 3px solid var(--block);
-  text-decoration: none;
-  overflow: hidden;
-  z-index: 1;
-}
-
-.calendar-block:hover {
-  background: color-mix(in srgb, var(--block) 22%, #fff);
-}
-
-.calendar-block strong {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: .82rem;
-  line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.calendar-block span,
-.calendar-block em {
-  display: block;
-  font-size: .65rem;
-  font-style: normal;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.calendar-block em {
-  font-family: var(--font-display);
-  font-style: italic;
-}
-
-.legend {
-  list-style: none;
-  margin: 0;
-  padding: .85rem 1.15rem 1.1rem;
+.grade__band {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
-  gap: .55rem 1.15rem;
-  border-top: 1px solid var(--line);
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-height: 4rem;
+  padding: 0.5rem 1rem 0.5rem 1.5rem;
+  border-radius: var(--sml-radius-sheet) var(--sml-radius-sheet) 0 0;
+  background: var(--sml-blue);
+  /* Al quedar fija arriba, tapa las esquinas por donde se vería pasar la lista */
+  box-shadow: 0 -0.625rem var(--sml-mist);
+  color: var(--sml-on-blue);
 }
 
-.legend__item {
-  display: flex;
-  align-items: baseline;
-  gap: .45rem;
+.grade__band h2 {
+  color: #fff;
+}
+
+.grade__band p {
+  flex: 1;
+}
+
+.grade__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--sml-radius);
+  background: none;
+  color: #fff;
+  font: 500 1rem var(--sml-font);
   text-decoration: none;
-  color: inherit;
+  cursor: pointer;
 }
 
-.legend__swatch {
-  width: .65rem;
-  height: .65rem;
-  flex-shrink: 0;
-  align-self: center;
+.grade__action:hover {
+  background: rgb(255 255 255 / 0.14);
 }
 
-.legend__name {
-  font-size: .85rem;
+.grade__action:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+}
+
+/* ── Tarjeta de un curso ─────────────────────────────────────────── */
+.courses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1.25rem;
+  padding: 1.5rem;
+}
+
+.course {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--sml-line);
+  transition: box-shadow 0.2s;
+}
+
+.course:hover {
+  box-shadow: 0 0 0 1px var(--sml-line), 0 16px 28px -16px rgb(0 24 47 / 0.5);
+}
+
+.course:hover admin-course-cover {
+  --zoom: 1.04;
+}
+
+.course admin-course-cover {
+  border-radius: 8px 8px 0 0;
+}
+
+.course h3 {
+  font-size: 1.1875rem;
   font-weight: 600;
-  color: var(--ink);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  text-wrap: balance;
 }
 
-.legend__item:hover .legend__name { color: var(--crimson); }
-
-.legend__meta {
-  font-size: .7rem;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--muted);
+.course h3 a {
+  color: #fff;
+  text-decoration: none;
 }
 
-@media (max-width: 1100px) {
-  .subject-grid { grid-template-columns: 1fr 1fr; }
+/* Toda la tarjeta abre el curso */
+.course h3 a::before {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
-@media (max-width: 768px) {
-  .view-toggle { margin-left: 0; width: 100%; }
-  .subject-grid { grid-template-columns: 1fr; }
-  .day-col-header__full { display: none; }
-  .day-col-header__short {
-    display: block;
-    font-size: .72rem;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
+.course h3 a:focus-visible {
+  outline: none;
+}
+
+.course:has(h3 a:focus-visible) {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: 3px;
+}
+
+.course h3 + p {
+  color: var(--sml-on-blue);
+  font-size: 0.9375rem;
+}
+
+.course__facts {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem 1rem;
+  line-height: 1.35;
+}
+
+.course__teacher {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-right: 2.25rem;
+  font-weight: 500;
+}
+
+.course__teacher admin-avatar {
+  --avatar: 2.25rem;
+}
+
+.course__teacher .note {
+  font-weight: 400;
+}
+
+.course__teacher--none admin-avatar {
+  --sml-on-blue: var(--sml-red);
+  background: var(--sml-red-wash);
+}
+
+.course__when {
+  color: var(--sml-ink-soft);
+  font-size: 0.9375rem;
+}
+
+.course__when.alert {
+  color: var(--sml-red);
+}
+
+.course .course__menu {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.375rem;
+  z-index: 3;
+}
+
+/* El menú abierto pasa por encima de las tarjetas de abajo */
+.course:has([aria-expanded='true']) {
+  z-index: 2;
+}
+
+/* ── Horario del grado ───────────────────────────────────────────── */
+.timetable {
+  padding: 1.5rem 1.5rem 0.5rem;
+}
+
+.timetable .soft {
+  margin-top: 1rem;
+}
+
+/* ── Sin ancho para el índice, los grados van en una tira ────────── */
+@container page (max-width: 58rem) {
+  .desk--index {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .calendar-header,
-  .calendar-body {
-    grid-template-columns: 2.6rem repeat(6, minmax(4.5rem, 1fr));
+
+  .index {
+    position: static;
+    max-height: none;
+    overflow: visible;
   }
-  .weekly-calendar { overflow-x: auto; }
+
+  .index__grades {
+    display: flex;
+    gap: 0.375rem;
+    padding: 0.25rem 1.25rem 1.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .index__grades button,
+  .index__grades .index__all,
+  .index__grades .index__level {
+    flex: none;
+    gap: 0.5rem;
+    width: auto;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: 0 0.875rem;
+    border-radius: var(--sml-radius);
+    white-space: nowrap;
+  }
+
+  .index__grades .index__level {
+    margin-left: 0.75rem;
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .subject-card__img { transition: none; }
+@container page (max-width: 46rem) {
+  /* En el celular, primero los cursos: su horario ya está en cada tarjeta */
+  .grade {
+    display: grid;
+  }
+
+  .timetable {
+    order: 1;
+    padding: 0 1.125rem 1.25rem;
+  }
+
+  .grade__band {
+    top: 64px;
+    padding-inline: 1.125rem 0.375rem;
+  }
+
+  .grade__band p {
+    flex: 0 0 100%;
+    order: 1;
+  }
+
+  .grade__band {
+    column-gap: 0.25rem;
+  }
+
+  /* El título cede sitio antes que las dos acciones */
+  .grade__band h2 {
+    flex: 1 1 5.5rem;
+  }
+
+  .grade__action {
+    padding-inline: 0.5rem;
+  }
+
+  .grade__action admin-icon {
+    display: none;
+  }
+
+  .courses {
+    padding: 1.125rem;
+  }
 }
