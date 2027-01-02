@@ -1,211 +1,116 @@
-<div class="prof-page">
-
-  <header class="prof-page__hero">
-    <img class="prof-page__hero-photo" src="/images/heroes/tasks.webp" alt="" decoding="async" />
-    <div class="prof-page__hero-veil"></div>
-    <div class="prof-page__hero-content">
-      <img src="/only-logo.png" alt="" class="prof-page__crest" />
-      <div>
-        @if (task(); as t) {
-          <h1 class="prof-page__title">{{ t.title }}</h1>
-          <p class="prof-page__brand">
-            @if (t.dueDate) {
-              Fecha límite: {{ t.dueDate | date:'short' }} · {{ t.maxScore }} pts · {{ deliveryTypeLabel(t.deliveryType) }}
-            } @else {
-              Sin fecha límite · {{ t.maxScore }} pts · {{ deliveryTypeLabel(t.deliveryType) }}
-            }
-          </p>
-        } @else {
-          <h1 class="prof-page__title">Revisar tarea</h1>
-          <p class="prof-page__brand">Santa María Laura</p>
-        }
-      </div>
-      <div class="prof-page__hero-actions">
-        <button type="button" class="prof-btn prof-btn--ghost" (click)="goBack()">Volver al curso</button>
-      </div>
-    </div>
-  </header>
-
-  <div class="prof-page__body">
-
-    @if (isLoading() && !task()) {
-      <p class="feed__empty">Cargando…</p>
-    } @else if (!task()) {
-      <section class="feed">
-        <div class="prof-alert" role="alert"><p>{{ error() || 'Tarea no encontrada.' }}</p></div>
-        <button type="button" class="prof-btn prof-btn--outline" (click)="goBack()">Volver</button>
-      </section>
-    } @else {
-
-      @if (error()) {
-        <div class="prof-alert" role="alert"><p>{{ error() }}</p></div>
-      }
-      @if (downloadError()) {
-        <div class="prof-alert" role="alert"><p>{{ downloadError() }}</p></div>
-      }
-
-      <section class="metrics metrics--3" aria-label="Resumen de entregas">
-        <div class="metric">
-          <span class="metric__n">{{ submissions().length }}</span>
-          <span class="metric__l">Estudiantes</span>
-        </div>
-        <div class="metric metric--alert">
-          <span class="metric__n">{{ pendingCount() }}</span>
-          <span class="metric__l">Por calificar</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">{{ gradedCount() }}</span>
-          <span class="metric__l">Calificadas</span>
-        </div>
-      </section>
-
-      <nav class="prof-tabs" aria-label="Filtros de entregas">
-        <button type="button" class="prof-tabs__btn" [class.active]="filterChip() === 'todas'" (click)="setFilterChip('todas')">Todas</button>
-        <button type="button" class="prof-tabs__btn" [class.active]="filterChip() === 'pendiente'" (click)="setFilterChip('pendiente')">Sin entrega</button>
-        <button type="button" class="prof-tabs__btn" [class.active]="filterChip() === 'entregada'" (click)="setFilterChip('entregada')">Entregadas</button>
-        <button type="button" class="prof-tabs__btn" [class.active]="filterChip() === 'calificada'" (click)="setFilterChip('calificada')">Calificadas</button>
-      </nav>
-
-      <div class="toolbar">
-        <label class="search">
-          <span class="visually-hidden">Buscar estudiante</span>
-          <input
-            type="search"
-            placeholder="Buscar estudiante…"
-            [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)"
-          />
-        </label>
-      </div>
-
-      @if (!loading() && filteredSubmissions().length === 0) {
-        <section class="feed">
-          <p class="feed__empty">Sin resultados. Prueba otro filtro o búsqueda.</p>
-        </section>
-      } @else {
-        @for (sub of filteredSubmissions(); track sub.student.id) {
-          <section class="feed rev-card">
-            <div class="rev-card__head">
-              <div class="rev-student">
-                <span class="rev-student__avatar">{{ getStudentName(sub).charAt(0) }}</span>
-                <div>
-                  <h2 class="rev-student__name">{{ getStudentName(sub) }}</h2>
-                  <p class="rev-student__code">Código: {{ sub.student.studentCode }}</p>
-                </div>
-              </div>
-              <span class="rev-badge" [ngClass]="statusBadgeClass(sub.status)">{{ statusLabel(sub.status) }}</span>
-            </div>
-
-            <div class="rev-card__body">
-              @if (task()!.deliveryType !== 'clase' && !sub.submittedAt && sub.status !== 'GRADED') {
-                <div class="prof-alert prof-alert--warn">
-                  <p>El estudiante aún no ha entregado en el portal. No se puede calificar hasta que envíe la tarea.</p>
-                </div>
-              }
-              @if (task()!.deliveryType === 'clase' && !sub.submittedAt && sub.status !== 'GRADED') {
-                <div class="prof-alert prof-alert--ok">
-                  <p>Tarea en clase: puedes calificar sin entrega en línea.</p>
-                </div>
-              }
-              @if (sub.submittedAt) {
-                <p class="rev-meta">Entregado: {{ sub.submittedAt | date:'short' }}</p>
-              }
-              @if (sub.content && (task()!.deliveryType === 'texto' || task()!.deliveryType === 'ambos')) {
-                <div class="rev-text">
-                  <h3>Respuesta</h3>
-                  <p>{{ sub.content }}</p>
-                </div>
-              }
-              @if (sub.attachments?.length && (task()!.deliveryType === 'archivo' || task()!.deliveryType === 'ambos' || task()!.deliveryType === 'clase')) {
-                <div class="rev-files">
-                  <h3>Archivos del estudiante</h3>
-                  <ul class="rev-file-list">
-                    @for (f of sub.attachments!; track f.id) {
-                      <li class="rev-file-row">
-                        <span class="rev-file-name">{{ f.name || 'Archivo' }}</span>
-                        <span class="rev-file-actions">
-                          <button type="button" class="prof-link" (click)="downloadSubmissionAttachment(sub, f)">Descargar</button>
-                          @if (f.url && f.url.startsWith('http')) {
-                            <button type="button" class="prof-link" (click)="openAttachmentIfPublicUrl(f.url)">Abrir URL</button>
-                          }
-                        </span>
-                      </li>
-                    }
-                  </ul>
-                </div>
-              }
-              @if (sub.status === 'GRADED' && sub.score != null) {
-                <div class="rev-grade">
-                  <span class="rev-grade__label">Nota:</span>
-                  <span class="rev-grade__value">{{ sub.score }} / {{ task()!.maxScore }}</span>
-                  @if (sub.feedback) {
-                    <p class="rev-grade__feedback"><strong>Comentarios:</strong> {{ sub.feedback }}</p>
-                  }
-                </div>
-              }
-            </div>
-
-            <div class="rev-card__actions">
-              @if (canOpenGrading(sub)) {
-                <button type="button" class="prof-btn prof-btn--solid" (click)="openGradeModal(sub)">
-                  {{ sub.status === 'GRADED' ? 'Editar calificación' : 'Calificar' }}
-                </button>
-              }
-              <a [routerLink]="['/profesor/cursos', courseId(), 'estudiantes', sub.student.id]" class="prof-btn prof-btn--outline">Ver ficha</a>
-            </div>
-          </section>
-        }
-      }
+<header class="head">
+  <div class="head__text">
+    <button type="button" class="head__back" (click)="goBack()">← Tareas</button>
+    <h1>{{ task()?.title ?? 'Entregas' }}</h1>
+    @if (task(); as t) {
+      <p class="head__lead">{{ t.dueDate ? 'Se entrega hasta el ' + formatWhen(t.dueDate) : 'Sin fecha límite' }}, {{ deliveryTypeLabel(t.deliveryType).toLowerCase() }}</p>
     }
   </div>
+</header>
 
-  @if (showGradingModal() && selectedSubmission() && task()) {
-    @let sub = selectedSubmission()!;
-    @let t = task()!;
-    <div class="rev-modal" (click)="closeGradeModal()">
-      <div class="rev-modal__panel" (click)="$event.stopPropagation()">
-        <div class="rev-modal__head">
-          <h2>{{ sub.status === 'GRADED' ? 'Editar calificación' : 'Calificar' }}</h2>
-          <button type="button" class="prof-link" (click)="closeGradeModal()">Cerrar</button>
-        </div>
-        <div class="rev-modal__body">
-          <p class="rev-modal__student">{{ getStudentName(sub) }} — {{ sub.student.studentCode }}</p>
-          @if (gradeError()) {
-            <p class="prof-alert" role="alert">{{ gradeError() }}</p>
-          }
-          <div class="rev-field">
-            <label class="rev-label">Nota (máx. {{ t.maxScore }})</label>
-            <input
-              type="number"
-              class="rev-input"
-              [ngModel]="gradeForm().score"
-              (ngModelChange)="updateGradeScore($event)"
-              min="0"
-              [max]="t.maxScore"
-              step="0.5"
-            />
-          </div>
-          <div class="rev-field">
-            <label class="rev-label">Comentarios</label>
-            <textarea
-              class="rev-input"
-              rows="4"
-              [ngModel]="gradeForm().feedback"
-              (ngModelChange)="updateGradeFeedback($event)"
-              placeholder="Feedback opcional…"
-            ></textarea>
-          </div>
-        </div>
-        <div class="rev-modal__foot">
-          @if (sub.status === 'GRADED' && sub.id) {
-            <button type="button" class="prof-link prof-link--danger rev-modal__remove" (click)="removeGrade()" [disabled]="saving()">Quitar nota</button>
-          }
-          <button type="button" class="prof-btn prof-btn--outline" (click)="closeGradeModal()" [disabled]="saving()">Cancelar</button>
-          <button type="button" class="prof-btn prof-btn--solid" (click)="saveGrade()" [disabled]="saving()">
-            @if (saving()) { Guardando… } @else { Guardar }
-          </button>
-        </div>
-      </div>
+<div class="prof-page__body">
+  @if (isLoading() && !task()) {
+    <p class="feed__empty" role="status">Cargando entregas…</p>
+  } @else if (!task()) {
+    <p class="prof-alert" role="alert">{{ error() || 'No se encontró la tarea.' }}</p>
+  } @else {
+    @if (error()) {
+      <p class="prof-alert" role="alert">{{ error() }}</p>
+    }
+    @if (downloadError()) {
+      <p class="prof-alert" role="alert">{{ downloadError() }}</p>
+    }
+
+    <div class="view-toggle" role="group" aria-label="Qué entregas mostrar">
+      <button type="button" [class.active]="filterChip() === 'todas'" [attr.aria-pressed]="filterChip() === 'todas'" (click)="setFilterChip('todas')">Todos<span class="count">{{ chipCount('todas') }}</span></button>
+      <button type="button" [class.active]="filterChip() === 'entregada'" [attr.aria-pressed]="filterChip() === 'entregada'" (click)="setFilterChip('entregada')">Por calificar<span class="count" [class.count--alert]="chipCount('entregada') > 0">{{ chipCount('entregada') }}</span></button>
+      <button type="button" [class.active]="filterChip() === 'calificada'" [attr.aria-pressed]="filterChip() === 'calificada'" (click)="setFilterChip('calificada')">Calificados<span class="count">{{ chipCount('calificada') }}</span></button>
+      <button type="button" [class.active]="filterChip() === 'pendiente'" [attr.aria-pressed]="filterChip() === 'pendiente'" (click)="setFilterChip('pendiente')">Sin entregar<span class="count">{{ chipCount('pendiente') }}</span></button>
     </div>
+
+    <div class="toolbar">
+      <label class="search">
+        <span class="visually-hidden">Buscar alumno</span>
+        <input type="search" placeholder="Nombre o código" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" />
+      </label>
+      <p class="toolbar__note">{{ task()!.deliveryType === 'clase' ? 'La tarea es en clase: puedes calificar aunque no envíen nada.' : 'Se puede calificar cuando el alumno ya entregó.' }}</p>
+    </div>
+
+    @if (!loading() && filteredSubmissions().length === 0) {
+      <p class="feed__empty">{{ searchQuery() ? 'Ningún alumno coincide con esa búsqueda.' : 'No hay alumnos en este grupo.' }}</p>
+    } @else {
+      <ul class="works">
+        @for (sub of filteredSubmissions(); track sub.student.id) {
+          <li class="work">
+            <span class="person">
+              <span class="person__face" aria-hidden="true">{{ getStudentName(sub).charAt(0) }}</span>
+              <span class="person__text">
+                <a [routerLink]="['/profesor/cursos', courseId(), 'estudiantes', sub.student.id]" class="person__name">{{ getStudentName(sub) }}</a>
+                <span class="person__meta">{{ sub.submittedAt ? 'Entregó el ' + formatWhen(sub.submittedAt) : 'Sin entregar' }}@if (sub.status === 'LATE') {, <span class="is-late">tarde</span>}</span>
+              </span>
+            </span>
+
+            <div class="work__body">
+              @if (sub.content && (task()!.deliveryType === 'texto' || task()!.deliveryType === 'ambos')) {
+                <p>{{ sub.content }}</p>
+              }
+              @if (sub.attachments?.length && task()!.deliveryType !== 'texto') {
+                @for (f of sub.attachments!; track f.id) {
+                  <span class="work__file">
+                    <i class="far fa-file" aria-hidden="true"></i>
+                    <button type="button" class="prof-link" [attr.aria-label]="'Descargar ' + (f.name || 'archivo') + ' de ' + getStudentName(sub)" (click)="downloadSubmissionAttachment(sub, f)">{{ f.name || 'Archivo' }}</button>
+                    @if (f.url && f.url.startsWith('http')) {
+                      <button type="button" class="prof-link" (click)="openAttachmentIfPublicUrl(f.url)">Abrir</button>
+                    }
+                  </span>
+                }
+              }
+              @if (sub.status === 'GRADED' && sub.feedback) {
+                <p class="work__note">Tu comentario: {{ sub.feedback }}</p>
+              }
+            </div>
+
+            <div class="work__grade">
+              @if (sub.status === 'GRADED' && sub.score != null) {
+                <p><strong [class.is-low]="sub.score < task()!.maxScore * 0.55">{{ sub.score }}</strong> de {{ task()!.maxScore }}</p>
+                <button type="button" class="prof-link" [attr.aria-label]="'Cambiar la nota de ' + getStudentName(sub)" (click)="openGradeModal(sub)">Cambiar</button>
+              } @else if (canOpenGrading(sub)) {
+                <button type="button" class="prof-btn prof-btn--solid" [attr.aria-label]="'Calificar a ' + getStudentName(sub)" (click)="openGradeModal(sub)">Calificar</button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
   }
 </div>
+
+@if (showGradingModal() && selectedSubmission() && task()) {
+  @let sub = selectedSubmission()!;
+  @let t = task()!;
+  <div class="modal-overlay" (click)="closeGradeModal()" (keydown.escape)="closeGradeModal()">
+    <form appDialogFocus class="modal" role="dialog" aria-modal="true" aria-labelledby="grade-title" (click)="$event.stopPropagation()" (ngSubmit)="saveGrade()">
+      <h2 id="grade-title">{{ getStudentName(sub) }}</h2>
+      @if (gradeError()) {
+        <p class="prof-alert" role="alert">{{ gradeError() }}</p>
+      }
+      <div class="modal__fields">
+        <label class="field">
+          <span class="field__label">Nota (de 0 a {{ t.maxScore }})</span>
+          <input type="number" name="score" class="score" inputmode="decimal" [ngModel]="gradeForm().score" (ngModelChange)="updateGradeScore($event)" min="0" [max]="t.maxScore" step="0.5" />
+        </label>
+        <label class="field">
+          <span class="field__label">Comentario para el alumno (opcional)</span>
+          <textarea name="feedback" rows="4" [ngModel]="gradeForm().feedback" (ngModelChange)="updateGradeFeedback($event)"></textarea>
+        </label>
+      </div>
+      <div class="modal__actions">
+        @if (sub.status === 'GRADED' && sub.id) {
+          <button type="button" class="prof-link prof-link--danger modal__remove" (click)="removeGrade()" [disabled]="saving()">Quitar nota</button>
+        }
+        <button type="button" class="prof-btn" (click)="closeGradeModal()" [disabled]="saving()">Cancelar</button>
+        <button type="submit" class="prof-btn prof-btn--solid" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar nota' }}</button>
+      </div>
+    </form>
+  </div>
+}

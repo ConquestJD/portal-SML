@@ -1,17 +1,18 @@
 import { Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NavBadgesService } from '../../../services/nav-badges.service';
 import type { NavGroup, NavItem } from '../navbar/nav-item';
 import { SIDEBAR_GLYPHS } from './sidebar-glyphs';
 
 /**
- * Menú lateral de todos los roles (propuesta 2027).
- * Solo dibuja y avisa: el estado (contraído, abierto) y la sesión los lleva NavbarComponent.
+ * Menú de todos los roles: una línea de opciones en la computadora, un panel lateral en tableta y celular.
+ * Solo dibuja y avisa: si está abierto y la sesión los lleva NavbarComponent.
  */
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive],
+  imports: [NgTemplateOutlet, RouterLink, RouterLinkActive],
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.css',
   host: { '(document:click)': 'closeAccountFrom($event)' },
@@ -26,8 +27,6 @@ export class SidebarComponent {
   initials = input.required<string>();
   photo = input<string | null | undefined>();
 
-  /** Computadora: solo se ve la columna de iconos. */
-  collapsed = input(false);
   /** Tableta y celular: el menú es un panel que se abre desde la barra superior. */
   mobile = input(false);
   open = input(false);
@@ -46,9 +45,6 @@ export class SidebarComponent {
       .reduce((total, item) => total + this.badges.badgeForPath(item.path), 0),
   );
 
-  /** Nombre de la opción señalada cuando solo se ven los iconos. */
-  protected readonly tip = signal<{ text: string; top: number } | null>(null);
-
   protected readonly accountOpen = signal(false);
 
   private readonly account = viewChild.required<ElementRef<HTMLElement>>('account');
@@ -66,21 +62,6 @@ export class SidebarComponent {
       this.wasOpen = open;
       (open ? this.closeButton() : this.menuButton())?.nativeElement.focus({ preventScroll: true });
     });
-  }
-
-  protected showTip(event: Event, text: string) {
-    if (!this.collapsed()) return;
-    const row = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    this.tip.set({ text, top: row.top + row.height / 2 });
-  }
-
-  protected hideTip() {
-    this.tip.set(null);
-  }
-
-  protected toggleAccount() {
-    this.hideTip();
-    this.accountOpen.update(open => !open);
   }
 
   /** Escape cierra primero lo de la cuenta; en el celular, una segunda vez cierra el menú. */

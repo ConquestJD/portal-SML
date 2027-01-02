@@ -1,186 +1,91 @@
-<div class="padre-page">
-
-  <header class="padre-page__hero">
-    <img class="padre-page__hero-photo" src="/images/heroes/payments.webp" alt="" decoding="async" />
-    <div class="padre-page__hero-veil"></div>
-    <div class="padre-page__hero-content">
-      <img src="/only-logo.png" alt="" class="padre-page__crest" />
-      <div>
-        <h1 class="padre-page__title">Pagos</h1>
-        <p class="padre-page__brand">Santa María Laura</p>
-      </div>
-    </div>
-  </header>
-
-  <div class="padre-page__body">
-
-    <p class="body-nav">
-      <a routerLink="/padre/dashboard" class="padre-link">← Inicio</a>
-    </p>
-
-    @if (error()) {
-      <p class="padre-alert" role="alert">{{ error() }}</p>
-    }
-
-    @if (children().length > 1) {
-      <nav class="child-picker" aria-label="Seleccionar hijo">
-        @for (child of children(); track child.id) {
-          <button
-            type="button"
-            class="child-picker__btn"
-            [class.active]="selectedChildId() === child.id"
-            (click)="selectChild(child.id)"
-          >
-            @if (childPhoto(child); as photo) {
-              <img [src]="photo" [alt]="getChildName(child)" class="child-picker__photo" />
-            }
-            <span>
-              <span class="child-picker__name">{{ getChildName(child) }}</span>
-              <span class="child-picker__meta">{{ getChildGrade(child) }}</span>
-            </span>
-          </button>
-        }
-      </nav>
-    }
-
-    @if (children().length === 0 && !isLoading()) {
-      <p class="feed__empty">No hay estudiantes vinculados a tu cuenta.</p>
-    } @else if (children().length) {
-
-      @if (isLoading()) {
-        <p class="feed__empty">Cargando estado de cuenta…</p>
-      } @else {
-        <section class="ledger-page">
-          <header class="mod-head">
-            <div>
-              <p class="mod-head__kicker">Estado de cuenta</p>
-              <h2 class="mod-head__title">
-                @if (selectedChild(); as ch) {
-                  {{ getChildName(ch) }}
-                } @else {
-                  Pensiones y cuotas
-                }
-              </h2>
-              <p class="mod-head__meta">
-                @if (paymentRows().length === 0) {
-                  Aún no hay cargos publicados.
-                } @else {
-                  {{ paymentRows().length }} {{ paymentRows().length === 1 ? 'cargo' : 'cargos' }}
-                  @if (summary().pendientesCount > 0) {
-                    · {{ summary().pendientesCount }} {{ summary().pendientesCount === 1 ? 'pendiente' : 'pendientes' }}
-                  }
-                  @if (summary().vencidosCount > 0) {
-                    · {{ summary().vencidosCount }} {{ summary().vencidosCount === 1 ? 'vencido' : 'vencidos' }}
-                  }
-                }
-              </p>
-            </div>
-          </header>
-
-          <section class="metrics metrics--3" aria-label="Resumen de pagos">
-            <button type="button" class="metric" [class.is-on]="filterStatus() === 'completado'" (click)="setFilterStatus('completado')">
-              <span class="metric__n">S/ {{ summary().completado | number:'1.0-0' }}</span>
-              <span class="metric__l">Completados</span>
-            </button>
-            <button type="button" class="metric" [class.metric--alert]="summary().pendiente > 0" [class.is-on]="filterStatus() === 'pendiente'" (click)="setFilterStatus('pendiente')">
-              <span class="metric__n">S/ {{ summary().pendiente | number:'1.0-0' }}</span>
-              <span class="metric__l">Pendientes</span>
-            </button>
-            <button type="button" class="metric" [class.metric--alert]="summary().vencido > 0" [class.is-on]="filterStatus() === 'vencido'" (click)="setFilterStatus('vencido')">
-              <span class="metric__n">S/ {{ summary().vencido | number:'1.0-0' }}</span>
-              <span class="metric__l">Vencidos</span>
-            </button>
-          </section>
-
-          @if (summary().vencidosCount > 0 && filterStatus() !== 'completado') {
-            <section class="pulse" aria-label="Vencidos">
-              <button type="button" class="pulse__item" (click)="setFilterStatus('vencido')">
-                <span class="pulse__n">{{ summary().vencidosCount }}</span>
-                <span class="pulse__l">
-                  {{ summary().vencidosCount === 1 ? 'Cargo vencido por regularizar' : 'Cargos vencidos por regularizar' }}
-                  · S/ {{ summary().vencido | number:'1.0-0' }}
-                </span>
-              </button>
-            </section>
-          }
-
-          <div class="toolbar">
-            <label class="search">
-              <span class="visually-hidden">Buscar cargo</span>
-              <input
-                type="search"
-                placeholder="Buscar por concepto…"
-                [value]="searchQuery()"
-                (input)="onSearchInput($event)"
-              />
-            </label>
-            <label>
-              <span class="visually-hidden">Categoría</span>
-              <select [ngModel]="filterCategory()" (ngModelChange)="setFilterCategory($event)">
-                <option value="todos">Todas las categorías</option>
-                <option value="matricula">Matrícula</option>
-                <option value="mensualidad">Mensualidad</option>
-                <option value="materiales">Materiales</option>
-                <option value="actividades">Actividades</option>
-              </select>
-            </label>
-          </div>
-
-          <nav class="levy-filters" aria-label="Filtrar por estado">
-            <button type="button" class="levy-filters__btn" [class.active]="filterStatus() === 'todos'" (click)="setFilterStatus('todos')">Todos</button>
-            <button type="button" class="levy-filters__btn" [class.active]="filterStatus() === 'pendiente'" (click)="setFilterStatus('pendiente')">Pendientes</button>
-            <button type="button" class="levy-filters__btn" [class.active]="filterStatus() === 'proximo'" (click)="setFilterStatus('proximo')">Próximos</button>
-            <button type="button" class="levy-filters__btn" [class.active]="filterStatus() === 'vencido'" (click)="setFilterStatus('vencido')">Vencidos</button>
-            <button type="button" class="levy-filters__btn" [class.active]="filterStatus() === 'completado'" (click)="setFilterStatus('completado')">Completados</button>
-          </nav>
-
-          @if (filteredPayments().length === 0) {
-            <p class="feed__empty">
-              @if (searchQuery() || filterStatus() !== 'todos' || filterCategory() !== 'todos') {
-                No hay cargos en este filtro.
-              } @else {
-                Este hijo no tiene pagos registrados.
-              }
-            </p>
-          } @else {
-            <ul class="levy__list">
-              @for (payment of filteredPayments(); track payment.id) {
-                <li>
-                  <article class="levy-row" [attr.data-kind]="payment.status">
-                    <time class="levy-row__when" [attr.datetime]="payment.dueDate || null">
-                      <span class="levy-row__day">{{ dueDay(payment.dueDate) }}</span>
-                      <span class="levy-row__month">{{ dueMonth(payment.dueDate) }}</span>
-                    </time>
-                    <div class="levy-row__body">
-                      <p class="levy-row__kicker">{{ getCategoryLabel(payment.category) }}</p>
-                      <h3 class="levy-row__title">{{ payment.concept }}</h3>
-                      <p class="levy-row__meta">
-                        @if (payment.status === 'completado' && payment.paymentDate) {
-                          Pagado {{ payment.paymentDate | date: 'd MMM y' }}
-                        } @else if (payment.dueDate) {
-                          {{ dueLabel(payment.dueDate) }}
-                        } @else {
-                          Sin fecha de vencimiento
-                        }
-                        @if (payment.description) {
-                          · {{ payment.description }}
-                        }
-                      </p>
-                    </div>
-                    <div class="levy-row__amount">
-                      <strong>S/ {{ payment.amount | number:'1.2-2' }}</strong>
-                      @if (payment.status === 'completado' && payment.receiptNumber) {
-                        <button type="button" class="padre-link" (click)="downloadReceipt(payment)">Recibo</button>
-                      }
-                    </div>
-                    <span class="levy-row__status">{{ paymentStatusLabel(payment.status) }}</span>
-                  </article>
-                </li>
-              }
-            </ul>
-          }
-        </section>
-      }
+<header class="head">
+  <div class="head__text">
+    <h1>Pagos</h1>
+    @if (children().length === 1) {
+      @let only = children()[0];
+      <p class="head__lead">{{ getChildName(only) }}, {{ getChildGrade(only) }}</p>
     }
   </div>
+</header>
+
+<div class="padre-page__body">
+  @if (error()) {
+    <p class="padre-alert" role="alert">{{ error() }}</p>
+  }
+
+  @if (children().length > 1) {
+    <nav class="child-picker" aria-label="Elegir hijo">
+      @for (child of children(); track child.id) {
+        <button type="button" class="child-picker__btn" [class.active]="selectedChildId() === child.id" [attr.aria-pressed]="selectedChildId() === child.id" (click)="selectChild(child.id)">
+          @if (childPhoto(child); as photo) {
+            <img [src]="photo" alt="" class="child-picker__avatar" />
+          } @else {
+            <span class="child-picker__avatar" aria-hidden="true">{{ getChildInitial(child) }}</span>
+          }
+          <span>
+            <span class="child-picker__name">{{ getChildName(child) }}</span>
+            <span class="child-picker__meta">{{ getChildGrade(child) }}</span>
+          </span>
+        </button>
+      }
+    </nav>
+  }
+
+  @if (isLoading()) {
+    <p class="feed__empty" role="status">Cargando pagos…</p>
+  } @else if (children().length === 0) {
+    @if (!error()) {
+      <p class="feed__empty">Tu cuenta aún no tiene hijos registrados. Avisa al colegio para que los agregue.</p>
+    }
+  } @else if (paymentRows().length === 0) {
+    @if (!error()) {
+      <p class="feed__empty">Aún no hay pagos registrados.</p>
+    }
+  } @else {
+    <section class="metrics" aria-label="Resumen de pagos">
+      <div class="metric" [class.metric--alert]="summary().vencido > 0">
+        <span class="metric__n">S/ {{ summary().vencido | number: '1.2-2' }}</span>
+        <span class="metric__l">Vencido</span>
+      </div>
+      <div class="metric">
+        <span class="metric__n">S/ {{ summary().pendiente + summary().proximo | number: '1.2-2' }}</span>
+        <span class="metric__l">Por vencer</span>
+      </div>
+      <div class="metric">
+        <span class="metric__n">S/ {{ summary().completado | number: '1.2-2' }}</span>
+        <span class="metric__l">Pagado</span>
+      </div>
+    </section>
+
+    <div class="view-toggle" role="group" aria-label="Qué pagos mostrar">
+      @for (tab of statusTabs(); track tab.id) {
+        <button type="button" [class.active]="filterStatus() === tab.id" [attr.aria-pressed]="filterStatus() === tab.id" (click)="filterStatus.set(tab.id)">{{ tab.label }}<span class="count" [class.count--alert]="tab.id === 'vencido' && tab.count > 0">{{ tab.count }}</span></button>
+      }
+    </div>
+
+    @if (filteredPayments().length === 0) {
+      <p class="feed__empty">No hay pagos en este grupo.</p>
+    } @else {
+      <ul class="clip-list" aria-label="Pagos">
+        @for (payment of filteredPayments(); track payment.id) {
+          <li class="clip__link">
+            <time class="date-tile" [class.date-tile--late]="payment.status === 'vencido'" [attr.datetime]="payment.dueDate"><b>{{ tileDay(payment.dueDate) }}</b><span>{{ tileMonth(payment.dueDate) }}</span></time>
+            <div class="clip__body">
+              <h2 class="clip__title">{{ payment.concept }}</h2>
+              <span class="clip__meta" [class.is-urgent]="payment.status === 'vencido'">{{ whenLabel(payment) }}</span>
+              @if (payment.description) {
+                <span class="clip__meta">{{ payment.description }}</span>
+              }
+            </div>
+            <div class="amount">
+              <strong>S/ {{ payment.amount | number: '1.2-2' }}</strong>
+              @if (payment.status === 'completado' && payment.receiptNumber) {
+                <button type="button" class="padre-link" [attr.aria-label]="'Descargar recibo de ' + payment.concept" (click)="downloadReceipt(payment)">Descargar recibo</button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+  }
 </div>

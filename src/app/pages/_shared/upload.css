@@ -1,0 +1,46 @@
+/* Elegir archivos: una zona para arrastrar o para pulsar */
+
+.drop {
+  display: flex;
+  border: 1px dashed var(--sml-line-control);
+  border-radius: var(--sml-radius);
+  background: var(--sml-mist);
+}
+
+.drop.is-over {
+  border-color: var(--navy);
+  background: var(--sml-blue-wash);
+}
+
+.field .drop__input,
+.drop__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.drop__btn {
+  flex: 1;
+  min-height: 5.5rem;
+  padding: 1rem 1.25rem;
+  border: 0;
+  background: none;
+  color: var(--navy);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.drop__btn:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.drop__btn:focus-visible {
+  outline-offset: -3px;
+}

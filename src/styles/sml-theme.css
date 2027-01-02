@@ -33,19 +33,37 @@
   --sml-line: #dbe2ea;
   --sml-line-control: #7d8da1; /* 3:1, borde de campos */
   --sml-paper: #ffffff;
-  --sml-mist: #e4ebf2; /* fondo de las pantallas con hojas */
-  --sml-shadow-sheet: 0 1px 2px rgb(0 24 47 / 0.08), 0 20px 40px -24px rgb(0 24 47 / 0.4);
+  --sml-mist: #f4f7fa; /* paneles de apoyo sobre la página blanca */
+  --sml-face: #dde8f3; /* círculo de las iniciales */
 
   /* Tipografía: una sola familia. Títulos en 600 y con las letras algo más juntas */
   --sml-font: 'Hanken Grotesk', 'Segoe UI', system-ui, sans-serif;
   --sml-title-weight: 600;
   --sml-title-spacing: -0.03em;
 
+  /* Página: cabecera del portal, margen lateral y dónde se detiene lo que acompaña al bajar */
+  --sml-top-row: 5rem;
+  --sml-stick: 3.25rem;
+  --sml-gutter: max(2.5rem, calc((100vw - 82rem) / 2));
+
   /* Forma y movimiento */
   --sml-radius: 4px;
   --sml-radius-sheet: 10px;
   --sml-control-height: 3.25rem;
   --sml-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --sml-stick: 64px;
+    --sml-gutter: 1.5rem;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --sml-gutter: 1.125rem;
+  }
 }
 
 /* ── Campo de formulario ─────────────────────────────────────────── */
@@ -244,29 +262,11 @@ select.sml-input {
   color: #fff;
 }
 
-/* Acción principal sobre la cabecera azul */
-.sml-button--light {
-  min-height: 2.75rem;
-  padding: 0.375rem 1.25rem;
-  background: #fff;
-  font-size: 1rem;
-  color: var(--sml-blue);
-  text-decoration: none;
-}
-
-.sml-button--light:hover:not(:disabled),
-.sml-button--light:active:not(:disabled) {
-  background: var(--sml-on-blue);
-}
-
-.sml-button.sml-button--light:focus-visible {
-  outline-color: #fff;
-}
-
 .sml-button--compact {
   min-height: 2.75rem;
   padding: 0.375rem 1.25rem;
   font-size: 1rem;
+  text-decoration: none;
 }
 
 /* Dentro de una fila */

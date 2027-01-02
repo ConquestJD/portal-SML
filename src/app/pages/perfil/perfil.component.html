@@ -1,160 +1,77 @@
-<div class="prof-page">
-
-  @if (loading()) {
-    <p class="feed__empty perfil-load">Cargando perfil…</p>
-  } @else if (error()) {
-    <div class="prof-page__body">
-      <div class="prof-alert" role="alert">
-        <p>{{ error() }}</p>
-        <button type="button" class="prof-btn prof-btn--solid" (click)="reload()">Reintentar</button>
-      </div>
+@if (loading()) {
+  <div class="skel" aria-busy="true" aria-label="Cargando tu perfil"></div>
+} @else if (error()) {
+  <header class="head"><div class="head__text"><h1>Mi perfil</h1></div></header>
+  <div class="prof-page__body">
+    <div class="prof-alert" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" class="prof-btn prof-btn--solid" (click)="reload()">Reintentar</button>
     </div>
-  } @else {
+  </div>
+} @else {
+  <header class="head head--person">
+    <button
+      type="button"
+      class="portrait"
+      title="JPG, PNG o WebP de hasta 2 MB"
+      [class.is-over]="photoDragOver()"
+      [disabled]="uploading()"
+      (click)="browsePhoto($event)"
+      (dragover)="onPhotoDragOver($event)"
+      (dragenter)="onPhotoDragOver($event)"
+      (dragleave)="onPhotoDragLeave($event)"
+      (drop)="onPhotoDrop($event)"
+    >
+      @if (photoUrl() && !photoBroken()) {
+        <img [src]="photoUrl()" alt="" (error)="onPhotoError()" />
+      } @else {
+        <span aria-hidden="true">{{ initials() }}</span>
+      }
+      <span class="portrait__change">{{ uploading() ? 'Subiendo…' : 'Cambiar foto' }}</span>
+    </button>
+    <input #photoInput type="file" class="visually-hidden" tabindex="-1" aria-hidden="true" accept="image/jpeg,image/png,image/webp" (change)="onPhotoSelected($event)" />
+    <div class="head__text">
+      <h1>{{ fullName() || 'Mi perfil' }}</h1>
+      @if (gradeLine()) {
+        <p class="head__lead">{{ gradeLine() }}</p>
+      }
+    </div>
+  </header>
 
-    <header class="prof-page__hero">
-      <img class="prof-page__hero-photo" src="/images/heroes/profile.webp" alt="" decoding="async" />
-      <div class="prof-page__hero-veil"></div>
-      <div class="prof-page__hero-content">
-        <img src="/only-logo.png" alt="" class="prof-page__crest" />
-        <div>
-          <h1 class="prof-page__title">Mi perfil</h1>
-          <p class="prof-page__brand">Santa María Laura</p>
-        </div>
-      </div>
-    </header>
+  <div class="prof-page__body">
+    @if (uploadSuccess()) {
+      <p class="prof-alert prof-alert--ok" role="status">{{ uploadSuccess() }}</p>
+    }
+    @if (uploadError()) {
+      <p class="prof-alert" role="alert">{{ uploadError() }}</p>
+    }
 
-    <div class="prof-page__body">
+    <div class="split">
+      <section class="sheet" aria-labelledby="personal-title">
+        <header class="mod-head"><h2 id="personal-title" class="mod-head__title">Datos personales</h2></header>
+        <dl class="facts">
+          <div><dt>Correo</dt><dd>{{ profile()?.user?.email || '—' }}</dd></div>
+          <div><dt>Teléfono</dt><dd>{{ profile()?.user?.phone || '—' }}</dd></div>
+          <div><dt>Nacimiento</dt><dd>{{ formatDate(profile()?.birthDate) }}</dd></div>
+          <div><dt>Dirección</dt><dd>{{ profile()?.address || '—' }}</dd></div>
+          <div><dt>Género</dt><dd>{{ formatGender(profile()?.gender) }}</dd></div>
+          <div><dt>Grupo sanguíneo</dt><dd>{{ profile()?.bloodType || '—' }}</dd></div>
+        </dl>
 
-      <section class="ficha" aria-label="Identidad">
-        <button
-          type="button"
-          class="ficha__portrait"
-          [class.is-over]="photoDragOver()"
-          [disabled]="uploading()"
-          (click)="browsePhoto($event)"
-          (dragover)="onPhotoDragOver($event)"
-          (dragenter)="onPhotoDragOver($event)"
-          (dragleave)="onPhotoDragLeave($event)"
-          (drop)="onPhotoDrop($event)"
-        >
-          @if (photoUrl() && !photoBroken()) {
-            <img [src]="photoUrl()" [alt]="fullName()" (error)="onPhotoError()" />
-          } @else {
-            <span>{{ initials() }}</span>
-          }
-          <em>{{ uploading() ? 'Subiendo…' : 'Cambiar foto' }}</em>
-        </button>
-        <input #photoInput type="file" class="visually-hidden" accept="image/jpeg,image/png,image/webp" (change)="onPhotoSelected($event)" />
-        <div class="ficha__who">
-          <h2 class="ficha__name">{{ fullName() || 'Estudiante' }}</h2>
-          <p class="ficha__code">{{ profile()?.studentCode || 'Sin código' }}</p>
-          @if (gradeLine()) {
-            <p class="ficha__meta">{{ gradeLine() }}</p>
-          }
-          <p class="ficha__mail">{{ profile()?.user?.email }}</p>
-        </div>
+        @if (profile()?.medicalNotes?.trim()) {
+          <h3 class="sheet__sub">Notas médicas</h3>
+          <p class="sheet__note">{{ profile()!.medicalNotes }}</p>
+        }
       </section>
 
-      <section class="metrics metrics--3" aria-label="Resumen">
-        <div class="metric">
-          <span class="metric__n metric__n--sm">{{ profile()?.studentCode || '—' }}</span>
-          <span class="metric__l">Código</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n metric__n--sm">{{ gradeLine() || '—' }}</span>
-          <span class="metric__l">Grado</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n metric__n--sm">{{ academicYear() || '—' }}</span>
-          <span class="metric__l">Año lectivo</span>
-        </div>
+      <section class="sheet" aria-labelledby="school-title">
+        <header class="mod-head"><h2 id="school-title" class="mod-head__title">En el colegio</h2></header>
+        <dl class="facts">
+          <div><dt>Código</dt><dd>{{ profile()?.studentCode || '—' }}</dd></div>
+          <div><dt>Año lectivo</dt><dd>{{ academicYear() || '—' }}</dd></div>
+          <div><dt>Estado</dt><dd>{{ enrollmentStatus() }}</dd></div>
+        </dl>
       </section>
-
-      @if (uploadSuccess()) {
-        <div class="prof-alert prof-alert--ok" role="status"><p>{{ uploadSuccess() }}</p></div>
-      }
-      @if (uploadError()) {
-        <div class="prof-alert" role="alert"><p>{{ uploadError() }}</p></div>
-      }
-
-      <div class="perfil-split">
-
-        <section class="sheet">
-          <header class="mod-head">
-            <div>
-              <p class="mod-head__kicker">Ficha</p>
-              <h2 class="mod-head__title">Datos personales</h2>
-            </div>
-          </header>
-          <dl class="facts">
-            <div>
-              <dt>Nombre</dt>
-              <dd>{{ fullName() || '—' }}</dd>
-            </div>
-            <div>
-              <dt>Correo</dt>
-              <dd>{{ profile()?.user?.email || '—' }}</dd>
-            </div>
-            <div>
-              <dt>Teléfono</dt>
-              <dd>{{ profile()?.user?.phone || '—' }}</dd>
-            </div>
-            <div>
-              <dt>Nacimiento</dt>
-              <dd>{{ formatDate(profile()?.birthDate) }}</dd>
-            </div>
-            <div>
-              <dt>Dirección</dt>
-              <dd>{{ profile()?.address || '—' }}</dd>
-            </div>
-            <div>
-              <dt>Género</dt>
-              <dd>{{ formatGender(profile()?.gender) }}</dd>
-            </div>
-            <div>
-              <dt>Grupo sanguíneo</dt>
-              <dd>{{ profile()?.bloodType || '—' }}</dd>
-            </div>
-          </dl>
-
-          @if (profile()?.medicalNotes?.trim()) {
-            <h3 class="sheet__sub">Notas médicas</h3>
-            <p class="sheet__note">{{ profile()!.medicalNotes }}</p>
-          }
-        </section>
-
-        <aside class="side">
-          <section class="side__block">
-            <h2>Datos académicos</h2>
-            <dl class="facts facts--stack">
-              <div>
-                <dt>Código</dt>
-                <dd>{{ profile()?.studentCode || '—' }}</dd>
-              </div>
-              <div>
-                <dt>Grado</dt>
-                <dd>{{ gradeLine() || '—' }}</dd>
-              </div>
-              <div>
-                <dt>Año lectivo</dt>
-                <dd>{{ academicYear() || '—' }}</dd>
-              </div>
-              <div>
-                <dt>Estado</dt>
-                <dd>{{ enrollmentStatus() }}</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section class="side__block">
-            <h2>Foto de perfil</h2>
-            <p class="side__hint">Haz clic en el retrato o arrastra una imagen. JPG, PNG o WebP · máx. 2 MB.</p>
-            <button type="button" class="prof-btn prof-btn--solid" (click)="browsePhoto($event)" [disabled]="uploading()">
-              {{ uploading() ? 'Subiendo…' : 'Elegir foto' }}
-            </button>
-          </section>
-        </aside>
-      </div>
     </div>
-  }
-</div>
+  </div>
+}

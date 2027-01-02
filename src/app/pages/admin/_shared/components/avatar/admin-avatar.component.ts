@@ -18,12 +18,12 @@ import { AdminIconComponent } from '../icon/admin-icon.component';
       height: var(--avatar, 2.75rem);
       overflow: hidden;
       border-radius: 50%;
-      background: var(--sml-blue);
-      color: #fff;
+      background: var(--sml-face);
+      color: var(--sml-blue);
       font: 600 calc(var(--avatar, 2.75rem) * 0.35)/1 var(--sml-font);
       letter-spacing: 0.01em;
     }
-    admin-icon { width: 50%; height: 50%; color: var(--sml-on-blue); }
+    admin-icon { width: 50%; height: 50%; color: inherit; }
     img { width: 100%; height: 100%; object-fit: cover; }
   `,
 })

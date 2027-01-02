@@ -1,261 +1,160 @@
-<div class="prof-page compose">
-
-  <header class="compose__mast">
-    <button type="button" class="compose__back" (click)="cancel()">← Material del curso</button>
+<header class="head">
+  <div class="head__text">
+    <button type="button" class="head__back" (click)="cancel()">← Material</button>
+    <h1>{{ pageTitle() }}</h1>
     @if (courseLabel()) {
-      <p class="compose__kicker">{{ courseLabel() }}</p>
+      <p class="head__lead">{{ courseLabel() }}</p>
     }
-    <h1 class="compose__title">{{ pageTitle() }}</h1>
-  </header>
+  </div>
+</header>
 
-  <div class="prof-page__body">
+<div class="prof-page__body">
+  @if (error()) {
+    <p class="prof-alert" role="alert">{{ error() }}</p>
+  }
 
-    @if (isLoading()) {
-      <p class="feed__empty">Cargando…</p>
-    } @else {
-
-      @if (error()) {
-        <div class="prof-alert" role="alert">{{ error() }}</div>
-      }
-
-      <div class="compose__form">
-        <div class="compose__main">
+  @if (isLoading()) {
+    <p class="feed__empty" role="status">Cargando…</p>
+  } @else {
+    <div class="form">
+      <div class="split">
+        <section class="sheet form__main" aria-label="El material">
           @if (publishKind() === 'folder') {
-            <label class="visually-hidden" for="title">Nombre de la carpeta</label>
-            <input
-              type="text"
-              id="title"
-              name="title"
-              class="compose__headline"
-              [ngModel]="title()"
-              (ngModelChange)="title.set($event)"
-              placeholder="Nombre de la carpeta"
-              required
-            />
-          } @else {
-            <p class="compose__lead">
-              @if (isEditMode()) {
-                Archivos en {{ destLabel() }}
-              } @else {
-                Los archivos se guardan en {{ destLabel() }}, sin crear una carpeta extra.
-              }
-            </p>
+          <label class="field field__title">
+            <span class="field__label">Nombre de la carpeta</span>
+            <input type="text" name="title" [ngModel]="title()" (ngModelChange)="title.set($event)" required />
+          </label>
           }
 
-          <label class="visually-hidden" for="description">Nota</label>
-          <textarea
-            id="description"
-            name="description"
-            class="compose__prompt"
-            rows="4"
-            [ngModel]="description()"
-            (ngModelChange)="description.set($event)"
-            placeholder="Nota opcional para los alumnos."
-          ></textarea>
-
-          <section class="refs">
-            <header class="refs__head">
-              <h2>Archivos</h2>
-              <span>{{ isEditMode() ? 'Se suben al momento' : 'Hasta 10 archivos' }}</span>
-            </header>
+          <div class="field">
+            <span class="field__label">{{ isEditMode() ? 'Archivos' : 'Archivos (hasta 10)' }}</span>
             <div
-              class="refs__zone"
+              class="drop"
               [class.is-over]="fileDragOver()"
-              [class.is-busy]="uploadingMoreFiles()"
               (dragover)="onFileDragOver($event)"
               (dragenter)="onFileDragOver($event)"
               (dragleave)="onFileDragLeave($event)"
               (drop)="onFileDrop($event)"
             >
-              <input
-                #fileInput
-                type="file"
-                id="file-upload"
-                class="file-input"
-                multiple
-                (change)="onFilesSelected($event)"
-                [disabled]="uploadingMoreFiles()"
-              />
-              <button type="button" class="refs__drop" (click)="browseFiles($event)" [disabled]="uploadingMoreFiles()">
-                @if (uploadingMoreFiles()) {
-                  Subiendo archivos…
-                } @else {
-                  Elige archivos o arrástralos aquí
-                }
-              </button>
+              <input #fileInput type="file" class="drop__input" multiple tabindex="-1" aria-hidden="true" (change)="onFilesSelected($event)" [disabled]="uploadingMoreFiles()" />
+              <button type="button" class="drop__btn" (click)="browseFiles($event)" [disabled]="uploadingMoreFiles()">{{ uploadingMoreFiles() ? 'Subiendo archivos…' : 'Elige archivos o arrástralos aquí' }}</button>
             </div>
+            <span class="field__hint">PDF, Word, PowerPoint, Excel, imágenes, audio o video.</span>
 
             @if (isEditMode()) {
               @if (existingMaterial()?.files?.length) {
-                <ul class="refs__list">
+                <ul class="files">
                   @for (f of existingMaterial()!.files; track f.id) {
-                    <li>
-                      <span class="refs__name">{{ editFileLabel(f) }}</span>
-                      <span class="refs__size">{{ mimeTypeLabel(f.mimeType ?? editFileLabel(f)) }} · {{ formatFileSize(f.size) }}</span>
-                      <button type="button" class="prof-link prof-link--danger" (click)="removeEditFile(f.id)">Quitar</button>
-                    </li>
+                  <li class="file">
+                    <i class="far fa-file" aria-hidden="true"></i>
+                    <span class="file__body">
+                      <span class="file__name">{{ editFileLabel(f) }}</span>
+                      <span class="file__meta">{{ mimeTypeLabel(f.mimeType ?? editFileLabel(f)) }}, {{ formatFileSize(f.size) }}</span>
+                    </span>
+                    <button type="button" class="prof-link prof-link--danger" [attr.aria-label]="'Quitar ' + editFileLabel(f)" (click)="removeEditFile(f.id)">Quitar</button>
+                  </li>
                   }
                 </ul>
               } @else {
-                <p class="refs__empty">Esta carpeta aún no tiene archivos.</p>
+                <p class="feed__empty">Esta carpeta aún no tiene archivos.</p>
               }
             } @else if (selectedFiles().length) {
-              <ul class="refs__list">
+              <ul class="files">
                 @for (f of selectedFiles(); track fileKey(f)) {
-                  <li>
-                    <span class="refs__name">{{ f.name }}</span>
-                    <span class="refs__size">{{ mimeTypeLabel(f.name) }} · {{ formatFileSize(f.size) }}</span>
-                    <button type="button" class="prof-link prof-link--danger" (click)="removeFile(f)">Quitar</button>
+                  <li class="file">
+                    <i class="far fa-file" aria-hidden="true"></i>
+                    <span class="file__body">
+                      <span class="file__name">{{ f.name }}</span>
+                      <span class="file__meta">{{ mimeTypeLabel(f.name) }}, {{ formatFileSize(f.size) }}</span>
+                    </span>
+                    <button type="button" class="prof-link prof-link--danger" [attr.aria-label]="'Quitar ' + f.name" (click)="removeFile(f)">Quitar</button>
                   </li>
                 }
               </ul>
             }
-          </section>
+          </div>
 
           @if (!isEditMode()) {
-            <section class="refs refs--links">
-              <header class="refs__head">
-                <h2>Enlaces</h2>
-                <span>Opcional</span>
-              </header>
+            <div class="field">
+              <h2>Enlaces (opcional)</h2>
               <div class="link-row">
-                <label class="visually-hidden" for="linkName">Nombre del enlace</label>
-                <input
-                  id="linkName"
-                  type="text"
-                  class="rule__input"
-                  [ngModel]="linkName()"
-                  (ngModelChange)="linkName.set($event)"
-                  placeholder="Nombre"
-                />
-                <label class="visually-hidden" for="linkUrl">Dirección</label>
-                <input
-                  id="linkUrl"
-                  type="url"
-                  class="rule__input"
-                  [ngModel]="linkUrl()"
-                  (ngModelChange)="linkUrl.set($event)"
-                  placeholder="https://…"
-                />
-                <button
-                  type="button"
-                  class="prof-link"
-                  (click)="addLink()"
-                  [disabled]="!linkName().trim() || !linkUrl().trim()"
-                >
-                  Agregar
-                </button>
+                <label class="field">
+                  <span class="field__label">Nombre</span>
+                  <input type="text" [ngModel]="linkName()" (ngModelChange)="linkName.set($event)" />
+                </label>
+                <label class="field">
+                  <span class="field__label">Dirección</span>
+                  <input type="url" [ngModel]="linkUrl()" (ngModelChange)="linkUrl.set($event)" placeholder="https://" />
+                </label>
+                <button type="button" class="prof-btn" (click)="addLink()" [disabled]="!linkName().trim() || !linkUrl().trim()">Agregar</button>
               </div>
               @if (links().length) {
-                <ul class="refs__list">
+                <ul class="files">
                   @for (link of links(); track link.id) {
-                    <li>
-                      <span class="refs__name">{{ link.name }}</span>
-                      <span class="refs__size">{{ link.url }}</span>
-                      <button type="button" class="prof-link prof-link--danger" (click)="removeLink(link.id)">Quitar</button>
-                    </li>
+                  <li class="file">
+                    <i class="fas fa-link" aria-hidden="true"></i>
+                    <span class="file__body">
+                      <span class="file__name">{{ link.name }}</span>
+                      <span class="file__meta">{{ link.url }}</span>
+                    </span>
+                    <button type="button" class="prof-link prof-link--danger" [attr.aria-label]="'Quitar ' + link.name" (click)="removeLink(link.id)">Quitar</button>
+                  </li>
                   }
                 </ul>
               }
-            </section>
-          }
-        </div>
-
-        <aside class="compose__aside">
-          <section class="rule">
-            <h2>1. Dónde se guarda</h2>
-            <div class="ways" role="radiogroup" aria-label="Destino del material">
-              @for (period of periods(); track period.id) {
-                <label class="way" [class.is-on]="destId() === period.id">
-                  <input type="radio" name="destino" [value]="period.id" [ngModel]="destId()" (ngModelChange)="destId.set($event)" />
-                  <span class="way__name">{{ period.name }}</span>
-                </label>
-              }
-              <label class="way" [class.is-on]="destId() === 'suelto'">
-                <input type="radio" name="destino" value="suelto" [ngModel]="destId()" (ngModelChange)="destId.set($event)" />
-                <span class="way__name">Fuera de bimestres</span>
-                <span class="way__hint">No entra en las carpetas I–IV</span>
-              </label>
             </div>
-          </section>
-
-          <section class="rule">
-            <h2>2. Cómo se publica</h2>
-            <div class="ways" role="radiogroup" aria-label="Tipo de publicación">
-              <label class="way" [class.is-on]="publishKind() === 'files'">
-                <input type="radio" name="publishKind" value="files" [ngModel]="publishKind()" (ngModelChange)="publishKind.set($event)" />
-                <span class="way__name">Solo archivos</span>
-                <span class="way__hint">Sin carpeta extra</span>
-              </label>
-              <label class="way" [class.is-on]="publishKind() === 'folder'">
-                <input type="radio" name="publishKind" value="folder" [ngModel]="publishKind()" (ngModelChange)="publishKind.set($event)" />
-                <span class="way__name">Carpeta nueva</span>
-                <span class="way__hint">Nombra la carpeta y sube archivos</span>
-              </label>
-            </div>
-            <p class="rule__hint">{{ kindHint() }}</p>
-          </section>
-
-          <section class="rule">
-            <h2>Contenido</h2>
-            <p class="rule__score">{{ fileCount() }}</p>
-            <p class="rule__hint">
-              {{ fileCount() === 1 ? 'archivo' : 'archivos' }}
-              · {{ publishKind() === 'folder' ? 'en carpeta' : 'sueltos' }}
-              · {{ destLabel() }}
-            </p>
-          </section>
-
-          @if (!isEditMode()) {
-            <section class="rule">
-              <h2>Enlaces</h2>
-              <p class="rule__score">{{ links().length }}</p>
-              <p class="rule__hint">Opcional.</p>
-            </section>
           }
 
-          <section class="rule">
-            <h2>Formatos</h2>
-            <p class="rule__hint">PDF, Word, PowerPoint, Excel, imágenes, audio y video.</p>
-          </section>
+          <label class="field">
+            <span class="field__label">Nota para los alumnos (opcional)</span>
+            <textarea name="description" rows="4" [ngModel]="description()" (ngModelChange)="description.set($event)"></textarea>
+          </label>
+        </section>
 
-          <div class="compose__actions">
-            @if (isEditMode()) {
-              <button
-                type="button"
-                class="prof-btn prof-btn--solid"
-                [disabled]="!canSaveEdit() || isSaving()"
-                (click)="saveEdit()"
-              >
-                {{ isSaving() ? 'Guardando…' : 'Guardar cambios' }}
-              </button>
-            } @else {
-              <button
-                type="button"
-                class="prof-btn prof-btn--solid"
-                [disabled]="!canSave() || isSaving()"
-                (click)="saveMaterial()"
-              >
-                {{ isSaving() ? 'Publicando…' : 'Publicar' }}
-              </button>
+        <section class="sheet form__side" aria-label="Dónde se guarda">
+          <fieldset class="ways">
+            <legend>Dónde se guarda</legend>
+            @for (period of periods(); track period.id) {
+              <label class="way" [class.is-on]="destId() === period.id">
+                <input type="radio" name="destino" [value]="period.id" [ngModel]="destId()" (ngModelChange)="destId.set($event)" />
+                <span class="way__name">{{ period.name }}</span>
+              </label>
             }
-            <button type="button" class="prof-link" (click)="cancel()" [disabled]="isSaving()">Cancelar</button>
-          </div>
+            <label class="way" [class.is-on]="destId() === 'suelto'">
+              <input type="radio" name="destino" value="suelto" [ngModel]="destId()" (ngModelChange)="destId.set($event)" />
+              <span class="way__name">Fuera de bimestres</span>
+            </label>
+          </fieldset>
 
-          @if (!isEditMode() && !canSave()) {
-            <p class="compose__need">
-              @if (publishKind() === 'folder' && !title().trim()) {
-                Falta el nombre de la carpeta.
-              } @else {
-                Agrega al menos un archivo o enlace.
-              }
-            </p>
-          }
-          @if (isEditMode() && !canSaveEdit()) {
-            <p class="compose__need">Falta el nombre de la carpeta.</p>
-          }
-        </aside>
+          <fieldset class="ways">
+            <legend>Cómo lo ven</legend>
+            <label class="way" [class.is-on]="publishKind() === 'files'">
+              <input type="radio" name="publishKind" value="files" [ngModel]="publishKind()" (ngModelChange)="publishKind.set($event)" />
+              <span class="way__name">Archivos sueltos</span>
+            </label>
+            <label class="way" [class.is-on]="publishKind() === 'folder'">
+              <input type="radio" name="publishKind" value="folder" [ngModel]="publishKind()" (ngModelChange)="publishKind.set($event)" />
+              <span class="way__name">Dentro de una carpeta nueva</span>
+            </label>
+          </fieldset>
+        </section>
       </div>
-    }
-  </div>
+
+      <div class="form__actions">
+        @if (isEditMode()) {
+          <button type="button" class="prof-btn prof-btn--solid" [disabled]="!canSaveEdit() || isSaving()" (click)="saveEdit()">
+            {{ isSaving() ? 'Guardando…' : 'Guardar cambios' }}
+          </button>
+        } @else {
+          <button type="button" class="prof-btn prof-btn--solid" [disabled]="!canSave() || isSaving()" (click)="saveMaterial()">
+            {{ isSaving() ? 'Publicando…' : 'Publicar' }}
+          </button>
+        }
+        <button type="button" class="prof-link" (click)="cancel()" [disabled]="isSaving()">Cancelar</button>
+        @if (isEditMode() ? !canSaveEdit() : !canSave()) {
+          <p>{{ publishKind() === 'folder' && !title().trim() ? 'Escribe el nombre de la carpeta.' : 'Agrega al menos un archivo o un enlace.' }}</p>
+        }
+      </div>
+    </div>
+  }
 </div>

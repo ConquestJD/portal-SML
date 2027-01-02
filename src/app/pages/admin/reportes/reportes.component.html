@@ -1,5 +1,5 @@
 <admin-page-head heading="Reportes" bare class="no-print">
-  <div headTabs class="views views--folders" role="group" aria-label="Qué reporte ver">
+  <div headTabs class="views" role="group" aria-label="Qué reporte ver">
     @for (option of kinds; track option.id) {
       <button type="button" [attr.aria-pressed]="kind().id === option.id" (click)="chooseKind(option.id)"><admin-icon [name]="option.icon" />{{ option.label }}</button>
     }

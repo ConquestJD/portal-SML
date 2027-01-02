@@ -1,86 +1,12 @@
-@import '../_shared/padre-editorial.css';
+@import '../../_shared/role-page.css';
+@import '../../_shared/home.css';
 
-.dash-subtitle {
-  margin: 0 0 1rem;
-  font-family: var(--font-display);
-  font-size: 1.05rem;
-  font-style: italic;
-  color: var(--muted);
+.feed h2 .count {
+  font-size: 1rem;
+  letter-spacing: 0;
 }
 
-.dash-badge {
-  display: inline-block;
-  margin-left: .45rem;
-  padding: .15rem .45rem;
-  font-size: .65rem;
-  font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  background: var(--crimson);
-  color: #fff;
-  vertical-align: middle;
-}
-
-.dash-split {
-  display: grid;
-  grid-template-columns: 1.4fr .9fr;
-  gap: 1rem;
-  align-items: start;
-}
-
-.feed-row--unread .feed-row__title {
-  font-weight: 700;
-}
-
-.metric--present .metric__n { color: #1a6b4a; }
-.metric--absent .metric__n { color: var(--crimson); }
-
-a.metric {
-  text-decoration: none;
-  cursor: pointer;
-  transition: transform .15s var(--ease);
-}
-
-a.metric:hover {
-  transform: translateY(-1px);
-}
-
-.shortcuts {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: .55rem;
-}
-
-.shortcuts a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 3.25rem;
-  padding: .75rem;
-  background: var(--navy);
-  color: #fff;
-  text-decoration: none;
-  font-size: .85rem;
-  font-weight: 600;
-  text-align: center;
-  transition: background .2s var(--ease), transform .15s var(--ease);
-}
-
-.shortcuts a:hover {
-  background: var(--navy-deep);
-  transform: translateY(-1px);
-}
-
-.shortcuts a:nth-child(even) {
-  background: #004080;
-}
-
-.shortcuts a:nth-child(even):hover {
-  background: var(--navy-deep);
-}
-
-@media (max-width: 900px) {
-  .dash-split {
-    grid-template-columns: 1fr;
-  }
+.feed-row--read .feed-row__title {
+  color: var(--ink);
+  font-weight: 400;
 }

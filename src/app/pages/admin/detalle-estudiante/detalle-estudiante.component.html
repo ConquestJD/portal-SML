@@ -4,7 +4,7 @@
     {{ place() || 'Sin grado' }}, código {{ s.code || s.username }}
   }
   @if (student(); as s) {
-    <a headAction [routerLink]="['/admin/estudiantes', s.id, 'editar']" class="sml-button sml-button--light"><admin-icon name="edit" />Editar datos</a>
+    <a headAction [routerLink]="['/admin/estudiantes', s.id, 'editar']" class="sml-button sml-button--quiet"><admin-icon name="edit" />Editar datos</a>
   }
   @if (student()) {
     <div headTabs class="views" role="group" aria-label="Partes de la ficha">
@@ -82,7 +82,7 @@
               @switch (s.enrollmentKind) {
                 @case ('none') {
                   <p class="place__name">Sin matrícula</p><p>No está matriculado en el año vigente.</p>
-                  <a class="sml-button sml-button--light" routerLink="/admin/matricula">Matricular</a>
+                  <a class="sml-button sml-button--compact" routerLink="/admin/matricula">Matricular</a>
                 }
                 @case ('withdrawn') { <p class="place__name">Retirado</p><p>Se retiró de {{ place() }}{{ withdrawnAt() ? ' el ' + withdrawnAt() : '' }}.</p> }
                 @case ('late') { <p class="place__name">{{ place() }}</p><p>Ingresó con el año ya empezado, el {{ momentDate(s.enrolledAt) }}.</p> }

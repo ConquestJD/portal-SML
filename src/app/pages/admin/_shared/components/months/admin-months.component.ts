@@ -22,19 +22,21 @@ function monthNumber(label: string): number {
   `,
   styles: `
     :host { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; max-width: 9.5rem; }
-    span { height: 0.625rem; border-radius: 2px; background: var(--sml-blue); }
+    span { height: 0.5rem; border-radius: 2px; background: #9dbad7; }
     .late { background: var(--sml-red); }
-    .next { background: #cfdae6; }
+    .next { background: #e3eaf2; }
     :host(.large) { gap: 4px; max-width: none; }
     :host(.large) span {
       display: grid;
       place-items: center;
       height: 2.25rem;
       border-radius: 4px;
-      color: #fff;
+      background: #cfdff0;
+      color: var(--sml-blue);
       font: 600 0.8125rem/1 var(--sml-font);
     }
-    :host(.large) .next { color: var(--sml-ink-soft); background: #dfe7f0; }
+    :host(.large) .late { background: var(--sml-red); color: #fff; }
+    :host(.large) .next { background: #f1f4f8; color: var(--sml-ink-soft); }
   `,
 })
 export class AdminMonthsComponent {

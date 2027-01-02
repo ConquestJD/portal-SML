@@ -69,7 +69,7 @@ export function placeBlocks(blocks: readonly WeekBlock[]) {
     :host { display: block; container: week / inline-size; font: 400 0.9375rem/1.3 var(--sml-font); }
     ol { margin: 0; padding: 0; list-style: none; }
     .week { --hour: 5.25rem; display: grid; grid-template-columns: 3.25rem repeat(var(--days), minmax(0, 1fr)); }
-    h3 { margin: 0; padding: 0.625rem 0.5rem; background: var(--sml-blue-wash); color: var(--sml-blue); font: 600 1rem/1.3 var(--sml-font); text-align: center; }
+    h3 { margin: 0; padding: 0.625rem 0.5rem; background: var(--sml-mist); color: var(--sml-blue); font: 600 1rem/1.3 var(--sml-font); text-align: center; }
     section:first-of-type h3 { border-top-left-radius: 6px; }
     section:last-of-type h3 { border-top-right-radius: 6px; }
     .ruler { padding-top: 2.5625rem; color: var(--sml-ink-soft); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
@@ -100,9 +100,10 @@ export function placeBlocks(blocks: readonly WeekBlock[]) {
       height: 100%;
       padding: 0.4375rem 0.625rem;
       overflow: hidden;
-      border-radius: 6px;
-      background: var(--color, var(--sml-blue));
-      color: #fff;
+      border-left: 4px solid var(--color, var(--sml-blue));
+      border-radius: 4px;
+      background: color-mix(in srgb, var(--color, var(--sml-blue)) 11%, #fff);
+      color: var(--sml-ink);
       text-decoration: none;
       overflow-wrap: anywhere;
     }
@@ -112,14 +113,14 @@ export function placeBlocks(blocks: readonly WeekBlock[]) {
     .block span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
     a:focus-visible { outline: 3px solid var(--sml-blue); outline-offset: 2px; }
-    .busy > *, .away > * { background: #dbe6f1; color: var(--sml-ink); }
+    .busy > *, .away > * { border-left: 0; background: #e6ecf3; }
     .away > * { background: #fff; box-shadow: inset 0 0 0 1px var(--sml-line-control); }
-    .draft > * { background: #fff; color: var(--sml-blue); outline: 2px dashed var(--sml-blue); outline-offset: -2px; }
-    .clash > * { background: var(--sml-red-wash); color: var(--sml-red); outline: 2px solid var(--sml-red); outline-offset: -2px; }
+    .draft > * { border-left: 0; background: #fff; color: var(--sml-blue); outline: 2px dashed var(--sml-blue); outline-offset: -2px; }
+    .clash > * { border-left: 0; background: var(--sml-red-wash); color: var(--sml-red); outline: 2px solid var(--sml-red); outline-offset: -2px; }
     .draft, .clash { z-index: 1; }
 
     /* Una clase corta solo tiene sitio para el nombre y la hora */
-    @container (max-height: 5rem) { .block > * { padding-block: 0.25rem; } .block span { display: none; } }
+    @container (max-height: 5rem) { .block > * { padding-block: 0.1875rem; font-size: 0.875rem; line-height: 1.2; } .block span { display: none; } }
     @container (max-height: 3.5rem) { .block b { -webkit-line-clamp: 1; } }
     @container (max-height: 2.375rem) { .block > * { justify-content: center; padding-block: 0; } .block time { display: none; } }
 

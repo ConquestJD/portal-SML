@@ -2,55 +2,37 @@
   display: block;
 }
 
+/* Al bajar se queda a la vista la línea de opciones; si el teclado entra en la cuenta, baja entera */
+app-navbar {
+  display: block;
+  position: sticky;
+  top: calc(-1 * var(--sml-top-row));
+  z-index: 900;
+}
+
+app-navbar:has(.account :focus-visible, .account [aria-expanded='true']) {
+  top: 0;
+}
+
 .main-content {
-  margin-left: 280px;
-  min-height: 100vh;
+  min-height: 100dvh;
   padding: var(--spacing-xl, 2rem);
-  transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  background: #eef1f5;
 }
 
-/* Cuando el sidebar está colapsado (desktop) */
-:host:has(app-navbar.sidebar-collapsed) .main-content {
-  margin-left: 76px;
-}
-
-/* Aula abierta: riel estrecho y el curso ocupa el lienzo */
-:host.course-workspace .main-content {
-  margin-left: 56px;
-  padding: 0;
-}
-
-/* Mobile: el sidebar es un drawer, no ocupa espacio */
+/* Tableta y celular: la barra es fija y el menú, un panel */
 @media (max-width: 1023px) {
-  .main-content {
-    margin-left: 0;
-    padding-top: calc(64px + var(--spacing-xl, 2rem));
-    padding-left: var(--spacing-md, 1rem);
-    padding-right: var(--spacing-md, 1rem);
+  app-navbar {
+    position: static;
   }
 
-  :host.course-workspace .main-content {
-    margin-left: 56px;
-    padding: 0;
+  .main-content {
+    padding: calc(64px + var(--spacing-xl, 2rem)) var(--spacing-lg, 1.5rem) var(--spacing-xl, 2rem);
   }
 }
 
-/* Tablet: ajuste fino */
-@media (min-width: 768px) and (max-width: 1023px) {
+@media (max-width: 767px) {
   .main-content {
-    padding-left: var(--spacing-lg, 1.5rem);
-    padding-right: var(--spacing-lg, 1.5rem);
-  }
-
-  :host.course-workspace .main-content {
-    padding: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .main-content {
-    transition: none;
+    padding-inline: var(--spacing-md, 1rem);
   }
 }
 

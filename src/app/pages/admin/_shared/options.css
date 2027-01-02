@@ -5,7 +5,7 @@
 
 .options {
   position: sticky;
-  top: 1.5rem;
+  top: calc(var(--sml-stick) + 1.5rem);
 }
 
 .options__views {
@@ -32,17 +32,14 @@
 
 .options__views [aria-pressed='true'],
 .options__views [aria-pressed='true']:hover {
-  background: var(--sml-blue);
-  color: #fff;
+  background: var(--sml-blue-wash);
+  box-shadow: inset 3px 0 var(--sml-blue);
+  color: var(--sml-blue);
 }
 
 .options__views button:focus-visible {
   outline: 3px solid var(--sml-blue);
   outline-offset: -3px;
-}
-
-.options__views [aria-pressed='true']:focus-visible {
-  outline-color: #fff;
 }
 
 .options__fields,
@@ -103,6 +100,11 @@
     width: auto;
     border: 1px solid var(--sml-line-control);
     border-radius: var(--sml-radius);
+  }
+
+  .options__views [aria-pressed='true'] {
+    border-color: var(--sml-blue);
+    box-shadow: inset 0 0 0 1px var(--sml-blue);
   }
 
   .options__fields,

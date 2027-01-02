@@ -4,6 +4,7 @@ import { RouterLink, ActivatedRoute } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { GradeEntry, TeacherCourse, TeacherService } from '../../../services/teacher.service';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 export interface ProfesorFichaGradeRow {
   periodName: string;
@@ -223,7 +224,7 @@ export class FichaAlumnoComponent implements OnInit {
     const courseName = tc?.course?.name ?? tc?.name ?? '—';
     const gradeLbl = String(tc?.course?.grade ?? tc?.grade ?? '').trim();
     const levelLbl = String(tc?.course?.level ?? '').trim();
-    const sectionLine = [gradeLbl, levelLbl].filter(Boolean).join(' · ') || '—';
+    const sectionLine = gradeWithLevel(gradeLbl, levelLbl) || '—';
 
     const studentGrades = grades.filter((g) => (g.student?.id ?? '') === studentId);
     const periodGrades = studentGrades

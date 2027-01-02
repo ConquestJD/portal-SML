@@ -3,7 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ParentService, Child } from '../../../services/parent.service';
-import { courseCoverAlt, resolveCourseCoverUrl } from '../../../shared/utils/course-cover';
+import { resolveCourseCoverUrl } from '../../../shared/utils/course-cover';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 export interface ParentScheduleSlot {
   day: string;
@@ -17,9 +18,7 @@ export interface ParentListedCourse {
   name: string;
   code: string;
   teacher: string;
-  color: string;
   imageUrl: string | null;
-  hours: number | null;
   schedule: ParentScheduleSlot[];
 }
 
@@ -40,10 +39,6 @@ export class CursosPadreComponent implements OnInit {
   courses = signal<ParentListedCourse[]>([]);
 
   readonly isLoading = this.loading;
-  readonly weekDays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-  readonly weekDayShort = ['L', 'M', 'X', 'J', 'V', 'S'];
-
-  selectedChild = computed(() => this.children().find((c) => c.id === this.selectedChildId()) ?? null);
 
   filteredCourses = computed(() => {
     const q = this.searchQuery().trim().toLowerCase();
@@ -56,19 +51,6 @@ export class CursosPadreComponent implements OnInit {
         c.teacher.toLowerCase().includes(q),
     );
   });
-
-  teacherCount = computed(() => {
-    const names = this.courses()
-      .map((c) => c.teacher.trim())
-      .filter((name) => name && name !== '—');
-    return new Set(names).size;
-  });
-
-  withoutScheduleCount = computed(
-    () => this.courses().filter((c) => c.schedule.length === 0).length,
-  );
-
-  hasActiveFilters = computed(() => !!this.searchQuery().trim());
 
   constructor(
     private parentService: ParentService,
@@ -118,10 +100,6 @@ export class CursosPadreComponent implements OnInit {
     });
   }
 
-  resetFilters() {
-    this.searchQuery.set('');
-  }
-
   getChildName(c: Child): string {
     return `${c.user.firstName} ${c.user.lastName}`;
   }
@@ -129,7 +107,7 @@ export class CursosPadreComponent implements OnInit {
   getChildGrade(c: Child): string {
     const grade = (c.grade ?? c.enrollments?.[0]?.section?.grade ?? '').trim();
     const level = (c.level ?? c.enrollments?.[0]?.section?.level ?? '').trim();
-    return [grade, level].filter(Boolean).join(' · ');
+    return gradeWithLevel(grade, level);
   }
 
   getChildInitial(c: Child): string {
@@ -138,16 +116,12 @@ export class CursosPadreComponent implements OnInit {
     return (fn + ln).toUpperCase() || '?';
   }
 
+  childPhoto(c: Child): string | null {
+    return c.photo || c.user?.avatarUrl || null;
+  }
+
   coverUrl(course: ParentListedCourse): string {
     return resolveCourseCoverUrl({ name: course.name, imageUrl: course.imageUrl });
-  }
-
-  coverAlt(course: ParentListedCourse): string {
-    return courseCoverAlt(course.name);
-  }
-
-  dayHasClass(course: ParentListedCourse, day: string): boolean {
-    return course.schedule.some((s) => s.day === day);
   }
 
   scheduleHint(course: ParentListedCourse): string {
@@ -157,10 +131,6 @@ export class CursosPadreComponent implements OnInit {
       .map((s) => `${s.day.slice(0, 3)} ${s.startTime}–${s.endTime}`.trim())
       .filter(Boolean)
       .join(' · ');
-  }
-
-  hoursLabel(course: ParentListedCourse): string {
-    return course.hours ? `${course.hours} h` : '';
   }
 
   private mapAssignment(row: unknown): ParentListedCourse {
@@ -178,9 +148,7 @@ export class CursosPadreComponent implements OnInit {
       name: String(course['name'] ?? 'Curso'),
       code: String(course['code'] ?? '').trim(),
       teacher: teacherName,
-      color: String(course['color'] ?? '').trim() || '#003366',
       imageUrl: imageUrl || null,
-      hours: typeof course['hours'] === 'number' ? course['hours'] : null,
       schedule: this.parseSchedule(course['schedule']),
     };
   }

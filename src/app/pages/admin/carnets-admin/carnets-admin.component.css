@@ -1,10 +1,6 @@
 @import '../_shared/people.css';
 @import '../_shared/options.css';
 
-:host {
-  --head-crop: 50% 30%;
-}
-
 /* ── Papel ───────────────────────────────────────────────────────── */
 .paper {
   display: grid;
@@ -73,23 +69,23 @@
 
 .sheet .grade {
   position: sticky;
-  top: 0;
+  top: var(--sml-stick);
   z-index: 2;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
   padding: 0.75rem 1.75rem;
-  background: #dbe6f1;
+  border-block: 1px solid var(--sml-line);
+  background: var(--sml-mist);
   color: var(--sml-blue);
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 
 .grade small {
-  color: var(--sml-ink);
-  font-size: 1rem;
+  color: var(--sml-ink-soft);
+  font-size: 0.9375rem;
   font-weight: 400;
   letter-spacing: 0;
 }
@@ -116,7 +112,7 @@
   display: block;
   overflow: hidden;
   border-radius: calc(100cqw * 3.2 / 85.6);
-  box-shadow: 0 0 0 1px rgb(0 24 47 / 0.1), 0 0.75rem 1.5rem -0.75rem rgb(0 24 47 / 0.45);
+  box-shadow: 0 0 0 1px rgb(0 24 47 / 0.12);
 }
 
 .holder--picked app-carnet-face {
@@ -206,10 +202,6 @@
   .lead,
   .sheet .grade {
     padding-inline: 1.125rem;
-  }
-
-  .sheet .grade {
-    top: 64px;
   }
 
   .cards {

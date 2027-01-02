@@ -1,160 +1,110 @@
-<div class="padre-page">
-
-  @if (loading()) {
-    <header class="padre-page__hero">
-      <img class="padre-page__hero-photo" src="/images/fondo.webp" alt="" decoding="async" />
-      <div class="padre-page__hero-veil"></div>
-      <div class="padre-page__hero-content">
-        <img src="/only-logo.png" alt="" class="padre-page__crest" />
-        <div>
-          <h1 class="padre-page__title">Panel familiar</h1>
-          <p class="padre-page__brand">Santa María Laura</p>
-        </div>
-      </div>
-    </header>
-    <div class="padre-page__body">
-      <p class="feed__empty">Cargando…</p>
-    </div>
-  } @else if (error()) {
-    <header class="padre-page__hero">
-      <img class="padre-page__hero-photo" src="/images/fondo.webp" alt="" decoding="async" />
-      <div class="padre-page__hero-veil"></div>
-      <div class="padre-page__hero-content">
-        <img src="/only-logo.png" alt="" class="padre-page__crest" />
-        <div>
-          <h1 class="padre-page__title">Panel familiar</h1>
-          <p class="padre-page__brand">Santa María Laura</p>
-        </div>
-      </div>
-    </header>
-    <div class="padre-page__body">
-      <p class="padre-alert" role="alert">{{ error() }}</p>
-    </div>
-  } @else if (!children().length) {
-    <header class="padre-page__hero">
-      <img class="padre-page__hero-photo" src="/images/fondo.webp" alt="" decoding="async" />
-      <div class="padre-page__hero-veil"></div>
-      <div class="padre-page__hero-content">
-        <img src="/only-logo.png" alt="" class="padre-page__crest" />
-        <div>
-          <h1 class="padre-page__title">Panel familiar</h1>
-          <p class="padre-page__brand">Santa María Laura</p>
-        </div>
-      </div>
-    </header>
-    <div class="padre-page__body">
-      <p class="feed__empty">No hay estudiantes vinculados a tu cuenta. Contacta a administración.</p>
-    </div>
-  } @else {
-
-    <header class="padre-page__hero">
-      <img class="padre-page__hero-photo" src="/images/fondo.webp" alt="" decoding="async" />
-      <div class="padre-page__hero-veil"></div>
-      <div class="padre-page__hero-content">
-        <img src="/only-logo.png" alt="" class="padre-page__crest" />
-        <div>
-          <h1 class="padre-page__title">Panel familiar</h1>
-          <p class="padre-page__brand">Santa María Laura</p>
-        </div>
-      </div>
-    </header>
-
-    <div class="padre-page__body">
-
-      @if (children().length > 1) {
-        <nav class="child-picker" aria-label="Seleccionar hijo">
-          @for (child of children(); track child.id) {
-            <button
-              type="button"
-              class="child-picker__btn"
-              [class.active]="selectedChildId() === child.id"
-              (click)="selectChild(child.id)"
-            >
-              @if (child.photo) {
-                <img [src]="child.photo" [alt]="getChildName(child)" class="child-picker__avatar" />
-              } @else {
-                <span class="child-picker__avatar">{{ getChildInitial(child) }}</span>
-              }
-              <span>
-                <span class="child-picker__name">{{ getChildName(child) }}</span>
-                <span class="child-picker__meta">{{ getChildGrade(child) }}</span>
-              </span>
-            </button>
-          }
-        </nav>
-      }
-
+@if (loading()) {
+  <div class="skel" aria-busy="true" aria-label="Cargando el resumen"></div>
+} @else if (error()) {
+  <header class="head"><div class="head__text"><h1>Inicio</h1></div></header>
+  <div class="padre-page__body">
+    <p class="padre-alert" role="alert">{{ error() }}</p>
+  </div>
+} @else if (!children().length) {
+  <header class="head"><div class="head__text"><h1>Inicio</h1></div></header>
+  <div class="padre-page__body">
+    <p class="feed__empty">No hay estudiantes vinculados a tu cuenta. Comunícate con la administración del colegio.</p>
+  </div>
+} @else {
+  <header class="head head--photo">
+    <div class="head__text">
       @if (selectedChildData(); as child) {
-        <p class="dash-subtitle">Resumen de {{ getChildName(child) }}</p>
+        <h1>{{ getChildName(child) }}</h1>
+        <p class="head__lead">{{ getChildGrade(child) }}</p>
       }
+    </div>
+    <div class="head__photo"><img src="/images/fondo.webp" alt="Fachada del colegio" decoding="async" /></div>
+  </header>
 
-      @if (urgentAlerts().length > 0) {
-        <section class="pulse" aria-label="Avisos urgentes">
-          @for (alert of urgentAlerts(); track alert.id) {
-            <div class="pulse__item">
-              <span class="pulse__n">!</span>
-              <span class="pulse__l">{{ alert.title }}</span>
-            </div>
-          }
-        </section>
-      }
+  <div class="padre-page__body">
+    @if (children().length > 1) {
+      <nav class="child-picker" aria-label="Elegir hijo">
+        @for (child of children(); track child.id) {
+          <button
+            type="button"
+            class="child-picker__btn"
+            [class.active]="selectedChildId() === child.id"
+            [attr.aria-pressed]="selectedChildId() === child.id"
+            (click)="selectChild(child.id)"
+          >
+            @if (child.photo) {
+              <img [src]="child.photo" alt="" class="child-picker__avatar" />
+            } @else {
+              <span class="child-picker__avatar" aria-hidden="true">{{ getChildInitial(child) }}</span>
+            }
+            <span>
+              <span class="child-picker__name">{{ getChildName(child) }}</span>
+              <span class="child-picker__meta">{{ getChildGrade(child) }}</span>
+            </span>
+          </button>
+        }
+      </nav>
+    }
 
-      <section class="metrics metrics--3" aria-label="Resumen">
-        <div
-          class="metric"
-          [class.metric--present]="attendanceTodayClass() === 'present'"
-          [class.metric--absent]="attendanceTodayClass() === 'absent'"
-        >
-          <span class="metric__n">{{ todayAttendance().label }}</span>
-          <span class="metric__l">Asistencia hoy</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">{{ weekAttendance().percentage }}%</span>
-          <span class="metric__l">Semana ({{ weekAttendance().present }}/{{ weekAttendance().total }})</span>
-        </div>
-        <a routerLink="/padre/cursos" class="metric" [class.metric--alert]="pendingTasks() > 0">
-          <span class="metric__n">{{ pendingTasks() }}</span>
-          <span class="metric__l">Tareas pendientes</span>
+    @if (pendingPayments() > 0) {
+      <section class="pulse" aria-label="Pagos">
+        <a routerLink="/padre/pagos" class="pulse__item pulse__item--calm">
+          <span class="pulse__n">{{ pendingPayments() }}</span>
+          <span class="pulse__l">{{ pendingPayments() === 1 ? 'pago por vencer' : 'pagos por vencer' }}</span>
         </a>
       </section>
+    }
 
-      <div class="dash-split">
-        <section class="feed" aria-labelledby="comunicados-title">
-          <div class="feed__head">
-            <h2 id="comunicados-title">
-              Comunicados recientes
-              @if (unreadComunicados() > 0) {
-                <span class="dash-badge">{{ unreadComunicados() }} sin leer</span>
-              }
-            </h2>
-            <a routerLink="/padre/comunicados" class="padre-link">Ver todos</a>
-          </div>
-          @if (recentComunicadosList().length === 0) {
-            <p class="feed__empty">No hay comunicados para mostrar.</p>
-          } @else {
-            <ul class="feed__list">
-              @for (c of recentComunicadosList(); track c.id) {
-                <li>
-                  <a [routerLink]="['/padre/comunicados', c.id]" class="feed-row" [class.feed-row--unread]="!c.isRead">
-                    <span class="feed-row__mark">{{ c.isRead ? '✓' : '•' }}</span>
-                    <span class="feed-row__body">
-                      <span class="feed-row__kicker">Comunicado</span>
-                      <span class="feed-row__title">{{ c.title }}</span>
-                      <span class="feed-row__meta">{{ formatComunicadoDate(c.publishedAt) || 'Sin fecha' }}</span>
-                    </span>
-                  </a>
-                </li>
-              }
-            </ul>
-          }
-        </section>
-
-        <nav class="shortcuts" aria-label="Accesos rápidos">
-          @for (s of shortcuts; track s.link) {
-            <a [routerLink]="s.link">{{ s.label }}</a>
-          }
-        </nav>
+    <section class="metrics" aria-label="Cómo va">
+      <div class="metric" [class.metric--alert]="attendanceTodayClass() === 'absent'">
+        <span class="metric__n">{{ todayAttendance().label }}</span>
+        <span class="metric__l">Asistencia de hoy</span>
       </div>
-    </div>
-  }
-</div>
+      <div class="metric">
+        <span class="metric__n">
+          @if (weekAttendance().total > 0) {
+            {{ weekAttendance().present }} de {{ weekAttendance().total }}
+          } @else {
+            —
+          }
+        </span>
+        <span class="metric__l">Asistencias de la semana</span>
+      </div>
+      <a routerLink="/padre/cursos" class="metric" [class.metric--alert]="pendingTasks() > 0">
+        <span class="metric__n">{{ pendingTasks() }}</span>
+        <span class="metric__l">{{ pendingTasks() === 1 ? 'Tarea por entregar' : 'Tareas por entregar' }}</span>
+      </a>
+    </section>
+
+    <section class="feed" aria-labelledby="comunicados-title">
+      <div class="feed__head">
+        <h2 id="comunicados-title">
+          Comunicados
+          @if (unreadComunicados() > 0) {
+            <span class="count count--alert">{{ unreadComunicados() }} sin leer</span>
+          }
+        </h2>
+        <a routerLink="/padre/comunicados" class="padre-link">Ver todos</a>
+      </div>
+      @if (recentComunicadosList().length === 0) {
+        <p class="feed__empty">No hay comunicados.</p>
+      } @else {
+        <ul class="feed__list">
+          @for (c of recentComunicadosList(); track c.id) {
+            <li>
+              <a [routerLink]="['/padre/comunicados', c.id]" class="feed-row" [class.feed-row--read]="c.isRead">
+                <span class="feed-row__body">
+                  <span class="feed-row__title">{{ c.title }}</span>
+                  @if (!c.isRead) {
+                    <span class="feed-row__meta">Sin leer</span>
+                  }
+                </span>
+                <time>{{ formatComunicadoDate(c.publishedAt) }}</time>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+}

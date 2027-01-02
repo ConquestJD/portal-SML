@@ -10,13 +10,13 @@
 }
 
 .year__facts {
-  color: #fff;
+  color: var(--sml-ink);
   font-size: 1.0625rem;
   line-height: 1.55;
 }
 
 .year .figure strong {
-  font-size: 4.5rem;
+  font-size: 3.5rem;
 }
 
 .none {
@@ -186,9 +186,10 @@
   box-sizing: border-box;
   width: 2rem;
   height: 2rem;
+  border: 1px solid var(--sml-blue);
   border-radius: 50%;
-  background: var(--sml-blue);
-  color: #fff;
+  background: #fff;
+  color: var(--sml-blue);
   font-weight: 600;
 }
 
@@ -203,7 +204,7 @@
 }
 
 .steps .is-locked::before {
-  border: 2px solid var(--sml-line-control);
+  border-color: var(--sml-line-control);
   background: #fff;
   color: var(--sml-ink-soft);
 }

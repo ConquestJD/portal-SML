@@ -2,9 +2,9 @@
   @if (!loading() && !failed()) {
     {{ enrolled() }} matriculados{{ yearName() ? ' en ' + yearName() : '' }}
   }
-  <a headAction routerLink="/admin/estudiantes/nuevo" class="sml-button sml-button--light"><admin-icon name="plus" />Registrar estudiante</a>
+  <a headAction routerLink="/admin/estudiantes/nuevo" class="sml-button sml-button--compact"><admin-icon name="plus" />Registrar estudiante</a>
   @if (total()) {
-    <div headTabs class="views views--folders" role="group" aria-label="Qué estudiantes mostrar">
+    <div headTabs class="views" role="group" aria-label="Qué estudiantes mostrar">
       @for (option of views(); track option.id) {
         <button type="button" [attr.aria-pressed]="view() === option.id" (click)="view.set(option.id)">
           <span class="views__count" [class.alert]="option.alert && option.count">{{ option.count }}</span>

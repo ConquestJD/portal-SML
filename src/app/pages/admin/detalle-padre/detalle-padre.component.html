@@ -1,7 +1,7 @@
 <admin-page-head person [heading]="fullName() || 'Padre o apoderado'" [back]="{ label: 'Padres de familia', path: '/admin/padres' }" [initials]="initials()">
   @if (parent()) { {{ relationship() }}{{ children().length === 1 ? ' de ' + children()[0].name : children().length ? ', ' + children().length + ' hijos en el colegio' : '' }} }
   @if (parent(); as p) {
-    <a headAction [routerLink]="['/admin/padres', p.id, 'editar']" class="sml-button sml-button--light"><admin-icon name="edit" />Editar datos</a>
+    <a headAction [routerLink]="['/admin/padres', p.id, 'editar']" class="sml-button sml-button--quiet"><admin-icon name="edit" />Editar datos</a>
   }
   @if (parent()) {
     <div headTabs class="views" role="group" aria-label="Partes de la ficha">
@@ -90,7 +90,7 @@
                   }
                 </div>
                 @if (group.id) {
-                  <a class="sml-button sml-button--light" [routerLink]="['/admin/estudiantes', group.id]" [queryParams]="{ tab: 'pagos' }">Registrar pagos en su ficha</a>
+                  <a class="sml-button sml-button--compact" [routerLink]="['/admin/estudiantes', group.id]" [queryParams]="{ tab: 'pagos' }">Registrar pagos en su ficha</a>
                 }
               </div>
               @if (group.rows.length) {

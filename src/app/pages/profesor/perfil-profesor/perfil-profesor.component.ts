@@ -6,6 +6,7 @@ import { TeacherService, TeacherProfile } from '../../../services/teacher.servic
 import { AuthService } from '../../../services/auth.service';
 import { filesFromClipboard } from '../_utils/clipboard-files';
 import { pickLocalFiles } from '../_utils/pick-local-files';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 @Component({
   selector: 'app-perfil-profesor',
@@ -53,7 +54,7 @@ export class PerfilProfesorComponent implements OnInit {
     const list = this.profile()?.assignments ?? [];
     return list.map(a => {
       const name = a.course?.name ?? 'Curso';
-      const meta = [a.course?.grade, a.course?.level].filter(Boolean).join(' · ');
+      const meta = gradeWithLevel(a.course?.grade, a.course?.level);
       return { id: a.id, label: meta ? `${name} · ${meta}` : name };
     });
   });

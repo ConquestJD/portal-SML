@@ -1,8 +1,8 @@
 <admin-page-head heading="Cursos">
   @if (!loading() && !failed()) { {{ total() ? summary() : 'Ninguno registrado' }} }
-  <a headAction routerLink="/admin/cursos/crear" class="sml-button sml-button--light"><admin-icon name="plus" />Nuevo curso</a>
+  <a headAction routerLink="/admin/cursos/crear" class="sml-button sml-button--compact"><admin-icon name="plus" />Nuevo curso</a>
   @if (total()) {
-    <div headTabs class="views views--folders" role="group" aria-label="Qué cursos mostrar">
+    <div headTabs class="views" role="group" aria-label="Qué cursos mostrar">
       @for (option of views(); track option.id) {
         <button type="button" [attr.aria-pressed]="view() === option.id" (click)="view.set(option.id)">
           <span class="views__count" [class.alert]="option.alert && option.count">{{ option.count }}</span>
@@ -53,7 +53,7 @@
         </p>
 
         @for (group of groups(); track group.grade) {
-          <section class="sheet grade" [attr.aria-label]="group.grade | gradeName">
+          <section class="grade" [attr.aria-label]="group.grade | gradeName">
             <header class="grade__band">
               <h2>{{ group.grade | gradeName }}</h2>
               <p>{{ group.facts }}</p>

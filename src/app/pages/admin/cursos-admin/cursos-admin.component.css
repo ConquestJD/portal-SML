@@ -1,9 +1,5 @@
 @import '../_shared/people.css';
 
-:host {
-  --head-crop: 50% 62%;
-}
-
 /* ── Índice de grados, siempre a la vista ────────────────────────── */
 .desk--index {
   grid-template-columns: 15rem minmax(0, 1fr);
@@ -11,8 +7,8 @@
 
 .index {
   position: sticky;
-  top: 1.5rem;
-  max-height: calc(100dvh - 3rem);
+  top: calc(var(--sml-stick) + 1.5rem);
+  max-height: calc(100dvh - var(--sml-stick) - 3rem);
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -82,9 +78,11 @@
 }
 
 .index__grades [aria-pressed='true'],
-.index__grades [aria-pressed='true'] span {
-  background: var(--sml-blue);
-  color: #fff;
+.index__grades [aria-pressed='true']:hover {
+  background: var(--sml-blue-wash);
+  box-shadow: inset 3px 0 var(--sml-blue);
+  color: var(--sml-blue);
+  font-weight: 600;
 }
 
 .index__grades button:focus-visible {
@@ -92,13 +90,13 @@
   outline-offset: -3px;
 }
 
-.index__grades [aria-pressed='true']:focus-visible {
-  outline-color: #fff;
+/* ── Cada grado, sin recuadro: las tarjetas ya lo son ────────────── */
+.grade + .grade {
+  margin-top: 1.5rem;
 }
 
-/* ── Cada grado ──────────────────────────────────────────────────── */
 .list {
-  scroll-margin-top: 1.5rem;
+  scroll-margin-top: calc(var(--sml-stick) + 1.5rem);
 }
 
 .found {
@@ -118,23 +116,21 @@
 
 .grade__band {
   position: sticky;
-  top: 0;
+  top: var(--sml-stick);
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-  min-height: 4rem;
-  padding: 0.5rem 1rem 0.5rem 1.5rem;
-  border-radius: var(--sml-radius-sheet) var(--sml-radius-sheet) 0 0;
-  background: var(--sml-blue);
-  /* Al quedar fija arriba, tapa las esquinas por donde se vería pasar la lista */
-  box-shadow: 0 -0.625rem var(--sml-mist);
-  color: var(--sml-on-blue);
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--sml-line);
+  background: var(--sml-paper);
+  color: var(--sml-ink-soft);
 }
 
 .grade__band h2 {
-  color: #fff;
+  color: var(--sml-blue);
+  font-size: 1.625rem;
 }
 
 .grade__band p {
@@ -150,18 +146,18 @@
   border: 0;
   border-radius: var(--sml-radius);
   background: none;
-  color: #fff;
+  color: var(--sml-blue);
   font: 500 1rem var(--sml-font);
   text-decoration: none;
   cursor: pointer;
 }
 
 .grade__action:hover {
-  background: rgb(255 255 255 / 0.14);
+  background: var(--sml-mist);
 }
 
 .grade__action:focus-visible {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--sml-blue);
   outline-offset: -3px;
 }
 
@@ -169,8 +165,8 @@
 .courses {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: 1.25rem;
-  padding: 1.5rem;
+  gap: 1.5rem;
+  padding: 1.5rem 0 1rem;
 }
 
 .course {
@@ -178,21 +174,20 @@
   isolation: isolate;
   display: grid;
   grid-template-rows: auto 1fr;
+  border: 1px solid var(--sml-line);
   border-radius: 8px;
-  box-shadow: 0 0 0 1px var(--sml-line);
-  transition: box-shadow 0.2s;
+  transition: border-color 0.16s;
 }
 
 .course:hover {
-  box-shadow: 0 0 0 1px var(--sml-line), 0 16px 28px -16px rgb(0 24 47 / 0.5);
-}
-
-.course:hover admin-course-cover {
-  --zoom: 1.04;
+  border-color: var(--sml-blue);
 }
 
 .course admin-course-cover {
-  border-radius: 8px 8px 0 0;
+  --cover-ratio: 2 / 1;
+  
+  overflow: hidden;
+  border-radius: 7px 7px 0 0;
 }
 
 .course h3 {
@@ -204,7 +199,7 @@
 }
 
 .course h3 a {
-  color: #fff;
+  color: var(--sml-blue);
   text-decoration: none;
 }
 
@@ -225,7 +220,8 @@
 }
 
 .course h3 + p {
-  color: var(--sml-on-blue);
+  margin-top: 0.125rem;
+  color: var(--sml-ink-soft);
   font-size: 0.9375rem;
 }
 
@@ -258,6 +254,7 @@
 .course__when {
   color: var(--sml-ink-soft);
   font-size: 0.9375rem;
+  text-wrap: balance;
 }
 
 .course__when.alert {
@@ -278,7 +275,7 @@
 
 /* ── Horario del grado ───────────────────────────────────────────── */
 .timetable {
-  padding: 1.5rem 1.5rem 0.5rem;
+  padding: 1.5rem 0 0.5rem;
 }
 
 .timetable .soft {
@@ -331,12 +328,7 @@
 
   .timetable {
     order: 1;
-    padding: 0 1.125rem 1.25rem;
-  }
-
-  .grade__band {
-    top: 64px;
-    padding-inline: 1.125rem 0.375rem;
+    padding: 0 0 1.25rem;
   }
 
   .grade__band p {
@@ -362,6 +354,6 @@
   }
 
   .courses {
-    padding: 1.125rem;
+    padding: 1.25rem 0 0.75rem;
   }
 }

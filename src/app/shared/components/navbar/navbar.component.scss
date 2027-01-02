@@ -1,60 +1,12 @@
-/* El menú está en SidebarComponent. Aquí queda lo que lo reemplaza. */
+/* El menú está en SidebarComponent. Aquí queda lo que se ve un instante al volver al ingreso. */
 
-.course-rail,
 .signed-out {
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 1000;
-  background: var(--sml-blue-night);
-  color: #fff;
-}
-
-/* ── Aula abierta: columna estrecha, el curso ocupa el resto ── */
-.course-rail {
-  box-sizing: border-box;
-  width: 56px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: .75rem;
-  padding: .5rem 0;
-}
-
-.course-rail__close {
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: var(--sml-radius);
-  background: none;
-  color: inherit;
-  cursor: pointer;
-
-  &:hover {
-    background: rgb(255 255 255 / .1);
-  }
-
-  &:focus-visible {
-    outline: 2px solid #fff;
-    outline-offset: -2px;
-  }
-
-  svg {
-    width: 1.5rem;
-    height: 1.5rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.75;
-    stroke-linecap: round;
-  }
-}
-
-.course-rail__crest {
-  width: 2rem;
-  height: auto;
+  border-right: 1px solid var(--sml-line);
+  background: var(--sml-paper);
+  color: var(--sml-blue);
 }
 
 .signed-out {

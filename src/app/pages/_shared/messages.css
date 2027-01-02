@@ -1,0 +1,318 @@
+/* Mensajes: a un lado las conversaciones y al otro la que está abierta */
+
+.desk {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+  height: calc(100dvh - 20.5rem);
+  min-height: 32rem;
+  border: 1px solid var(--line);
+  border-radius: var(--sml-radius-sheet);
+  overflow: hidden;
+}
+
+.desk.is-solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.inbox,
+.thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.inbox {
+  border-right: 1px solid var(--line);
+}
+
+.inbox__search {
+  padding: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.inbox__search input,
+.composer__input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--sml-line-control);
+  border-radius: var(--sml-radius);
+  background: var(--sml-paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+:is(.inbox__search input, .composer__input)::placeholder {
+  color: var(--sml-ink-hint);
+  opacity: 1;
+}
+
+:is(.inbox__search input, .composer__input):focus {
+  border-color: var(--navy);
+  outline: 2px solid var(--navy);
+  outline-offset: 0;
+}
+
+.inbox__empty {
+  margin: 0;
+  padding: 1.25rem;
+  color: var(--muted);
+}
+
+.inbox__list {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.inbox__list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.letter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.875rem;
+  width: 100%;
+  padding: 0.875rem 1rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.letter:hover {
+  background: var(--sml-mist);
+}
+
+.letter.is-on {
+  background: var(--sml-blue-wash);
+}
+
+.letter:focus-visible {
+  outline-offset: -3px;
+}
+
+.face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--sml-face);
+  color: var(--navy);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  object-fit: cover;
+}
+
+.letter__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.letter__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.letter__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.letter__when,
+.letter__about {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.letter__when {
+  flex: none;
+}
+
+.letter__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.letter__new {
+  flex: none;
+  color: var(--crimson);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.letter.is-new .letter__name {
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.letter.is-new .letter__text {
+  color: var(--ink);
+}
+
+.thread__head {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.875rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.thread__back {
+  display: none;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: -0.75rem;
+  border: 0;
+  background: none;
+  color: var(--navy);
+  font: 400 1.5rem/1 var(--sml-font);
+  cursor: pointer;
+}
+
+.thread__who {
+  min-width: 0;
+}
+
+.thread__who h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.thread__who p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.thread__scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem 1.5rem 1.5rem;
+  overflow-y: auto;
+}
+
+.thread__day {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.bubble {
+  align-self: flex-start;
+  max-width: min(36rem, 80%);
+  padding: 0.75rem 1rem;
+  border-radius: var(--sml-radius-sheet);
+  background: var(--sml-mist);
+}
+
+.bubble.is-mine {
+  align-self: flex-end;
+  background: var(--sml-blue-wash);
+}
+
+.bubble__text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bubble time {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  text-align: right;
+}
+
+.bubble ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding: 1rem 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.composer__input {
+  flex: 1;
+  max-height: 9rem;
+  resize: none;
+  field-sizing: content;
+}
+
+.thread__idle {
+  margin: auto;
+  padding: 2rem;
+  color: var(--muted);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* En el celular se ve la lista o la conversación, una a la vez */
+@media (max-width: 767px) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+  }
+
+  .desk:is(.is-open, .is-solo) {
+    height: calc(100dvh - 12rem);
+    min-height: 26rem;
+  }
+
+  .inbox {
+    border-right: 0;
+  }
+
+  .desk.is-open .inbox,
+  .desk:not(.is-open, .is-solo) .thread {
+    display: none;
+  }
+
+  .thread__back {
+    display: grid;
+  }
+
+  .thread__head,
+  .thread__scroll,
+  .composer {
+    padding-inline: 1rem;
+  }
+
+  .bubble {
+    max-width: 88%;
+  }
+}

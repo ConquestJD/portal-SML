@@ -1,14 +1,15 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
+import { Component, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { ParentService, Child, ParentJustification } from '../../../services/parent.service';
 import { uploadErrorMessage } from '../../../shared/utils/upload-error';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
+import { tileDay, tileMonth } from '../../../shared/utils/date-tile';
 
 @Component({
   selector: 'app-justificaciones',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule],
   templateUrl: './justificaciones.component.html',
   styleUrl: './justificaciones.component.css',
 })
@@ -28,7 +29,8 @@ export class JustificacionesComponent implements OnInit {
 
   readonly isLoading = this.loading;
 
-  selectedChild = computed(() => this.children().find((c) => c.id === this.selectedChildId()) ?? null);
+  readonly tileDay = tileDay;
+  readonly tileMonth = tileMonth;
 
   constructor(private parentService: ParentService) {}
 
@@ -122,7 +124,12 @@ export class JustificacionesComponent implements OnInit {
   }
 
   getChildGrade(c: Child): string {
-    return c.grade ?? c.enrollments?.[0]?.section?.grade ?? '';
+    const section = c.enrollments?.[0]?.section;
+    return gradeWithLevel(c.grade ?? section?.grade ?? '', c.level ?? section?.level ?? '');
+  }
+
+  childPhoto(c: Child): string | null {
+    return c.photo || c.user?.avatarUrl || null;
   }
 
   getChildInitial(c: Child): string {
@@ -143,10 +150,11 @@ export class JustificacionesComponent implements OnInit {
     return map[status] ?? status;
   }
 
-  statusClass(status: string): string {
+  /** Color del estado: aprobada en verde, rechazada en rojo y la que espera, en azul */
+  statusKind(status: string): string {
     const s = status.toLowerCase();
-    if (s.includes('aprob') || s === 'approved') return 'status-badge--ok';
-    if (s.includes('rechaz') || s === 'rejected') return 'status-badge--danger';
-    return 'status-badge--warn';
+    if (s.includes('aprob') || s === 'approved') return 'PRESENT';
+    if (s.includes('rechaz') || s === 'rejected') return 'ABSENT';
+    return 'pendiente';
   }
 }

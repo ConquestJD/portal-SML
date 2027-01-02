@@ -1,9 +1,5 @@
 @import '../_shared/people.css';
 
-:host {
-  --head-crop: 50% 48%;
-}
-
 .desk--index {
   grid-template-columns: 17.5rem minmax(0, 1fr);
 }
@@ -11,8 +7,8 @@
 /* ── Día y grado, siempre al lado de la lista ────────────────────── */
 .side {
   position: sticky;
-  top: 1.5rem;
-  max-height: calc(100dvh - 3rem);
+  top: calc(var(--sml-stick) + 1.5rem);
+  max-height: calc(100dvh - var(--sml-stick) - 3rem);
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -139,31 +135,19 @@
 }
 
 .grades [aria-pressed='true'],
-.grades [aria-pressed='true']:hover,
-.grades [aria-pressed='true'] .grades__count {
-  background: var(--sml-blue);
-  color: #fff;
+.grades [aria-pressed='true']:hover {
+  background: var(--sml-blue-wash);
+  box-shadow: inset 3px 0 var(--sml-blue);
+  color: var(--sml-blue);
 }
 
-.grades [aria-pressed='true'] .grades__bar i {
-  background: #47749f;
-}
-
-.grades [aria-pressed='true'] .grades__bar .is-good {
-  background: #fff;
-}
-
-.grades [aria-pressed='true'] .grades__bar .is-late {
-  background: #f0596a;
+.grades [aria-pressed='true'] .grades__name {
+  font-weight: 600;
 }
 
 .grades button:focus-visible {
   outline: 3px solid var(--sml-blue);
   outline-offset: -3px;
-}
-
-.grades [aria-pressed='true']:focus-visible {
-  outline-color: #fff;
 }
 
 /* ── El día ──────────────────────────────────────────────────────── */
@@ -185,11 +169,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.5rem;
-  color: #fff;
-}
-
-.stale .sml-link {
-  color: #fff;
 }
 
 .tools .sml-button {

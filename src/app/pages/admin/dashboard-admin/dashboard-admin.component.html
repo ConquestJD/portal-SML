@@ -51,7 +51,7 @@
 </ng-template>
 
 <div class="page dash">
-  <admin-page-head ribbon [heading]="todayLabel()">
+  <admin-page-head cover [heading]="todayLabel()">
     @if (year(); as year) {
       Año escolar {{ year.name }}, del {{ yearStart() }} al {{ yearEnd() }}
     } @else if (school().data) {
@@ -142,18 +142,18 @@
             <div class="split" aria-hidden="true">
               @if (onTime()) { <span class="is-good" [style.flex-grow]="onTime()"></span> }
               @if (late()) { <span class="is-late" [style.flex-grow]="late()"></span> }
-              @if (absent().length) { <span [style.flex-grow]="absent().length"></span> }
+              @if (absent().length) { <span class="is-soft" [style.flex-grow]="absent().length"></span> }
             </div>
             <ul class="split__legend">
               <li class="is-good">{{ onTime() }} a tiempo</li>
               <li class="is-late">{{ late() }} con tardanza</li>
-              <li>{{ absent().length }} sin ingreso</li>
+              <li class="is-soft">{{ absent().length }} sin ingreso</li>
             </ul>
           </div>
         }
         <p class="summary__actions">
           @if (schoolDay()) {
-            <a routerLink="/admin/asistencia-ingreso/lector" class="sml-button sml-button--light">Abrir lector</a>
+            <a routerLink="/admin/asistencia-ingreso/lector" class="sml-button sml-button--compact">Abrir lector</a>
           }
           <a routerLink="/admin/asistencia-ingreso" class="sml-link">Ver registro diario</a>
         </p>
@@ -223,12 +223,12 @@
             <div class="split" aria-hidden="true">
               @if (collected()) { <span class="is-good" [style.flex-grow]="collected()"></span> }
               @if (overdue()) { <span class="is-late" [style.flex-grow]="overdue()"></span> }
-              @if (upcoming()) { <span [style.flex-grow]="upcoming()"></span> }
+              @if (upcoming()) { <span class="is-soft" [style.flex-grow]="upcoming()"></span> }
             </div>
             <ul class="split__legend">
               <li class="is-good">S/ {{ money(collected()) }} cobrados</li>
               @if (overdue()) { <li class="is-late">S/ {{ money(overdue()) }} en retraso</li> }
-              @if (upcoming()) { <li>S/ {{ money(upcoming()) }} por cobrar</li> }
+              @if (upcoming()) { <li class="is-soft">S/ {{ money(upcoming()) }} por cobrar</li> }
             </ul>
           </div>
           <p class="summary__actions">
@@ -236,7 +236,7 @@
               <a
                 routerLink="/admin/reportes"
                 [queryParams]="{ tab: 'payments', status: 'OVERDUE' }"
-                class="sml-button sml-button--light"
+                class="sml-button sml-button--compact"
               >Ver pagos en retraso</a>
             } @else {
               <a routerLink="/admin/reportes" [queryParams]="{ tab: 'payments', vista: 'alumnos' }" class="sml-link">Ver todas las pensiones</a>

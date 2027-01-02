@@ -5,7 +5,7 @@
 }
 
 .when {
-  color: #fff;
+  color: var(--sml-ink);
   font-size: 1.0625rem;
   line-height: 1.55;
 }

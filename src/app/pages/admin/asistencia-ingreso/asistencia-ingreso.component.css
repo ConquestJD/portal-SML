@@ -1,15 +1,13 @@
 /* Se lee de pie y a unos pasos: letra grande, poco texto y un color por resultado */
 .kiosk {
-  --state: var(--sml-blue-night);
-
   position: fixed;
   inset: 0;
   z-index: 4000;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
-  background: var(--sml-blue-night);
-  color: #fff;
+  background: var(--sml-paper);
+  color: var(--sml-ink);
   font: 400 1.125rem/1.5 var(--sml-font);
 }
 
@@ -72,7 +70,7 @@ ul {
 
 .kiosk__school span {
   display: block;
-  color: var(--sml-on-blue);
+  color: var(--sml-ink-soft);
   font-size: 1.0625rem;
   font-weight: 400;
   letter-spacing: 0;
@@ -93,20 +91,20 @@ ul {
   gap: 0.625rem;
   min-height: 3rem;
   padding: 0 1.25rem;
-  border: 1px solid rgb(255 255 255 / 0.45);
+  border: 1px solid var(--sml-blue);
   border-radius: var(--sml-radius);
   background: none;
-  color: #fff;
+  color: var(--sml-blue);
   font: 600 1rem var(--sml-font);
   cursor: pointer;
 }
 
 .kiosk__button:hover {
-  background: rgb(255 255 255 / 0.1);
+  background: var(--sml-mist);
 }
 
 .kiosk button:focus-visible {
-  outline: 3px solid #fff;
+  outline: 3px solid var(--sml-blue);
   outline-offset: 2px;
 }
 
@@ -115,32 +113,44 @@ ul {
   display: grid;
   align-items: center;
   overflow-y: auto;
-  padding: 2rem clamp(1.5rem, 7vw, 8rem);
+  padding: 2rem clamp(1.5rem, 5vw, 6rem);
   background: var(--state);
+  color: #fff;
   transition: background-color 0.2s;
 }
 
-.kiosk:not([data-flash='']) .kiosk__stage {
-  background: var(--state);
-}
-
+/* En espera: la instrucción a la izquierda y la laguna al lado, como en el Dashboard */
 .kiosk[data-flash=''] .kiosk__stage {
   background:
-    linear-gradient(90deg, rgb(0 24 47 / 0.92), rgb(0 24 47 / 0.62) 45%, rgb(0 24 47 / 0.25)),
-    url('/images/login/laguna-uspaccocha-2200.webp') 50% 45% / cover;
+    linear-gradient(var(--sml-mist) 0 0) 0 0 / 54% 100% no-repeat,
+    url('/images/login/laguna-uspaccocha-2200.webp') 100% 45% / auto 100% no-repeat var(--sml-mist);
+  color: var(--sml-ink);
 }
 
 .idle {
   max-width: 44rem;
 }
 
-.idle h1,
-.pass h1 {
-  color: #fff;
+/* Todo el texto queda en su mitad, nunca sobre la foto */
+.kiosk[data-flash=''] .idle {
+  max-width: calc(54vw - 2 * clamp(1.5rem, 5vw, 6rem));
+}
+
+/* Sobre el color de cada resultado, en blanco; en espera, en azul */
+.kiosk h1 {
+  color: inherit;
+}
+
+.kiosk[data-flash=''] h1 {
+  color: var(--sml-blue);
+}
+
+.kiosk:not([data-flash='']) .kiosk__stage .sml-button {
+  box-shadow: 0 0 0 1px #fff;
 }
 
 .idle h1 {
-  font-size: clamp(2.75rem, 6.5vw, 6rem);
+  font-size: clamp(2.5rem, 4.6vw, 5rem);
   font-weight: var(--sml-title-weight);
   letter-spacing: var(--sml-title-spacing);
   line-height: 1.02;
@@ -239,12 +249,12 @@ ul {
   flex-wrap: wrap;
   gap: 0.25rem 3rem;
   padding: 1.125rem 2rem 1.25rem;
-  color: var(--sml-on-blue);
+  color: var(--sml-ink-soft);
 }
 
 .kiosk__foot b {
   margin-right: 0.25rem;
-  color: #fff;
+  color: var(--sml-blue);
   font-size: 1.875rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -261,7 +271,8 @@ ul {
   box-sizing: border-box;
   width: min(28rem, 100vw);
   background: var(--sml-paper);
-  box-shadow: -1rem 0 3rem rgb(0 12 24 / 0.35);
+  border-left: 1px solid var(--sml-line);
+  box-shadow: -1rem 0 3rem -1rem rgb(0 24 47 / 0.2);
   color: var(--sml-ink);
   font-size: 1rem;
   visibility: hidden;
@@ -302,10 +313,6 @@ ul {
 
 .log header button:hover {
   background: var(--sml-blue-wash);
-}
-
-.kiosk .log button:focus-visible {
-  outline-color: var(--sml-blue);
 }
 
 .log__empty {
@@ -367,6 +374,25 @@ ul {
 
   .kiosk__stage {
     padding: 1.5rem 1.25rem;
+  }
+
+  /* Sin ancho para las dos mitades, la foto va debajo del texto */
+  .kiosk[data-flash=''] .kiosk__stage {
+    grid-template-rows: auto minmax(9rem, 1fr);
+    gap: 1.5rem;
+    padding-bottom: 0;
+    background: var(--sml-mist);
+  }
+
+  .kiosk[data-flash=''] .kiosk__stage::after {
+    content: '';
+    align-self: stretch;
+    margin-inline: -1.25rem;
+    background: url('/images/login/laguna-uspaccocha-1200.webp') 50% 50% / cover;
+  }
+
+  .kiosk[data-flash=''] .idle {
+    max-width: 40rem;
   }
 
   .kiosk__foot {

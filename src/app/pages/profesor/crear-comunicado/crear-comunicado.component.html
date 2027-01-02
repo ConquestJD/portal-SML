@@ -1,158 +1,105 @@
-<div class="prof-page compose">
-
-  <header class="compose__mast">
-    <button type="button" class="compose__back" (click)="cancel()">← Comunicados del curso</button>
+<header class="head">
+  <div class="head__text">
+    <button type="button" class="head__back" (click)="cancel()">← Comunicados</button>
+    <h1>{{ pageTitle() }}</h1>
     @if (courseSubtitle()) {
-      <p class="compose__kicker">{{ courseSubtitle() }}</p>
+      <p class="head__lead">{{ courseSubtitle() }}</p>
     }
-    <h1 class="compose__title">{{ pageTitle() }}</h1>
-  </header>
+  </div>
+</header>
 
-  <div class="prof-page__body">
+<div class="prof-page__body">
+  @if (error()) {
+    <p class="prof-alert" role="alert">{{ error() }}</p>
+  }
 
-    @if (loading()) {
-      <p class="feed__empty">Cargando…</p>
-    } @else if (error() && !course()) {
-      <div class="prof-alert" role="alert">{{ error() }}</div>
-      <button type="button" class="prof-link" (click)="cancel()">Volver</button>
-    } @else {
+  @if (loading()) {
+    <p class="feed__empty" role="status">Cargando…</p>
+  } @else if (course() || !error()) {
+    <form (ngSubmit)="saveComunicado()" class="form">
+      <div class="split">
+        <section class="sheet form__main" aria-label="El comunicado">
+          <label class="field field__title">
+            <span class="field__label">Título</span>
+            <input type="text" name="title" [ngModel]="title()" (ngModelChange)="title.set($event)" required />
+          </label>
+          <label class="field">
+            <span class="field__label">Mensaje</span>
+            <textarea name="content" rows="12" [ngModel]="content()" (ngModelChange)="content.set($event)" required></textarea>
+          </label>
 
-      @if (error()) {
-        <div class="prof-alert" role="alert">{{ error() }}</div>
-      }
-
-      <form (ngSubmit)="saveComunicado()" class="compose__form">
-        <div class="compose__main">
-          <label class="visually-hidden" for="title">Título</label>
-          <input
-            type="text"
-            id="title"
-            name="title"
-            class="compose__headline"
-            [ngModel]="title()"
-            (ngModelChange)="title.set($event)"
-            placeholder="Título del comunicado"
-            required
-          />
-
-          <label class="visually-hidden" for="content">Mensaje</label>
-          <textarea
-            id="content"
-            name="content"
-            class="compose__prompt"
-            rows="12"
-            [ngModel]="content()"
-            (ngModelChange)="content.set($event)"
-            placeholder="Escribe el mensaje. Lo verán los alumnos y los apoderados de este curso."
-            required
-          ></textarea>
-
-          <section class="refs">
-            <header class="refs__head">
-              <h2>Adjuntos</h2>
-              @if (remainingSlots() > 0) {
-                <span>Opcional · {{ remainingSlots() }} disponibles</span>
-              } @else {
-                <span>Límite de 5 archivos</span>
-              }
-            </header>
+          <div class="field">
+            <span class="field__label">Archivos (opcional, hasta 5)</span>
             <div
-              class="refs__zone"
+              class="drop"
               [class.is-over]="fileDragOver()"
-              [class.is-full]="remainingSlots() <= 0"
               (dragover)="onFileDragOver($event)"
               (dragenter)="onFileDragOver($event)"
               (dragleave)="onFileDragLeave($event)"
               (drop)="onFileDrop($event)"
             >
-              <input
-                #fileInput
-                type="file"
-                id="file-upload"
-                class="file-input"
-                multiple
-                (change)="onFileSelected($event)"
-                [disabled]="remainingSlots() <= 0"
-              />
-              <button type="button" class="refs__drop" (click)="browseFiles($event)" [disabled]="remainingSlots() <= 0">
-                Elige archivos o arrástralos aquí
-              </button>
+              <input #fileInput type="file" class="drop__input" multiple tabindex="-1" aria-hidden="true" (change)="onFileSelected($event)" [disabled]="remainingSlots() <= 0" />
+              <button type="button" class="drop__btn" (click)="browseFiles($event)" [disabled]="remainingSlots() <= 0">{{ remainingSlots() > 0 ? 'Elige archivos o arrástralos aquí' : 'Ya hay 5 archivos' }}</button>
             </div>
-
-            @if (isEditMode() && existingAttachments().length) {
-              <ul class="refs__list">
-                @for (att of existingAttachments(); track att.id) {
-                  <li>
-                    <span class="refs__name">{{ att.name }}</span>
-                    <span class="refs__size">Publicado</span>
-                    <button type="button" class="prof-link" (click)="openExistingAttachment(att)">Descargar</button>
+            @if (existingAttachments().length || selectedFiles().length) {
+              <ul class="files">
+                @if (isEditMode()) {
+                  @for (att of existingAttachments(); track att.id) {
+                  <li class="file">
+                    <i class="far fa-file" aria-hidden="true"></i>
+                    <span class="file__body">
+                      <span class="file__name">{{ att.name }}</span>
+                      <span class="file__meta">Ya publicado</span>
+                    </span>
+                    <button type="button" class="prof-link" [attr.aria-label]="'Descargar ' + att.name" (click)="openExistingAttachment(att)">Descargar</button>
                   </li>
+                  }
                 }
-              </ul>
-            }
-
-            @if (selectedFiles().length) {
-              <ul class="refs__list">
                 @for (f of selectedFiles(); track fileKey(f)) {
-                  <li>
-                    <span class="refs__name">{{ f.name }}</span>
-                    <span class="refs__size">{{ formatFileSize(f.size) }}</span>
-                    <button type="button" class="prof-link prof-link--danger" (click)="removeFile(f)">Quitar</button>
+                  <li class="file">
+                    <i class="far fa-file" aria-hidden="true"></i>
+                    <span class="file__body">
+                      <span class="file__name">{{ f.name }}</span>
+                      <span class="file__meta">{{ formatFileSize(f.size) }}</span>
+                    </span>
+                    <button type="button" class="prof-link prof-link--danger" [attr.aria-label]="'Quitar ' + f.name" (click)="removeFile(f)">Quitar</button>
                   </li>
                 }
               </ul>
             }
-          </section>
-        </div>
-
-        <aside class="compose__aside">
-          <section class="rule">
-            <h2>Prioridad</h2>
-            <div class="ways" role="radiogroup" aria-label="Prioridad">
-              <label class="way" [class.is-on]="priority() === 'LOW'">
-                <input type="radio" name="priority" value="LOW" [ngModel]="priority()" (ngModelChange)="priority.set($event)" />
-                <span class="way__name">Normal</span>
-              </label>
-              <label class="way" [class.is-on]="priority() === 'MEDIUM'">
-                <input type="radio" name="priority" value="MEDIUM" [ngModel]="priority()" (ngModelChange)="priority.set($event)" />
-                <span class="way__name">Importante</span>
-              </label>
-              <label class="way" [class.is-on]="priority() === 'HIGH'">
-                <input type="radio" name="priority" value="HIGH" [ngModel]="priority()" (ngModelChange)="priority.set($event)" />
-                <span class="way__name">Urgente</span>
-                <span class="way__hint">Se destaca en el boletín</span>
-              </label>
-            </div>
-          </section>
-
-          <section class="rule">
-            <h2>Quién lo ve</h2>
-            <p class="rule__hint">Estudiantes de este curso y sus apoderados. Se publica de inmediato.</p>
-          </section>
-
-          @if (title() || content()) {
-            <section class="rule rule--preview">
-              <h2>Así se verá</h2>
-              <p class="preview__kicker">
-                <span class="preview__badge" [class.is-urgent]="priority() === 'HIGH'">{{ priorityLabel() }}</span>
-              </p>
-              <p class="preview__title">{{ title() || 'Título' }}</p>
-              <p class="preview__body">{{ content() || '…' }}</p>
-            </section>
-          }
-
-          <div class="compose__actions">
-            <button type="submit" class="prof-btn prof-btn--solid" [disabled]="!canSave() || saving()">
-              {{ saving() ? (isEditMode() ? 'Guardando…' : 'Publicando…') : (isEditMode() ? 'Guardar cambios' : 'Publicar comunicado') }}
-            </button>
-            <button type="button" class="prof-link" (click)="cancel()" [disabled]="saving()">Cancelar</button>
           </div>
+        </section>
 
-          @if (!canSave()) {
-            <p class="compose__need">Faltan el título o el mensaje.</p>
-          }
-        </aside>
-      </form>
-    }
-  </div>
+        <section class="sheet form__side" aria-label="Importancia">
+          <fieldset class="ways">
+            <legend>Importancia</legend>
+            <label class="way" [class.is-on]="priority() === 'LOW'">
+              <input type="radio" name="priority" value="LOW" [ngModel]="priority()" (ngModelChange)="priority.set($event)" />
+              <span class="way__name">Normal</span>
+            </label>
+            <label class="way" [class.is-on]="priority() === 'MEDIUM'">
+              <input type="radio" name="priority" value="MEDIUM" [ngModel]="priority()" (ngModelChange)="priority.set($event)" />
+              <span class="way__name">Importante</span>
+            </label>
+            <label class="way" [class.is-on]="priority() === 'HIGH'">
+              <input type="radio" name="priority" value="HIGH" [ngModel]="priority()" (ngModelChange)="priority.set($event)" />
+              <span class="way__name">Urgente</span>
+              <span class="way__hint">Sale en rojo en el inicio de los alumnos</span>
+            </label>
+          </fieldset>
+          <p class="side__hint">Lo verán los alumnos de este curso y sus padres apenas lo publiques.</p>
+        </section>
+      </div>
+
+      <div class="form__actions">
+        <button type="submit" class="prof-btn prof-btn--solid" [disabled]="!canSave() || saving()">
+          {{ saving() ? 'Guardando…' : isEditMode() ? 'Guardar cambios' : 'Publicar comunicado' }}
+        </button>
+        <button type="button" class="prof-link" (click)="cancel()" [disabled]="saving()">Cancelar</button>
+        @if (!canSave()) {
+          <p>Completa el título y el mensaje.</p>
+        }
+      </div>
+    </form>
+  }
 </div>

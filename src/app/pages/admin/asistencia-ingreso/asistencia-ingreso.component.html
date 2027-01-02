@@ -31,7 +31,7 @@
           }
         </p>
         @if (readerSupported()) {
-          <button type="button" class="sml-button sml-button--light" (click)="pairReader()" [disabled]="pairing()">
+          <button type="button" class="sml-button sml-button--compact" (click)="pairReader()" [disabled]="pairing()">
             {{ pairing() ? 'Buscando…' : 'Detectar lector' }}
           </button>
         }

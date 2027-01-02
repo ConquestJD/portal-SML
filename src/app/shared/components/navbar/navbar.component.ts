@@ -3,9 +3,7 @@ import { RouterLink, Router, NavigationEnd } from '@angular/router';
 import { AuthService, UserRole } from '../../../services/auth.service';
 import { NavBadgesService } from '../../../services/nav-badges.service';
 import { filter, Subscription } from 'rxjs';
-import { isTeacherCourseWorkspaceUrl } from '../../../layouts/teacher-course-workspace';
 import { SidebarComponent } from '../sidebar/sidebar.component';
-import { SIDEBAR_GLYPHS } from '../sidebar/sidebar-glyphs';
 import type { NavGroup, NavItem } from './nav-item';
 
 // Los iconos son los de sidebar-glyphs.ts
@@ -140,17 +138,9 @@ function accountItems(base: string): NavItem[] {
   imports: [RouterLink, SidebarComponent],
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.scss',
-  host: {
-    '[class.sidebar-collapsed]': 'isCollapsed() && !isMobile() && !courseWorkspace()',
-  },
 })
 export class NavbarComponent implements OnInit, OnDestroy {
-  // Estados del sidebar
-  isCollapsed = signal(false);
   isDrawerOpen = signal(false);
-  courseWorkspace = signal(false);
-
-  protected readonly closeGlyph = SIDEBAR_GLYPHS['x'];
   
   // Computed signals
   user = computed(() => this.authService.user());
@@ -202,12 +192,10 @@ export class NavbarComponent implements OnInit, OnDestroy {
   ) {
     // Detectar tamaño de pantalla
     this.checkMobile();
-    this.courseWorkspace.set(isTeacherCourseWorkspaceUrl(this.router.url));
 
     this.routerSubscription = this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
-      .subscribe((event) => {
-        this.courseWorkspace.set(isTeacherCourseWorkspaceUrl(event.urlAfterRedirects));
+      .subscribe(() => {
         this.isDrawerOpen.set(false);
       });
     
@@ -251,35 +239,13 @@ export class NavbarComponent implements OnInit, OnDestroy {
   private checkMobile() {
     if (typeof window !== 'undefined') {
       this.isMobile.set(window.innerWidth < 1024);
-      // En mobile, el sidebar siempre debe estar cerrado por defecto
-      if (window.innerWidth < 1024) {
-        this.isCollapsed.set(false);
-      } else {
-        // Al girar la tableta con el menú abierto, la página no debe quedarse sin desplazamiento
-        this.isDrawerOpen.set(false);
-      }
+      // Al girar la tableta con el menú abierto, la página no debe quedarse sin desplazamiento
+      if (window.innerWidth >= 1024) this.isDrawerOpen.set(false);
     }
   }
   
-  closeCourse() {
-    const path = this.router.url.split('?')[0].split('#')[0];
-    if (this.userRole() === 'profesor') {
-      void this.router.navigateByUrl('/profesor/cursos');
-      return;
-    }
-    if (/^\/tareas\/[^/]+/.test(path)) {
-      void this.router.navigateByUrl('/cursos');
-      return;
-    }
-    void this.router.navigateByUrl('/cursos');
-  }
-
-  toggleSidebar() {
-    if (this.isMobile()) {
-      this.isDrawerOpen.update(v => !v);
-    } else {
-      this.isCollapsed.update(v => !v);
-    }
+  toggleDrawer() {
+    this.isDrawerOpen.update(open => !open);
   }
   
   closeDrawer() {

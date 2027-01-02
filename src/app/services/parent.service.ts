@@ -64,6 +64,7 @@ export interface ParentPayment {
 export interface ParentJustification {
   id: string; reason: string; date: string; status: string;
   submittedAt?: string; notes?: string;
+  createdAt?: string; reviewNotes?: string | null;
   attachments?: { id: string; name: string; url?: string }[];
 }
 

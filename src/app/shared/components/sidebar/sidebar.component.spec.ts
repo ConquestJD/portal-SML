@@ -36,7 +36,7 @@ const ROUTES: Record<UserRole, string[]> = {
   ],
 };
 
-describe('Menú lateral', () => {
+describe('Menú principal', () => {
   const logout = vi.fn();
   const role = signal<UserRole>('admin');
   const pending = signal<Record<string, number>>({});
@@ -51,7 +51,7 @@ describe('Menú lateral', () => {
       element.click();
       fixture.detectChanges();
     };
-    return { fixture, root, button, click, side: root.querySelector<HTMLElement>('#menu-lateral')! };
+    return { fixture, root, button, click, side: root.querySelector<HTMLElement>('#menu-principal')! };
   }
 
   beforeEach(() => {
@@ -97,7 +97,8 @@ describe('Menú lateral', () => {
 
     expect(side.querySelector('.account')?.textContent).toContain('Admin Prueba');
     expect(side.querySelector('.account')?.textContent).toContain('Administrador');
-    click(side.querySelector<HTMLElement>('.account button.row')!);
+    click(side.querySelector<HTMLElement>('.account__who')!);
+    click(side.querySelector<HTMLElement>('#menu-cuenta button')!);
     expect(logout).toHaveBeenCalledOnce();
   });
 
@@ -131,28 +132,13 @@ describe('Menú lateral', () => {
     expect(menu.hidden).toBe(true);
   });
 
-  it('se contrae y muestra el nombre de la opción señalada', () => {
-    const { fixture, root, side, button, click } = render();
-    click(button('Contraer el menú'));
-
-    expect(side.classList).toContain('side--rail');
-    expect(root.classList).toContain('sidebar-collapsed');
-    side.querySelector('nav a[href="/admin/padres"]')!.dispatchEvent(new Event('mouseenter'));
-    fixture.detectChanges();
-    expect(root.querySelector('.tip')?.textContent).toBe('Padres');
-
-    click(button('Mostrar el menú completo'));
-    expect(side.classList).not.toContain('side--rail');
-    expect(root.querySelector('.tip')).toBeNull();
-  });
-
   it('en el celular se abre desde la barra y se cierra con Escape', () => {
     const { fixture, side, button, click } = render(390);
     expect(side.hasAttribute('inert')).toBe(true);
 
     click(button('Abrir menú'));
     expect(side.hasAttribute('inert')).toBe(false);
-    expect(side.classList).toContain('side--open');
+    expect(side.classList).toContain('top--open');
 
     side.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     fixture.detectChanges();

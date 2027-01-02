@@ -171,7 +171,7 @@ export class ReportesComponent implements OnInit {
     // En el celular las pestañas van en una tira: la elegida queda a la vista.
     afterRenderEffect(() => {
       this.kind();
-      const strip = this.host.querySelector<HTMLElement>('.views--folders');
+      const strip = this.host.querySelector<HTMLElement>('.views');
       const chosen = strip?.querySelector<HTMLElement>('[aria-pressed=true]');
       if (strip && chosen) strip.scrollLeft = chosen.offsetLeft - strip.offsetLeft - (strip.clientWidth - chosen.offsetWidth) / 2;
     });

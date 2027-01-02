@@ -1,132 +1,87 @@
-<div class="prof-page compose">
-
-  <header class="compose__mast">
-    <button type="button" class="compose__back" (click)="cancel()">{{ backLabel() }}</button>
+<header class="head">
+  <div class="head__text">
+    <button type="button" class="head__back" (click)="cancel()">{{ backLabel() }}</button>
+    <h1>{{ pageTitle() }}</h1>
     @if (courseLabel()) {
-      <p class="compose__kicker">{{ courseLabel() }}</p>
+      <p class="head__lead">{{ courseLabel() }}</p>
     }
-    <h1 class="compose__title">{{ pageTitle() }}</h1>
-  </header>
+  </div>
+</header>
 
-  <div class="prof-page__body">
+<div class="prof-page__body">
+  @if (error()) {
+    <p class="prof-alert" role="alert">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p class="prof-alert prof-alert--ok" role="status">{{ success() }}</p>
+  }
 
-    @if (error()) {
-      <div class="prof-alert" role="alert">{{ error() }}</div>
-    }
-    @if (success()) {
-      <div class="prof-alert prof-alert--ok" role="status">{{ success() }}</div>
-    }
-
-    <form (ngSubmit)="saveTask()" class="compose__form">
-      <div class="compose__main">
-        <label class="visually-hidden" for="title">Título de la tarea</label>
-        <input
-          type="text"
-          id="title"
-          name="title"
-          class="compose__headline"
-          [ngModel]="title()"
-          (ngModelChange)="title.set($event)"
-          placeholder="Título de la tarea"
-          required
-        />
-
-        <label class="visually-hidden" for="instructions">Instrucciones</label>
-        <textarea
-          id="instructions"
-          name="instructions"
-          class="compose__prompt"
-          rows="12"
-          [ngModel]="instructions()"
-          (ngModelChange)="instructions.set($event)"
-          placeholder="Instrucciones: qué deben hacer, cómo se entrega y cómo se evalúa."
-          required
-        ></textarea>
+  <form (ngSubmit)="saveTask()" class="form">
+    <div class="split">
+      <section class="sheet form__main" aria-label="La tarea">
+          <label class="field field__title">
+            <span class="field__label">Título</span>
+            <input type="text" name="title" [ngModel]="title()" (ngModelChange)="title.set($event)" required />
+          </label>
+          <label class="field">
+            <span class="field__label">Qué deben hacer</span>
+            <textarea name="instructions" rows="12" [ngModel]="instructions()" (ngModelChange)="instructions.set($event)" required></textarea>
+          </label>
 
         @if (!isEditMode()) {
-          <section class="refs">
-            <header class="refs__head">
-              <h2>Material de referencia</h2>
-              <span>Opcional · hasta 5 archivos</span>
-            </header>
+          <div class="field">
+            <span class="field__label">Archivos para los alumnos (opcional, hasta 5)</span>
             <div
-              class="refs__zone"
+              class="drop"
               [class.is-over]="fileDragOver()"
               (dragover)="onFileDragOver($event)"
               (dragenter)="onFileDragOver($event)"
               (dragleave)="onFileDragLeave($event)"
               (drop)="onFileDrop($event)"
             >
-              <input
-                #fileInput
-                type="file"
-                id="file-upload"
-                class="file-input"
-                multiple
-                (change)="onFilesSelected($event)"
-              />
-              <button type="button" class="refs__drop" (click)="browseFiles($event)">
-                Elige archivos o arrástralos aquí
-              </button>
+              <input #fileInput type="file" class="drop__input" multiple tabindex="-1" aria-hidden="true" (change)="onFilesSelected($event)" />
+              <button type="button" class="drop__btn" (click)="browseFiles($event)">Elige archivos o arrástralos aquí</button>
             </div>
             @if (selectedFiles().length > 0) {
-              <ul class="refs__list">
+              <ul class="files">
                 @for (f of selectedFiles(); track fileKey(f)) {
-                  <li>
-                    <span class="refs__name">{{ f.name }}</span>
-                    <span class="refs__size">{{ formatFileSize(f.size) }}</span>
-                    <button type="button" class="prof-link prof-link--danger" (click)="removeFile(f)">Quitar</button>
+                  <li class="file">
+                    <i class="far fa-file" aria-hidden="true"></i>
+                    <span class="file__body">
+                      <span class="file__name">{{ f.name }}</span>
+                      <span class="file__meta">{{ formatFileSize(f.size) }}</span>
+                    </span>
+                    <button type="button" class="prof-link prof-link--danger" [attr.aria-label]="'Quitar ' + f.name" (click)="removeFile(f)">Quitar</button>
                   </li>
                 }
               </ul>
             }
-          </section>
+          </div>
         }
-      </div>
+      </section>
 
-      <aside class="compose__aside">
-        <section class="rule">
-          <h2>Plazo</h2>
-          <label class="visually-hidden" for="dueDate">Fecha límite</label>
-          <input
-            type="date"
-            id="dueDate"
-            name="dueDate"
-            class="rule__input"
-            [ngModel]="dueDate()"
-            (ngModelChange)="onDueDateChange($event)"
-            required
-          />
-          <label class="visually-hidden" for="dueTime">Hora límite</label>
-          <input
-            type="time"
-            id="dueTime"
-            name="dueTime"
-            class="rule__input"
-            [ngModel]="dueTime()"
-            (ngModelChange)="dueTime.set($event)"
-            required
-          />
-          <p class="rule__hint">Por defecto 11:59 p.m. Puedes cambiarla.</p>
-        </section>
+      <section class="sheet form__side" aria-label="Plazo y entrega">
+        <div class="pair">
+          <label class="field">
+            <span class="field__label">Se entrega el</span>
+            <input type="date" name="dueDate" [ngModel]="dueDate()" (ngModelChange)="onDueDateChange($event)" required />
+          </label>
+          <label class="field">
+            <span class="field__label">Hasta las</span>
+            <input type="time" name="dueTime" [ngModel]="dueTime()" (ngModelChange)="dueTime.set($event)" required />
+          </label>
+        </div>
 
-        <section class="rule">
-          <h2>Calificación</h2>
-          <p class="rule__score">20</p>
-          <p class="rule__hint">Nota máxima del sistema.</p>
-        </section>
-
-        <section class="rule">
-          <h2>Cómo se entrega</h2>
-          <div class="ways" role="radiogroup" aria-label="Tipo de entrega">
+        <fieldset class="ways">
+          <legend>Cómo se entrega</legend>
             <label class="way" [class.is-on]="deliveryType() === 'archivo'">
               <input type="radio" name="deliveryType" value="archivo" [ngModel]="deliveryType()" (ngModelChange)="deliveryType.set($event)" />
               <span class="way__name">Archivo</span>
-              <span class="way__hint">PDF, Word, imágenes</span>
+              <span class="way__hint">PDF, Word o imágenes</span>
             </label>
             <label class="way" [class.is-on]="deliveryType() === 'texto'">
               <input type="radio" name="deliveryType" value="texto" [ngModel]="deliveryType()" (ngModelChange)="deliveryType.set($event)" />
-              <span class="way__name">Texto en línea</span>
+              <span class="way__name">Texto escrito en el portal</span>
             </label>
             <label class="way" [class.is-on]="deliveryType() === 'ambos'">
               <input type="radio" name="deliveryType" value="ambos" [ngModel]="deliveryType()" (ngModelChange)="deliveryType.set($event)" />
@@ -136,37 +91,26 @@
               <input type="radio" name="deliveryType" value="clase" [ngModel]="deliveryType()" (ngModelChange)="deliveryType.set($event)" />
               <span class="way__name">En clase</span>
             </label>
-          </div>
-        </section>
+        </fieldset>
 
-        <section class="rule">
-          <h2>Intentos en el portal</h2>
-          <label class="visually-hidden" for="maxSubmissions">Entregas permitidas</label>
-          <input
-            type="number"
-            id="maxSubmissions"
-            name="maxSubmissions"
-            class="rule__input"
-            min="1"
-            max="20"
-            step="1"
-            [ngModel]="maxSubmissions()"
-            (ngModelChange)="onMaxSubmissionsInput($event)"
-          />
-          <p class="rule__hint">Veces que el alumno puede enviar o actualizar. 1 = una sola entrega.</p>
-        </section>
+        <label class="field">
+          <span class="field__label">Entregas permitidas</span>
+          <input type="number" name="maxSubmissions" min="1" max="20" step="1" [ngModel]="maxSubmissions()" (ngModelChange)="onMaxSubmissionsInput($event)" />
+          <span class="field__hint">Con 1, el alumno no puede cambiar lo que envió.</span>
+        </label>
 
-        <div class="compose__actions">
-          <button type="submit" class="prof-btn prof-btn--solid" [disabled]="!canSave() || isSaving()">
-            {{ isSaving() ? 'Guardando…' : (isEditMode() ? 'Guardar cambios' : 'Publicar tarea') }}
-          </button>
-          <button type="button" class="prof-link" (click)="cancel()" [disabled]="isSaving()">Cancelar</button>
-        </div>
+        <p class="side__hint">La tarea se califica de 0 a 20.</p>
+      </section>
+    </div>
 
-        @if (!canSave()) {
-          <p class="compose__need">Faltan título, instrucciones o fecha límite.</p>
-        }
-      </aside>
-    </form>
-  </div>
+    <div class="form__actions">
+      <button type="submit" class="prof-btn prof-btn--solid" [disabled]="!canSave() || isSaving()">
+        {{ isSaving() ? 'Guardando…' : isEditMode() ? 'Guardar cambios' : 'Publicar tarea' }}
+      </button>
+      <button type="button" class="prof-link" (click)="cancel()" [disabled]="isSaving()">Cancelar</button>
+      @if (!canSave()) {
+        <p>Completa el título, qué deben hacer y la fecha.</p>
+      }
+    </div>
+  </form>
 </div>

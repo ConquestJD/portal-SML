@@ -1,9 +1,5 @@
 @import '../_shared/people.css';
 
-:host {
-  --head-crop: 50% 68%;
-}
-
 .children admin-avatar {
   --avatar: 4.5rem;
 }
@@ -22,7 +18,7 @@
 }
 
 .payer:last-child {
-  border-radius: var(--sml-radius-sheet);
+  border-bottom: 0;
 }
 
 @container page (max-width: 46rem) {

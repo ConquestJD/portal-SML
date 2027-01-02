@@ -16,7 +16,8 @@ import {
 } from '../../services/student.service';
 import { AnnouncementService, Announcement } from '../../services/announcement.service';
 import { isMaterialFolder, materialFolderTitle } from '../../services/teacher.service';
-import { courseCoverAlt, resolveCourseCoverUrl } from '../../shared/utils/course-cover';
+import { resolveCourseCoverUrl } from '../../shared/utils/course-cover';
+import { scheduleLabel } from '../../shared/utils/schedule-label';
 import {
   buildFolderContents,
   folderContentCountLabel,
@@ -24,6 +25,7 @@ import {
   isSafeHttpUrl,
   parseMaterialNotes,
 } from '../../shared/utils/material-notes';
+import { ActiveTabInViewDirective } from '../../shared/directives/active-tab-in-view.directive';
 
 type TabType = 'material' | 'tareas' | 'notas' | 'asistencia' | 'comunicados';
 type TaskFilter = 'all' | 'pending' | 'done';
@@ -93,7 +95,7 @@ interface AttendanceMonthGroup {
 @Component({
   selector: 'app-curso-detalle',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, ActiveTabInViewDirective],
   templateUrl: './curso-detalle.component.html',
   styleUrl: './curso-detalle.component.css'
 })
@@ -123,9 +125,6 @@ export class CursoDetalleComponent implements OnInit {
   announcementsError = signal('');
   materialDownloadError = signal('');
 
-  readonly weekDays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-  readonly weekDayShort = ['L', 'M', 'X', 'J', 'V', 'S'];
-
   coverUrl = computed(() => {
     const c = this.course();
     return resolveCourseCoverUrl({
@@ -133,8 +132,6 @@ export class CursoDetalleComponent implements OnInit {
       imageUrl: c?.course?.imageUrl,
     });
   });
-
-  coverAlt = computed(() => courseCoverAlt(this.course()?.name ?? this.course()?.course?.name));
 
   pendingTasksCount = computed(() =>
     this.tasks().filter((t) => !this.taskIsDone(t)).length
@@ -244,11 +241,7 @@ export class CursoDetalleComponent implements OnInit {
     return [...list].sort((a, b) => this.taskSortRank(a) - this.taskSortRank(b));
   });
 
-  overdueTasksCount = computed(() =>
-    this.tasks().filter(t => this.taskKind(t) === 'vencida').length,
-  );
-
-  scheduleCount = computed(() => this.course()?.course?.schedule?.length ?? 0);
+  scheduleLine = computed(() => scheduleLabel(this.course()?.course?.schedule));
 
   attendancePercent = computed(() => {
     const s = this.attendanceSummary();
@@ -259,26 +252,6 @@ export class CursoDetalleComponent implements OnInit {
     const total = present + late + justified + absent;
     if (!total) return '—';
     return `${Math.round(((present + late + justified) / total) * 100)}`;
-  });
-
-  attendanceTotal = computed(() => {
-    const s = this.attendanceSummary();
-    return (s['PRESENT'] ?? 0) + (s['LATE'] ?? 0) + (s['JUSTIFIED'] ?? 0) + (s['ABSENT'] ?? 0);
-  });
-
-  attendanceBar = computed(() => {
-    const total = this.attendanceTotal();
-    const s = this.attendanceSummary();
-    const seg = (key: string) => {
-      const n = s[key] ?? 0;
-      return { n, pct: total ? (n / total) * 100 : 0 };
-    };
-    return {
-      present: seg('PRESENT'),
-      late: seg('LATE'),
-      justified: seg('JUSTIFIED'),
-      absent: seg('ABSENT'),
-    };
   });
 
   attendanceByMonth = computed((): AttendanceMonthGroup[] => {
@@ -303,10 +276,6 @@ export class CursoDetalleComponent implements OnInit {
 
   unreadAnnouncementsCount = computed(() =>
     this.announcements().filter((a) => !a.isRead).length,
-  );
-
-  urgentAnnouncementsCount = computed(() =>
-    this.announcements().filter((a) => this.isUrgentAnnouncement(a)).length,
   );
 
   filteredAnnouncements = computed(() => {
@@ -634,26 +603,14 @@ export class CursoDetalleComponent implements OnInit {
     return (this.course()?.course?.name ?? this.course()?.name ?? '').trim();
   }
 
-  courseCode(): string {
-    return (this.course()?.code ?? this.course()?.course?.code ?? '').trim();
-  }
-
   teacherName(): string {
     return (this.course()?.teacherName ?? '').trim();
   }
 
+  /** Quién lo enseña y de qué año es. El grado es el del propio alumno: no hace falta decírselo. */
   heroMeta(): string {
     const c = this.course();
-    const grade = (c?.course?.grade ?? c?.section?.grade ?? '').trim();
-    const level = (c?.course?.level ?? '').trim();
-    const year = (c?.academicYear?.name ?? c?.period ?? '').trim();
-    return [this.teacherName(), [grade, level].filter(Boolean).join(' · '), year]
-      .filter(Boolean)
-      .join(' · ') || 'Santa María Laura';
-  }
-
-  dayHasClass(day: string): boolean {
-    return (this.course()?.course?.schedule ?? []).some(s => s.day === day);
+    return [this.teacherName(), (c?.academicYear?.name ?? c?.period ?? '').trim()].filter(Boolean).join(' · ');
   }
 
   setTab(tab: TabType) {
@@ -697,12 +654,6 @@ export class CursoDetalleComponent implements OnInit {
         files: folder.files,
       }),
     );
-  }
-
-  folderKindLabel(kind: FolderContentEntry['kind']): string {
-    if (kind === 'link') return 'Enlace';
-    if (kind === 'text') return 'Texto';
-    return 'Archivo';
   }
 
   safeLink(url?: string | null): string | null {
@@ -775,17 +726,10 @@ export class CursoDetalleComponent implements OnInit {
     return Number.isFinite(t) && t < Date.now();
   }
 
-  taskCta(task: StudentTask): string {
-    const kind = this.taskKind(task);
-    if (kind === 'calificada') return 'Ver nota';
-    if (kind === 'entregada') return 'Ver entrega';
-    return 'Entregar';
-  }
-
   deliveryLabel(task: StudentTask): string {
     const d = (task.deliveryType ?? '').toLowerCase();
     if (d === 'texto') return 'Texto';
-    if (d === 'ambos') return 'Archivo o texto';
+    if (d === 'ambos') return 'Archivo y texto';
     if (d === 'clase') return 'En clase';
     return 'Archivo';
   }
@@ -802,13 +746,6 @@ export class CursoDetalleComponent implements OnInit {
     const d = new Date(raw);
     if (Number.isNaN(d.getTime())) return '';
     return d.toLocaleDateString('es-PE', { month: 'short' }).replace('.', '');
-  }
-
-  formatDueDate(raw?: string): string {
-    if (!raw) return 'Sin fecha de entrega';
-    const d = new Date(raw);
-    if (Number.isNaN(d.getTime())) return raw;
-    return d.toLocaleDateString('es-PE', { weekday: 'short', day: 'numeric', month: 'long' });
   }
 
   private taskSortRank(task: StudentTask): number {

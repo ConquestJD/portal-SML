@@ -37,16 +37,9 @@ export class DashboardPadreComponent implements OnInit {
     total: 0,
     percentage: 0,
   });
-  urgentAlerts = signal<ParentDashboard['alerts']>([]);
+  pendingPayments = signal(0);
 
   selectedChildData = computed(() => this.children().find((c) => c.id === this.selectedChildId()));
-
-  readonly shortcuts = [
-    { label: 'Perfil del hijo', link: '/padre/perfil-hijo' },
-    { label: 'Cursos', link: '/padre/cursos' },
-    { label: 'Mensajería', link: '/padre/mensajeria' },
-    { label: 'Pagos', link: '/padre/pagos' },
-  ];
 
   constructor(
     private dashboardService: DashboardService,
@@ -92,7 +85,7 @@ export class DashboardPadreComponent implements OnInit {
       percentage: w?.percentage ?? 0,
     });
     this.recentComunicadosList.set(data.recentComunicados ?? []);
-    this.urgentAlerts.set(data.alerts ?? []);
+    this.pendingPayments.set(data.pendingPayments ?? 0);
   }
 
   loadDashboard(childId: string) {

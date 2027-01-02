@@ -1,8 +1,8 @@
 <admin-page-head heading="Asistencia">
   Ingreso al colegio con carnet@if (cutoff()) {. Desde las {{ cutoff() }} es tardanza}
-  <a headAction class="sml-button sml-button--light" routerLink="/admin/asistencia-ingreso/lector"><admin-icon name="id" />Abrir lector</a>
+  <a headAction class="sml-button sml-button--compact" routerLink="/admin/asistencia-ingreso/lector"><admin-icon name="id" />Abrir lector</a>
   @if (state() === 'ready' && kind() === 'open') {
-    <div headTabs class="views views--folders" role="group" aria-label="Qué alumnos mostrar">
+    <div headTabs class="views" role="group" aria-label="Qué alumnos mostrar">
       @for (option of views(); track option.id) {
         <button type="button" [attr.aria-pressed]="view() === option.id" (click)="view.set(option.id)">
           <span class="views__count" [class.alert]="option.alert && option.count">{{ option.count }}</span>

@@ -2,7 +2,7 @@ import { Component, computed, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService, AssignmentItem, TeacherItem, CourseItem, SectionItem, AcademicYearItem, activeAcademicYear } from '../../../services/admin.service';
-import { onePerGrade } from '../_shared/format';
+import { gradeName, onePerGrade } from '../_shared/format';
 import { AdminTeacherSearchComboboxComponent } from '../_shared/components/teacher-search-combobox/admin-teacher-search-combobox.component';
 
 @Component({
@@ -71,7 +71,7 @@ export class AsignacionDocenteComponent implements OnInit {
   }
 
   gradeDisplay(a: AssignmentItem): string {
-    return (a as { grade?: string }).grade ?? a.section?.grade ?? '—';
+    return gradeName((a as { grade?: string }).grade ?? a.section?.grade) || '—';
   }
 
   save() {

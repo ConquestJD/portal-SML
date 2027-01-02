@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TeacherService } from '../../../services/teacher.service';
 import { pickLocalFiles } from '../_utils/pick-local-files';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 @Component({
   selector: 'app-crear-tarea',
@@ -36,7 +37,7 @@ export class CrearTareaComponent implements OnInit {
 
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
 
-  backLabel = signal('← Tareas del curso');
+  backLabel = signal('← Tareas');
   courseLabel = signal('');
 
   canSave = computed(() => {
@@ -65,7 +66,7 @@ export class CrearTareaComponent implements OnInit {
           const name = c.course?.name ?? '';
           const grade = (c.course?.grade ?? '').trim();
           const level = (c.course?.level ?? '').trim();
-          this.courseLabel.set([name, [grade, level].filter(Boolean).join(' · ')].filter(Boolean).join(' · '));
+          this.courseLabel.set([name, gradeWithLevel(grade, level)].filter(Boolean).join(' · '));
         },
       });
     }

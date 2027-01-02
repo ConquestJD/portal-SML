@@ -1,146 +1,91 @@
-<div class="prof-page exam">
-
-  <header class="exam-mast">
-    <button type="button" class="exam-mast__back" (click)="cancel()">← Exámenes del curso</button>
-    @if (courseLabel()) {
-      <p class="exam-mast__kicker">{{ courseLabel() }}</p>
-    }
-    <h1 class="exam-mast__title">{{ exam()?.title || 'Examen' }}</h1>
+<header class="head">
+  <div class="head__text">
+    <button type="button" class="head__back" (click)="cancel()">← Exámenes</button>
+    <h1>{{ exam()?.title || 'Examen' }}</h1>
     @if (exam(); as current) {
-      <ul class="exam-mast__facts">
-        <li>{{ formatExamDate(current.examDate) }}</li>
-        @if (current.period?.name) {
-          <li>{{ current.period?.name }}</li>
-        }
-        <li>Sobre {{ current.maxScore }}</li>
-      </ul>
-    }
-  </header>
-
-  <div class="prof-page__body">
-
-    @if (loading()) {
-      <p class="feed__empty">Cargando examen…</p>
-    } @else if (exam(); as current) {
-
-      @if (error()) {
-        <div class="prof-alert" role="alert">{{ error() }}</div>
-      }
-      @if (success()) {
-        <div class="prof-alert prof-alert--ok" role="status">{{ success() }}</div>
-      }
-
-      <div class="exam-layout">
-        <div class="exam-main">
-          <div class="toolbar">
-            <label class="search">
-              <span class="visually-hidden">Buscar alumno</span>
-              <input
-                type="search"
-                placeholder="Buscar alumno…"
-                [ngModel]="searchQuery()"
-                (ngModelChange)="searchQuery.set($event)"
-              />
-            </label>
-          </div>
-
-          <nav class="prof-tabs prof-tabs--inline" aria-label="Filtro de alumnos">
-            <button type="button" class="prof-tabs__btn" [class.active]="filterChip() === 'all'" (click)="setFilter('all')">Todos</button>
-            <button type="button" class="prof-tabs__btn" [class.active]="filterChip() === 'pending'" (click)="setFilter('pending')">Pendientes</button>
-            <button type="button" class="prof-tabs__btn" [class.active]="filterChip() === 'graded'" (click)="setFilter('graded')">Calificados</button>
-          </nav>
-
-          @if (students().length === 0) {
-            <p class="feed__empty">Sin alumnos para calificar en este curso.</p>
-          } @else if (filteredStudents().length === 0) {
-            <p class="feed__empty">Ningún alumno coincide con ese filtro.</p>
-          } @else {
-            <section class="acta" aria-label="Notas del examen">
-              <header class="acta__head">
-                <span>Alumno</span>
-                <span>Estado</span>
-                <span>Nota</span>
-              </header>
-              <ul class="acta__list">
-                @for (student of filteredStudents(); track student.id) {
-                  <li class="acta__row" [class.is-done]="isGraded(student.id)">
-                    <div class="acta__person">
-                      <span class="acta__mark">{{ studentInitials(student.name) }}</span>
-                      <span class="acta__text">
-                        <span class="acta__name">{{ student.name }}</span>
-                        @if (student.code) {
-                          <span class="acta__code">{{ student.code }}</span>
-                        }
-                      </span>
-                    </div>
-                    <span class="acta__status" [class.is-on]="isGraded(student.id)">
-                      {{ isGraded(student.id) ? 'Calificado' : 'Pendiente' }}
-                    </span>
-                    <input
-                      class="acta__score"
-                      [class.is-bad]="isInvalid(student.id)"
-                      type="number"
-                      min="0"
-                      [max]="current.maxScore"
-                      step="0.5"
-                      inputmode="decimal"
-                      [attr.data-exam-cell]="student.id"
-                      [ngModel]="periodInput(student.id)"
-                      (ngModelChange)="setDraftScore(student.id, $event)"
-                      (keydown)="onScoreKeydown($event, student.id)"
-                      [attr.aria-label]="'Nota de ' + student.name"
-                    />
-                  </li>
-                }
-              </ul>
-            </section>
-          }
-        </div>
-
-        <aside class="exam-aside">
-          <section class="exam-brief">
-            <h2>Indicaciones</h2>
-            @if (current.description?.trim()) {
-              <p>{{ current.description }}</p>
-            } @else {
-              <p class="exam-brief__empty">Sin indicaciones para este examen.</p>
-            }
-          </section>
-
-          <section class="exam-stats" aria-label="Resumen">
-            <div>
-              <span class="exam-stats__n">{{ filledCount() }}/{{ students().length }}</span>
-              <span class="exam-stats__l">Calificados</span>
-            </div>
-            <div [class.is-alert]="pendingCount() > 0">
-              <span class="exam-stats__n">{{ pendingCount() }}</span>
-              <span class="exam-stats__l">Pendientes</span>
-            </div>
-            <div>
-              <span class="exam-stats__n">{{ average() ?? '—' }}</span>
-              <span class="exam-stats__l">Promedio</span>
-            </div>
-          </section>
-
-          <p class="exam-aside__hint">Escala de 0 a {{ current.maxScore }}. Enter baja al siguiente. Deja en blanco a quien aún no rinde.</p>
-
-          <button
-            type="button"
-            class="prof-btn prof-btn--solid exam-aside__save"
-            [disabled]="saving() || !dirty()"
-            (click)="saveScores()"
-          >
-            {{ saving() ? 'Guardando…' : 'Guardar notas' }}
-          </button>
-
-          <a
-            [routerLink]="['/profesor/cursos', courseId(), 'examenes', current.id]"
-            class="prof-link"
-          >
-            Editar datos del examen
-          </a>
-        </aside>
-      </div>
+      <p class="head__lead">{{ courseLabel() }}@if (courseLabel()) {. }{{ formatExamDate(current.examDate) }}@if (current.period?.name) {, {{ current.period?.name }}}</p>
     }
   </div>
+  @if (exam(); as current) {
+    <div class="head__actions">
+      <a [routerLink]="['/profesor/cursos', courseId(), 'examenes', current.id]" class="prof-btn">Editar examen</a>
+    </div>
+  }
+</header>
+
+<div class="prof-page__body">
+  @if (error()) {
+    <p class="prof-alert" role="alert">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p class="prof-alert prof-alert--ok" role="status">{{ success() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="feed__empty" role="status">Cargando examen…</p>
+  } @else if (exam(); as current) {
+    @if (current.description?.trim()) {
+      <p class="brief">{{ current.description }}</p>
+    }
+
+    @if (students().length === 0) {
+      <p class="feed__empty">Aún no hay alumnos en este curso.</p>
+    } @else {
+      <div class="view-toggle" role="group" aria-label="Qué alumnos mostrar">
+        <button type="button" [class.active]="filterChip() === 'all'" [attr.aria-pressed]="filterChip() === 'all'" (click)="setFilter('all')">Todos<span class="count">{{ students().length }}</span></button>
+        <button type="button" [class.active]="filterChip() === 'pending'" [attr.aria-pressed]="filterChip() === 'pending'" (click)="setFilter('pending')">Sin nota<span class="count" [class.count--alert]="pendingCount() > 0">{{ pendingCount() }}</span></button>
+        <button type="button" [class.active]="filterChip() === 'graded'" [attr.aria-pressed]="filterChip() === 'graded'" (click)="setFilter('graded')">Con nota<span class="count">{{ filledCount() }}</span></button>
+      </div>
+
+      <div class="toolbar">
+        <label class="search">
+          <span class="visually-hidden">Buscar alumno</span>
+          <input type="search" placeholder="Nombre o código" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" />
+        </label>
+      </div>
+
+      @if (filteredStudents().length === 0) {
+        <p class="feed__empty">Ningún alumno coincide.</p>
+      } @else {
+        <ul class="acta" aria-label="Notas del examen">
+          @for (student of filteredStudents(); track student.id) {
+            <li>
+              <span class="person">
+                <span class="person__face" aria-hidden="true">{{ studentInitials(student.name) }}</span>
+                <span class="person__text">
+                  <span class="person__name">{{ student.name }}</span>
+                  <span class="person__meta">{{ student.code }}</span>
+                </span>
+              </span>
+              <input
+                class="score"
+                [class.is-bad]="isInvalid(student.id)"
+                type="number"
+                min="0"
+                [max]="current.maxScore"
+                step="0.5"
+                inputmode="decimal"
+                [attr.data-exam-cell]="student.id"
+                [ngModel]="periodInput(student.id)"
+                (ngModelChange)="setDraftScore(student.id, $event)"
+                (keydown)="onScoreKeydown($event, student.id)"
+                [attr.aria-label]="'Nota de ' + student.name"
+                [attr.aria-invalid]="isInvalid(student.id) || null"
+              />
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="savebar">
+        <p>
+          Notas de 0 a {{ current.maxScore }}. Con Enter bajas al siguiente; deja en blanco a quien no lo dio.
+          @if (average() !== null) { Promedio: <strong>{{ average() }}</strong>. }
+        </p>
+        <button type="button" class="prof-btn prof-btn--solid" [disabled]="saving() || !dirty()" (click)="saveScores()">
+          {{ saving() ? 'Guardando…' : 'Guardar notas' }}
+        </button>
+      </div>
+    }
+  }
 </div>

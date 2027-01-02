@@ -1,0 +1,41 @@
+/* Inicio de alumnos, profesores y padres */
+
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.home .feed {
+  margin-bottom: 0;
+}
+
+.home__side {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.thumb {
+  flex: none;
+  width: 5rem;
+  height: 3.5rem;
+  border-radius: var(--sml-radius);
+  object-fit: cover;
+}
+
+.feed-row > time {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.feed-row .is-alert {
+  color: var(--crimson);
+}
+
+@media (max-width: 1023px) {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

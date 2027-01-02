@@ -3,7 +3,7 @@
     {{ courses().length ? 'Dicta ' + plural(courses().length, 'curso', 'cursos') + (currentYear() ? ' en ' + currentYear() : '') : 'Sin cursos asignados' }}
   }
   @if (teacher(); as t) {
-    <a headAction [routerLink]="['/admin/profesores', t.id, 'editar']" class="sml-button sml-button--light"><admin-icon name="edit" />Editar datos</a>
+    <a headAction [routerLink]="['/admin/profesores', t.id, 'editar']" class="sml-button sml-button--quiet"><admin-icon name="edit" />Editar datos</a>
   }
   @if (teacher()) {
     <div headTabs class="views" role="group" aria-label="Partes de la ficha">

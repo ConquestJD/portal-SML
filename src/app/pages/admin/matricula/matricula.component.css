@@ -20,7 +20,7 @@
   align-items: center;
   gap: .5rem;
   color: var(--muted);
-  font-size: .85rem;
+  font-size: .9375rem;
   font-weight: 600;
 }
 
@@ -32,7 +32,7 @@
   place-items: center;
   border: 2px solid var(--line);
   font-family: var(--font-display);
-  font-size: .9rem;
+  font-size: .9375rem;
   background: #f4f6f9;
 }
 
@@ -54,7 +54,7 @@
 
 .mat-panels {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 0;
   border: 1px solid var(--line);
 }
@@ -85,18 +85,15 @@
 
 .mat-panel__hint {
   margin: .2rem 0 .9rem;
-  font-size: .8rem;
+  font-size: .9375rem;
   color: var(--muted);
-  font-style: italic;
   font-family: var(--font-display);
 }
 
 .mat-label {
   display: block;
-  font-size: .78rem;
+  font-size: .875rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .04em;
   color: var(--muted);
   margin-bottom: .35rem;
 }
@@ -104,17 +101,18 @@
 .mat-input {
   width: 100%;
   padding: .65rem .75rem;
-  border: none;
-  border-bottom: 2px solid var(--line);
-  background: transparent;
+  border: 1px solid var(--sml-line-control);
+  border-radius: var(--sml-radius);
+  background: #fff;
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: .95rem;
 }
 
 .mat-input:focus {
-  outline: none;
-  border-bottom-color: var(--navy);
+  border-color: var(--navy);
+  outline: 2px solid var(--navy);
+  outline-offset: -1px;
 }
 
 .mat-flow__actions {
@@ -137,7 +135,7 @@
 .mat-btn--pager {
   min-height: 2.25rem;
   padding: .45rem .95rem;
-  font-size: .85rem;
+  font-size: .9375rem;
 }
 
 .mat-table-wrap { overflow-x: auto; }
@@ -150,18 +148,15 @@
 .mat-table th {
   text-align: left;
   padding: .75rem 1rem;
-  font-size: .72rem;
-  text-transform: uppercase;
-  letter-spacing: .05em;
+  font-size: .875rem;
   color: var(--muted);
-  border-bottom: 2px solid var(--line);
-  background: #f7f9fb;
+  border-bottom: 1px solid var(--line);
 }
 
 .mat-table td {
   padding: .8rem 1rem;
   border-bottom: 1px solid var(--line);
-  font-size: .92rem;
+  font-size: .9375rem;
 }
 
 .mat-table__name {
@@ -174,10 +169,8 @@
 
 .mat-pill {
   display: inline-block;
-  font-size: .72rem;
-  font-weight: 700;
-  letter-spacing: .03em;
-  text-transform: uppercase;
+  font-size: .875rem;
+  font-weight: 600;
   padding: .2rem .45rem;
   border: 1px solid var(--line);
   color: var(--muted);
@@ -202,6 +195,7 @@
 }
 
 .mat-table__actions { white-space: nowrap; }
+.mat-table__actions > * + * { margin-left: 1.25rem; }
 
 .mat-pager {
   display: flex;
@@ -209,7 +203,7 @@
   justify-content: center;
   gap: 1rem;
   margin-top: 1rem;
-  font-size: .9rem;
+  font-size: .9375rem;
   color: var(--muted);
 }
 

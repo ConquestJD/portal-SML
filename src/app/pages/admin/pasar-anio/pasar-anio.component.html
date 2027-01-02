@@ -1,7 +1,7 @@
 <admin-page-head [heading]="fromYear() && toYear() ? 'Pasar alumnos a ' + toYear()!.name : 'Pasar alumnos de año'" [back]="{ path: '/admin/configuracion', label: 'Configuración' }">
   @if (fromYear() && rows().length) { Vienen de {{ fromYear()!.name }}. Nada cambia hasta que lo confirmes }
   @if (rows().length && !loading()) {
-    <div headTabs class="views views--folders" role="group" aria-label="Qué alumnos mostrar">
+    <div headTabs class="views" role="group" aria-label="Qué alumnos mostrar">
       @for (option of views(); track option.id) {
         <button type="button" [attr.aria-pressed]="view() === option.id" (click)="show(option.id)">
           <span class="views__count" [class.alert]="option.alert && option.count">{{ option.count }}</span>

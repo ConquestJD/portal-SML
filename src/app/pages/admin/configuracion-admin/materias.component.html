@@ -65,7 +65,7 @@
       <!-- Tal como se verá: la tarjeta en Cursos y la clase en el horario -->
       <div class="preview" aria-hidden="true">
         <admin-course-cover [name]="form.name" [photo]="photo()"><b>{{ form.name || 'Nombre de la materia' }}</b><span>{{ sample() || 'Código' }}</span></admin-course-cover>
-        <p [style.background]="color()"><b>{{ form.name || 'Materia' }}</b><span>08:00 a 09:30</span></p>
+        <p [style.--color]="color()"><b>{{ form.name || 'Materia' }}</b><span>08:00 a 09:30</span></p>
       </div>
 
       <div class="fields">

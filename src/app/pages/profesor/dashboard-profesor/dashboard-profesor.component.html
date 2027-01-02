@@ -1,154 +1,67 @@
-<div class="prof-dash">
-
-  @if (loading()) {
-    <div class="prof-dash__loading" aria-busy="true">
-      <div class="skel skel--hero"></div>
-      <div class="skel-row">
-        <div class="skel skel--tile"></div>
-        <div class="skel skel--tile"></div>
-        <div class="skel skel--tile"></div>
-        <div class="skel skel--tile"></div>
-      </div>
-    </div>
-  } @else if (error()) {
-    <div class="prof-dash__error" role="alert">
+@if (loading()) {
+  <div class="skel" aria-busy="true" aria-label="Cargando tu inicio"></div>
+} @else if (error()) {
+  <div class="prof-page__body">
+    <div class="prof-alert" role="alert">
       <p>{{ error() }}</p>
-      <button type="button" class="prof-dash__retry" (click)="loadDashboard()">Reintentar</button>
+      <button type="button" class="prof-btn prof-btn--solid" (click)="loadDashboard()">Reintentar</button>
     </div>
-  } @else {
+  </div>
+} @else {
+  <header class="head head--photo">
+    <div class="head__text">
+      <h1>{{ greeting() }}, {{ firstName() }}</h1>
+      <p class="head__lead">{{ todayLabel() }}</p>
+    </div>
+    <div class="head__photo"><img src="/images/fondo.webp" alt="Fachada del colegio" decoding="async" /></div>
+  </header>
 
-    <header class="prof-dash__hero">
-      <img class="prof-dash__hero-photo" src="/images/fondo.webp" alt="" decoding="async" />
-      <div class="prof-dash__hero-veil"></div>
-      <div class="prof-dash__hero-content">
-        <div class="prof-dash__welcome">
-          <img src="/only-logo.png" alt="" class="prof-dash__crest" />
-          <div>
-            <p class="prof-dash__kicker">Docente · Santa María Laura</p>
-            <h1 class="prof-dash__title">{{ greeting() }}, {{ firstName() }}</h1>
-            <p class="prof-dash__brand">{{ censusLine() }}</p>
-          </div>
-        </div>
-        <div class="prof-dash__date" aria-label="Fecha de hoy">
-          <span class="prof-dash__date-week">{{ weekdayLabel() }}</span>
-          <span class="prof-dash__date-day">{{ dayNumber() }}</span>
-          <span class="prof-dash__date-month">{{ monthYearLabel() }}</span>
-        </div>
+  <div class="prof-page__body">
+    @if (unreadComunicados() > 0) {
+      <section class="pulse" aria-label="Avisos sin leer">
+        <a routerLink="/profesor/comunicados" class="pulse__item pulse__item--calm">
+          <span class="pulse__n">{{ unreadComunicados() }}</span>
+          <span class="pulse__l">{{ unreadComunicados() === 1 ? 'comunicado sin leer' : 'comunicados sin leer' }}</span>
+        </a>
+      </section>
+    }
+
+    <section class="metrics" aria-label="Tu trabajo de hoy">
+      <a routerLink="/profesor/actividad" class="metric" [class.metric--alert]="pendingGrading() > 0">
+        <span class="metric__n">{{ pendingGrading() }}</span>
+        <span class="metric__l">{{ pendingGrading() === 1 ? 'Entrega por calificar' : 'Entregas por calificar' }}</span>
+      </a>
+      <a routerLink="/profesor/cursos" class="metric" [class.metric--alert]="attendancePending() > 0">
+        <span class="metric__n">{{ attendancePending() }}</span>
+        <span class="metric__l">{{ attendancePending() === 1 ? 'Asistencia por tomar' : 'Asistencias por tomar' }}</span>
+      </a>
+      <div class="metric">
+        <span class="metric__n">{{ totalStudents() }}</span>
+        <span class="metric__l">{{ totalStudents() === 1 ? 'Alumno' : 'Alumnos' }}</span>
       </div>
-    </header>
+    </section>
 
-    <div class="prof-dash__body">
-
-      <section class="census" aria-labelledby="census-title">
-        <div class="census__head">
-          <h2 id="census-title">Tu cátedra</h2>
-          <p>{{ censusLine() }}</p>
-        </div>
-        <div class="metrics">
-          <a routerLink="/profesor/cursos" class="metric">
-            <span class="metric__kicker">Aula</span>
-            <span class="metric__n">{{ totalCourses() }}</span>
-            <span class="metric__l">Cursos</span>
-          </a>
-          <a routerLink="/profesor/cursos" class="metric">
-            <span class="metric__kicker">Nómina</span>
-            <span class="metric__n">{{ totalStudents() }}</span>
-            <span class="metric__l">Estudiantes</span>
-          </a>
-          <a routerLink="/profesor/actividad" class="metric" [class.metric--alert]="pendingGrading() > 0">
-            <span class="metric__kicker">Mesa</span>
-            <span class="metric__n">{{ pendingGrading() }}</span>
-            <span class="metric__l">Por calificar</span>
-          </a>
-          <a routerLink="/profesor/cursos" class="metric" [class.metric--alert]="attendancePending() > 0">
-            <span class="metric__kicker">Pase</span>
-            <span class="metric__n">{{ attendancePending() }}</span>
-            <span class="metric__l">Asistencias</span>
-          </a>
-        </div>
-      </section>
-
-      <section class="desk" aria-labelledby="desk-title">
-        <h2 id="desk-title">Hoy en el aula</h2>
-        @if (hasAttention()) {
-          <div class="pulse">
-            @if (pendingGrading() > 0) {
-              <a routerLink="/profesor/actividad" class="pulse__item">
-                <span class="pulse__n">{{ pendingGrading() }}</span>
-                <span class="pulse__copy">
-                  <span class="pulse__l">Tareas por calificar</span>
-                  <span class="pulse__hint">Revisa las entregas recientes</span>
-                </span>
-              </a>
-            }
-            @if (attendancePending() > 0) {
-              <a routerLink="/profesor/cursos" class="pulse__item">
-                <span class="pulse__n">{{ attendancePending() }}</span>
-                <span class="pulse__copy">
-                  <span class="pulse__l">Asistencias pendientes</span>
-                  <span class="pulse__hint">Pase del día en tus cursos</span>
-                </span>
-              </a>
-            }
-            @if (unreadComunicados() > 0) {
-              <a routerLink="/profesor/comunicados" class="pulse__item">
-                <span class="pulse__n">{{ unreadComunicados() }}</span>
-                <span class="pulse__copy">
-                  <span class="pulse__l">Comunicados sin leer</span>
-                  <span class="pulse__hint">Mural del aula</span>
-                </span>
-              </a>
-            }
-          </div>
-        } @else {
-          <p class="desk__ok">Sin pendientes de mesa. El aula está al día.</p>
-        }
-      </section>
-
-      <section class="directory" aria-labelledby="dir-title">
-        <div class="directory__head">
-          <h2 id="dir-title">El trabajo de hoy</h2>
-          <p>Entrar a cada área del aula</p>
-        </div>
-        <nav class="directory__grid" aria-label="Áreas del aula">
-          @for (item of directory; track item.link) {
-            <a [routerLink]="item.link" class="dir-card">
-              <img [src]="item.photo" alt="" decoding="async" />
-              <span class="dir-card__veil"></span>
-              <span class="dir-card__copy">
-                <span class="dir-card__hint">{{ item.hint }}</span>
-                <span class="dir-card__label">{{ item.label }}</span>
-              </span>
-            </a>
-          }
-        </nav>
-      </section>
-
-      <section class="atelier" aria-labelledby="courses-title">
-        <div class="atelier__head">
-          <h2 id="courses-title">Mis cursos</h2>
-          @if (teacherCourses().length > 0) {
-            <a routerLink="/profesor/cursos">Ver todos</a>
+    <div class="home">
+      <section class="feed" aria-labelledby="courses-title">
+        <div class="feed__head">
+          <h2 id="courses-title">Tus cursos</h2>
+          @if (totalCourses() > previewCourses().length) {
+            <a routerLink="/profesor/cursos" class="prof-link">Ver los {{ totalCourses() }}</a>
           }
         </div>
         @if (teacherCourses().length === 0) {
-          <p class="feed__empty">Sin cursos asignados aún</p>
+          <p class="feed__empty">Aún no tienes cursos asignados.</p>
         } @else {
-          <ul class="course-grid">
+          <ul class="feed__list">
             @for (c of previewCourses(); track c.id) {
               <li>
-                <a [routerLink]="courseLink(c)" class="course-card">
-                  <span class="course-card__band" [style.background]="courseColor(c)"></span>
-                  <span class="course-card__body">
-                    <span class="course-card__mark" [style.background]="courseColor(c)">{{ courseInitial(c) }}</span>
-                    <span class="course-card__copy">
-                      @if (courseSubtitle(c)) {
-                        <span class="course-card__kicker">{{ courseSubtitle(c) }}</span>
-                      }
-                      <span class="course-card__name">{{ c.course?.name || 'Curso' }}</span>
-                      <span class="course-card__meta">{{ rosterLabel(c) }}</span>
-                    </span>
+                <a [routerLink]="courseLink(c)" class="feed-row">
+                  <img class="thumb" [src]="coverUrl(c)" alt="" loading="lazy" />
+                  <span class="feed-row__body">
+                    <span class="feed-row__title">{{ c.course?.name || 'Curso' }}</span>
+                    <span class="feed-row__meta">{{ courseSubtitle(c) }}</span>
                   </span>
+                  <span class="feed-row__side">{{ rosterLabel(c) }}</span>
                 </a>
               </li>
             }
@@ -156,44 +69,31 @@
         }
       </section>
 
-      <div class="prof-dash__split">
-        <section class="feed" aria-labelledby="feed-title">
-          <div class="feed__head">
-            <h2 id="feed-title">Actividad reciente</h2>
-            <a routerLink="/profesor/actividad">Ver toda</a>
-          </div>
-          @if (previewActivity().length === 0) {
-            <p class="feed__empty">El aula está en silencio. Las entregas y publicaciones aparecerán aquí.</p>
-          } @else {
-            <ul class="feed__list">
-              @for (item of previewActivity(); track item.id) {
-                <li>
-                  <a [routerLink]="activityLink(item)" class="feed__link">
-                    <span class="feed__kicker">{{ kindLabel(item.kind) }} · {{ item.courseName }}</span>
-                    <span class="feed__title">{{ item.headline }}</span>
-                    @if (item.detail) {
-                      <span class="feed__excerpt">{{ item.detail }}</span>
-                    }
-                  </a>
-                  <time>{{ activityTime(item.at) }}</time>
-                </li>
-              }
-            </ul>
+      <section class="feed" aria-labelledby="feed-title">
+        <div class="feed__head">
+          <h2 id="feed-title">Actividad reciente</h2>
+          @if (previewActivity().length > 0) {
+            <a routerLink="/profesor/actividad" class="prof-link">Ver toda</a>
           }
-        </section>
-
-        <section class="actions" aria-labelledby="actions-title">
-          <h2 id="actions-title">Hacer ahora</h2>
-          <nav class="actions__list">
-            @for (a of actions; track a.link) {
-              <a [routerLink]="a.link" class="actions__item">
-                <span class="actions__label">{{ a.label }}</span>
-                <span class="actions__hint">{{ a.hint }}</span>
-              </a>
+        </div>
+        @if (previewActivity().length === 0) {
+          <p class="feed__empty">Las entregas y publicaciones de tus cursos aparecerán aquí.</p>
+        } @else {
+          <ul class="feed__list">
+            @for (item of previewActivity(); track item.id) {
+              <li>
+                <a [routerLink]="activityLink(item)" class="feed-row">
+                  <span class="feed-row__body">
+                    <span class="feed-row__title">{{ item.headline }}</span>
+                    <span class="feed-row__meta">{{ kindLabel(item.kind) }} · {{ item.courseName }}</span>
+                  </span>
+                  <time [attr.datetime]="item.at">{{ activityTime(item.at) }}</time>
+                </a>
+              </li>
             }
-          </nav>
-        </section>
-      </div>
+          </ul>
+        }
+      </section>
     </div>
-  }
-</div>
+  </div>
+}

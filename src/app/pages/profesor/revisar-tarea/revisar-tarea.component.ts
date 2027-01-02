@@ -4,13 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TeacherService, TeacherTask, TaskSubmission } from '../../../services/teacher.service';
+import { DialogFocusDirective } from '../../../shared/directives/dialog-focus.directive';
 
 type FilterChip = 'todas' | 'pendiente' | 'entregada' | 'calificada';
 
 @Component({
   selector: 'app-revisar-tarea',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, DialogFocusDirective],
   templateUrl: './revisar-tarea.component.html',
   styleUrl: './revisar-tarea.component.css'
 })
@@ -50,19 +51,26 @@ export class RevisarTareaComponent implements OnInit {
       });
     }
     const f = this.filterChip();
-    if (f === 'todas') return list;
-    if (f === 'calificada') return list.filter(s => s.status === 'GRADED');
-    if (f === 'pendiente') {
-      return list.filter(s => s.status !== 'GRADED' && !s.submittedAt);
-    }
-    if (f === 'entregada') {
-      return list.filter(s => !!s.submittedAt && s.status !== 'GRADED');
-    }
-    return list;
+    return list.filter(s => this.inChip(s, f));
   });
 
-  pendingCount = computed(() => this.submissions().filter(s => s.status !== 'GRADED').length);
-  gradedCount = computed(() => this.submissions().filter(s => s.status === 'GRADED').length);
+  chipCount(chip: FilterChip): number {
+    return this.submissions().filter(s => this.inChip(s, chip)).length;
+  }
+
+  private inChip(s: TaskSubmission, chip: FilterChip): boolean {
+    if (chip === 'calificada') return s.status === 'GRADED';
+    if (chip === 'pendiente') return s.status !== 'GRADED' && !s.submittedAt;
+    if (chip === 'entregada') return s.status !== 'GRADED' && !!s.submittedAt;
+    return true;
+  }
+
+  formatWhen(raw: string): string {
+    const date = new Date(raw);
+    return Number.isNaN(date.getTime())
+      ? raw
+      : date.toLocaleString('es-PE', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  }
 
   ngOnInit() {
     this.courseId.set(this.route.snapshot.paramMap.get('courseId') ?? '');
@@ -72,7 +80,7 @@ export class RevisarTareaComponent implements OnInit {
   }
 
   goBack() {
-    void this.router.navigate(['/profesor/cursos', this.courseId()]);
+    void this.router.navigate(['/profesor/cursos', this.courseId()], { queryParams: { tab: 'tareas' } });
   }
 
   setFilterChip(chip: FilterChip) {
@@ -117,25 +125,6 @@ export class RevisarTareaComponent implements OnInit {
     const dt = t.deliveryType ?? 'archivo';
     if (dt === 'clase') return true;
     return !!sub.submittedAt;
-  }
-
-  statusLabel(status: string): string {
-    switch (status) {
-      case 'PENDING': return 'Pendiente';
-      case 'SUBMITTED': return 'Entregada';
-      case 'LATE': return 'Entrega tardía';
-      case 'GRADED': return 'Calificada';
-      default: return status;
-    }
-  }
-
-  statusBadgeClass(status: string): string {
-    switch (status) {
-      case 'GRADED': return 'badge-success';
-      case 'SUBMITTED': return 'badge-info';
-      case 'LATE': return 'badge-warning';
-      default: return 'badge-secondary';
-    }
   }
 
   openGradeModal(sub: TaskSubmission) {

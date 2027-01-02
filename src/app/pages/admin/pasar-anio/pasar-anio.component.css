@@ -1,9 +1,5 @@
 @import '../_shared/people.css';
 
-:host {
-  --head-crop: 50% 46%;
-}
-
 /* ── Grado por grado ─────────────────────────────────────────────── */
 .grade {
   border-top: 1px solid var(--sml-line);
@@ -32,7 +28,7 @@
 }
 
 .grade__head button:hover {
-  background: #f4f7fb;
+  background: var(--sml-mist);
 }
 
 .grade__head button:focus-visible {
@@ -71,7 +67,7 @@
 /* Abierto, el grado queda a la vista mientras se recorre su lista */
 .grade--open .grade__head {
   position: sticky;
-  top: 0;
+  top: var(--sml-stick);
   z-index: 1;
 }
 
@@ -128,7 +124,7 @@
 /* ── Lo que pasa al confirmar ────────────────────────────────────── */
 .go {
   position: sticky;
-  top: 1.5rem;
+  top: calc(var(--sml-stick) + 1.5rem);
 }
 
 .go__options {
@@ -210,12 +206,12 @@
 }
 
 .result .summary ul {
-  color: #fff;
+  color: var(--sml-ink);
   font-size: 1.0625rem;
 }
 
 .result .summary:last-child {
-  border-radius: var(--sml-radius-sheet);
+  border-bottom: 0;
 }
 
 .result h3 {
@@ -260,10 +256,6 @@
   .grade__head button::after {
     grid-column: 2;
     grid-row: 1 / span 2;
-  }
-
-  .grade--open .grade__head {
-    top: 64px;
   }
 
   .student {

@@ -15,8 +15,15 @@ import { AdminIconComponent } from '../icon/admin-icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AdminAvatarComponent, AdminIconComponent],
   template: `
-    <header class="head" [class.head--person]="person()">
+    <header class="head" [class.head--person]="person()" [class.head--cover]="cover()">
+      @if (cover()) {
+        <!-- Laguna Uspaccocha, Santuario Nacional de Ampay (Abancay). Peter Stewart, dominio público -->
+        <img class="head__photo" src="/images/login/laguna-uspaccocha-2200.webp" alt="" />
+      }
       <div class="head__main">
+        @if (person()) {
+          <div class="head__portrait"><ng-content select="[headPortrait]"><admin-avatar [initials]="initials()" [photo]="photo()" /></ng-content></div>
+        }
         <div class="head__text">
           @if (back(); as link) {
             <a class="head__back" [href]="location.prepareExternalUrl(link.path)" (click)="goBack($event, link.path)"><admin-icon name="back" />{{ link.label }}</a>
@@ -26,13 +33,6 @@ import { AdminIconComponent } from '../icon/admin-icon.component';
         </div>
         <div class="head__actions"><ng-content select="[headAction]" /></div>
       </div>
-      @if (person()) {
-        <div class="head__ribbon">
-          <div class="head__portrait"><ng-content select="[headPortrait]"><admin-avatar [initials]="initials()" [photo]="photo()" /></ng-content></div>
-        </div>
-      } @else if (ribbon()) {
-        <div class="head__ribbon"></div>
-      }
       <div class="head__tabs"><ng-content select="[headTabs]" /></div>
     </header>
   `,
@@ -40,99 +40,77 @@ import { AdminIconComponent } from '../icon/admin-icon.component';
     :host { display: block; container: head / inline-size; }
     .head {
       position: relative;
-      overflow-x: clip;
-      background: var(--sml-blue-night);
-      color: #fff;
+      color: var(--sml-ink);
       font: 400 1rem/1.5 var(--sml-font);
     }
-    /* La laguna del login, con su luz. El azul solo cubre el lado del texto y el pie, donde van las pestañas */
-    .head::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background:
-        linear-gradient(90deg, rgb(0 24 47 / 0.94), rgb(0 24 47 / 0.72) var(--veil, 32%), rgb(0 24 47 / 0.12) calc(var(--veil, 32%) + 36%), rgb(0 24 47 / 0.05)),
-        linear-gradient(transparent 45%, rgb(0 24 47 / 0.55)),
-        var(--photo, url('/images/login/laguna-uspaccocha-1200.webp')) var(--head-crop, 50% 22%) / cover;
-    }
-    @container head (min-width: 76rem) {
-      .head { --photo: url('/images/login/laguna-uspaccocha-2200.webp'); }
-    }
-    /* Con menos ancho el título ocupa más parte de la foto */
-    @container head (max-width: 64rem) {
-      .head { --veil: 58%; }
-    }
-    .head > * { position: relative; }
     .head__main {
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
       justify-content: space-between;
-      align-content: flex-end;
       gap: 1.25rem 2rem;
-      box-sizing: border-box;
-      min-height: var(--head-min, 0);
-      padding: 2.75rem var(--pad, 2.5rem) 2.25rem;
+      padding: 2.75rem var(--pad, 2.5rem) 1.75rem;
     }
-    .head__text { position: relative; min-width: 0; }
-    /* Sombra que sigue al texto: un nombre largo llega a la parte clara de la foto */
-    .head__text::before {
-      content: '';
-      position: absolute;
-      inset: -0.5rem -1.5rem;
-      background: rgb(0 24 47 / 0.6);
-      filter: blur(1.5rem);
-    }
-    .head__text > * { position: relative; }
+    .head__text { min-width: 0; }
     .head__back {
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.75rem;
+      gap: 0.375rem;
+      margin-bottom: 0.625rem;
       padding-block: 0.25rem;
-      color: #fff;
+      color: var(--sml-ink-soft);
       font-weight: 500;
       text-decoration: none;
     }
-    .head__back:hover { text-decoration: underline; text-underline-offset: 0.25em; }
-    .head__back:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 2px; }
+    .head__back admin-icon { width: 1.125rem; height: 1.125rem; }
+    .head__back:hover { color: var(--sml-blue); text-decoration: underline; text-underline-offset: 0.25em; }
+    .head__back:focus-visible { outline: 3px solid var(--sml-blue); outline-offset: 3px; border-radius: 2px; }
     h1 {
-      margin: 0 0 0.375rem;
-      color: #fff;
-      font: var(--sml-title-weight) 3.25rem/1.05 var(--sml-font);
-      letter-spacing: var(--sml-title-spacing);
+      margin: 0;
+      color: var(--sml-blue);
+      font: 500 2.75rem/1.1 var(--sml-font);
+      letter-spacing: -0.03em;
       text-wrap: balance;
       overflow-wrap: anywhere;
     }
-    p { min-height: 1.6875rem; margin: 0; font-size: 1.125rem; text-wrap: pretty; }
+    p { min-height: 1.6875rem; margin: 0.5rem 0 0; color: var(--sml-ink-soft); font-size: 1.125rem; text-wrap: pretty; }
     p[hidden] { display: none; }
     .head__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
     .head__actions:empty, .head__tabs:empty { display: none; }
 
-    /* Ficha de una persona: su retrato sobre la cinta del escudo */
-    .head--person .head__main { min-height: 15rem; padding-left: calc(var(--pad, 2.5rem) + 12rem); padding-bottom: 1.5rem; }
-    .head--person .head__text { align-self: flex-end; }
-    /* Lo que se despliega desde la cabecera, como un buscador, pasa por encima de la cinta */
-    .head:not(.head--person) .head__main { z-index: 2; }
-    .head__ribbon { z-index: 1; height: 0.875rem; border-block: 0.1875rem solid var(--sml-red-crest); background: var(--sml-blue-crest); }
-    .head__portrait {
-      --avatar: 10rem;
-      position: absolute;
-      bottom: -1.625rem;
-      left: var(--pad, 2.5rem);
-      border-radius: 50%;
-      box-shadow: 0 0 0 5px #fff, 0 16px 32px -8px rgb(0 24 47 / 0.55);
+    /* Las pestañas descansan en la línea que separa el título del contenido */
+    .head__tabs { margin-inline: var(--pad, 2.5rem); border-bottom: 1px solid var(--sml-line); }
+
+    /* Ficha de una persona */
+    .head__portrait { --avatar: 7rem; }
+    .head--person .head__main { justify-content: flex-start; align-items: center; }
+    .head--person .head__text { flex: 1 1 20rem; }
+    .head--person .head__actions { align-self: flex-end; }
+
+    /* Portada: la foto de la laguna, entera y sin nada escrito encima */
+    .head--cover { background: var(--sml-mist); }
+    .head--cover .head__main {
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      box-sizing: border-box;
+      width: 54%;
+      min-height: 18.5rem;
+      padding-block: 2.5rem;
     }
-    /* El texto de la primera pestaña empieza donde empieza el nombre */
-    .head--person .head__tabs { padding-left: calc(var(--pad, 2.5rem) + 12rem - 1.125rem); background: var(--sml-paper); box-shadow: var(--sml-shadow-sheet); }
+    .head--cover .head__actions { width: 100%; }
+    .head__photo { position: absolute; inset: 0 0 0 auto; width: 46%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+
     @container head (max-width: 46rem) {
-      .head__main { padding-block: 1.75rem 1.5rem; }
-      h1 { font-size: 2.375rem; }
+      .head__main { padding-block: 1.75rem 1.25rem; }
+      h1 { font-size: 2.125rem; }
       p { font-size: 1rem; }
-      .head--person .head__main { min-height: 0; padding-left: var(--pad); padding-bottom: 5.25rem; }
-      .head--person .head__text { align-self: auto; }
-      .head__portrait { --avatar: 6.5rem; bottom: -1.5rem; }
-      .head--person .head__tabs { padding: 2rem 0.625rem 0; }
+      .head__portrait { --avatar: 4.5rem; }
+      .head--person .head__main { gap: 1rem; }
+      .head--person .head__text { flex: 1 1 12rem; }
+      .head__tabs { margin-inline: 0; }
+      .head--cover .head__photo { position: static; display: block; width: 100%; height: 8.5rem; }
+      .head--cover .head__main { width: auto; min-height: 0; padding-block: 1.5rem; }
     }
   `],
 })
@@ -145,13 +123,13 @@ export class AdminPageHeadComponent {
   readonly photo = input<string | null | undefined>(null);
   readonly initials = input('');
   /** Solo el título. Si no, se guarda sitio para la línea de debajo mientras cargan los datos. */
-  readonly bare = input(false);
+  readonly bare = input(false, { transform: booleanAttribute });
 
-  /** Cabecera de una ficha, con el retrato sobre la cinta del colegio. */
+  /** Cabecera de una ficha, con el retrato junto al nombre. */
   readonly person = input(false, { transform: booleanAttribute });
 
-  /** Cierra la cabecera con la cinta del escudo, sin retrato. */
-  readonly ribbon = input(false, { transform: booleanAttribute });
+  /** Portada del portal: la única cabecera con foto. */
+  readonly cover = input(false, { transform: booleanAttribute });
 
   /** Si se llegó desde esa misma lista, se vuelve a ella tal como estaba, con sus filtros. */
   protected goBack(event: MouseEvent, path: string) {

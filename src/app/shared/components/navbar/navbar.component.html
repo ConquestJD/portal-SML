@@ -3,19 +3,6 @@
   <aside class="signed-out">
     <a routerLink="/login">Iniciar sesión</a>
   </aside>
-} @else if (courseWorkspace()) {
-  <aside class="course-rail" aria-label="Curso abierto">
-    <button
-      type="button"
-      class="course-rail__close"
-      (click)="closeCourse()"
-      aria-label="Cerrar curso"
-      title="Cerrar curso"
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="closeGlyph" /></svg>
-    </button>
-    <img src="/images/login/escudo-sml-400.webp" alt="" class="course-rail__crest" width="400" height="487" />
-  </aside>
 } @else {
   <app-sidebar
     [groups]="navigationGroups()"
@@ -25,10 +12,9 @@
     [roleLabel]="roleLabel()"
     [initials]="getInitials(userName())"
     [photo]="userPhoto()"
-    [collapsed]="isCollapsed() && !isMobile()"
     [mobile]="isMobile()"
     [open]="isMobile() && isDrawerOpen()"
-    (toggled)="toggleSidebar()"
+    (toggled)="toggleDrawer()"
     (closed)="closeDrawer()"
     (signedOut)="logout()"
   />

@@ -38,7 +38,6 @@
             <h2>{{ formData().name || 'Elige la materia' }}</h2>
             <p>{{ (formData().grade | gradeName) || 'Sin grado elegido' }}</p>
           </admin-course-cover>
-          <div class="preview__ribbon"><img src="/images/login/escudo-sml-400.webp" alt="" width="400" height="487" /></div>
           <dl class="details">
             <div><admin-icon name="person" /><dt>Profesor</dt><dd [class.soft]="!teacher()">{{ teacher()?.name ?? 'Sin elegir' }}</dd></div>
             <div><admin-icon name="clock" /><dt>Horario</dt><dd [class.soft]="!when().length">@for (line of when(); track line) {<span>{{ line }}</span>} @empty {Sin clases todavía}</dd></div>

@@ -1,0 +1,40 @@
+/* Ventana para confirmar */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(8 31 53 / 0.55);
+  overflow-y: auto;
+}
+
+.modal {
+  width: min(32rem, 100%);
+  padding: 1.75rem 2rem 2rem;
+  border-radius: var(--sml-radius-sheet);
+  background: var(--surface);
+}
+
+.modal :is(h2, h3) {
+  margin: 0 0 0.625rem;
+  color: var(--ink);
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.modal p {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+}
+
+.modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}

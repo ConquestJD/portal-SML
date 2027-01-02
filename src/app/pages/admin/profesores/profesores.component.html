@@ -1,8 +1,8 @@
 <admin-page-head heading="Profesores">
   @if (!loading() && !failed()) { {{ plural(total(), 'profesor', 'profesores') }} }
-  <a headAction routerLink="/admin/profesores/nuevo" class="sml-button sml-button--light"><admin-icon name="plus" />Registrar profesor</a>
+  <a headAction routerLink="/admin/profesores/nuevo" class="sml-button sml-button--compact"><admin-icon name="plus" />Registrar profesor</a>
   @if (views().length > 1) {
-    <div headTabs class="views views--folders" role="group" aria-label="Qué profesores mostrar">
+    <div headTabs class="views" role="group" aria-label="Qué profesores mostrar">
       @for (option of views(); track option.id) {
         <button type="button" [attr.aria-pressed]="view() === option.id" (click)="view.set(option.id)">
           <span class="views__count" [class.alert]="option.alert && option.count">{{ option.count }}</span>

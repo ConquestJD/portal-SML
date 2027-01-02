@@ -1,642 +1,364 @@
-<div class="prof-page">
-
-  @if (loading()) {
-    <div class="prof-page__body">
-      <p class="feed__empty">Cargando curso…</p>
+@if (loading()) {
+  <div class="skel" aria-busy="true" aria-label="Cargando curso"></div>
+} @else if (error()) {
+  <header class="head"><div class="head__text"><a routerLink="/cursos" class="head__back">← Mis cursos</a><h1>Curso</h1></div></header>
+  <div class="prof-page__body">
+    <p class="prof-alert" role="alert">{{ error() }}</p>
+  </div>
+} @else {
+  <header class="head head--photo">
+    <div class="head__text">
+      <a routerLink="/cursos" class="head__back">← Mis cursos</a>
+      <h1>{{ getCourseName() || 'Curso' }}</h1>
+      @if (heroMeta()) {
+        <p class="head__lead">{{ heroMeta() }}</p>
+      }
+      @if (scheduleLine()) {
+        <p class="head__note">{{ scheduleLine() }}</p>
+      }
     </div>
-  } @else if (error()) {
-    <div class="prof-page__body">
-      <div class="prof-alert" role="alert">
-        <p>{{ error() }}</p>
-        <a routerLink="/cursos" class="prof-link">Volver a cursos</a>
-      </div>
-    </div>
-  } @else {
+    <div class="head__photo"><img [src]="coverUrl()" alt="" decoding="async" /></div>
+  </header>
 
-    <header class="course-hero">
-      <img class="course-hero__photo" [src]="coverUrl()" [alt]="coverAlt()" decoding="async" />
-      <div class="course-hero__veil"></div>
-      <div class="course-hero__content">
-        @if (courseCode()) {
-          <p class="course-hero__code">{{ courseCode() }}</p>
-        }
-        <h1 class="course-hero__title">{{ getCourseName() || 'Curso' }}</h1>
-        <p class="course-hero__meta">{{ heroMeta() }}</p>
-        @if (scheduleCount() > 0) {
-          <div class="day-strip day-strip--hero" aria-label="Días de clase">
-            @for (day of weekDays; track day; let i = $index) {
-              <span class="day-strip__cell" [class.is-on]="dayHasClass(day)" [title]="day">{{ weekDayShort[i] }}</span>
-            }
-          </div>
-        }
-      </div>
-    </header>
+  <div class="prof-page__body">
+    <nav appActiveTabInView class="prof-tabs" aria-label="Partes del curso">
+      <button type="button" class="prof-tabs__btn" [class.active]="activeTab() === 'material'" [attr.aria-current]="activeTab() === 'material' || null" (click)="setTab('material')">Material</button>
+      <button type="button" class="prof-tabs__btn" [class.active]="activeTab() === 'tareas'" [attr.aria-current]="activeTab() === 'tareas' || null" (click)="setTab('tareas')">Tareas@if (pendingTasksCount() > 0) {<span class="count count--alert">{{ pendingTasksCount() }} por entregar</span>}</button>
+      <button type="button" class="prof-tabs__btn" [class.active]="activeTab() === 'notas'" [attr.aria-current]="activeTab() === 'notas' || null" (click)="setTab('notas')">Notas</button>
+      <button type="button" class="prof-tabs__btn" [class.active]="activeTab() === 'asistencia'" [attr.aria-current]="activeTab() === 'asistencia' || null" (click)="setTab('asistencia')">Asistencia</button>
+      <button type="button" class="prof-tabs__btn" [class.active]="activeTab() === 'comunicados'" [attr.aria-current]="activeTab() === 'comunicados' || null" (click)="setTab('comunicados')">Comunicados@if (unreadAnnouncementsCount() > 0) {<span class="count">{{ unreadAnnouncementsCount() }} sin leer</span>}</button>
+    </nav>
 
-    <div class="prof-page__body">
+    @if (activeTab() === 'material') {
+      <!-- Carpetas, notas y archivos: lo mismo dentro de un bimestre que fuera de ellos -->
+      <ng-template #entries let-bin>
+        <ul class="files">
+          @for (folder of bin.folders; track folder.id) {
+            <li>
+              <button type="button" class="file" (click)="openMaterialFolder(folder)">
+                <i class="far fa-folder" aria-hidden="true"></i>
+                <span class="file__body">
+                  <span class="file__name">{{ folder.title }}</span>
+                  <span class="file__meta">{{ folderCountLabel(folder) }}</span>
+                </span>
+                <span class="file__action">Abrir</span>
+              </button>
+            </li>
+          }
+          @for (note of bin.notes; track note.id) {
+            <li>
+              @if (note.kind === 'link' && safeLink(note.url); as href) {
+                <a class="file" [href]="href" target="_blank" rel="noopener noreferrer">
+                  <i class="fas fa-link" aria-hidden="true"></i>
+                  <span class="file__body">
+                    <span class="file__name">{{ note.title }}</span>
+                    <span class="file__meta">Enlace</span>
+                  </span>
+                  <span class="file__action">Abrir</span>
+                </a>
+              } @else {
+                <div class="file">
+                  <i class="fas fa-align-left" aria-hidden="true"></i>
+                  <span class="file__body"><span class="file__text">{{ note.body || note.title }}</span></span>
+                </div>
+              }
+            </li>
+          }
+          @for (f of bin.files; track f.id) {
+            <li>
+              <button type="button" class="file" (click)="downloadMaterial(f)">
+                <i class="far fa-file" aria-hidden="true"></i>
+                <span class="file__body">
+                  <span class="file__name">{{ f.name }}</span>
+                  <span class="file__meta">{{ mimeTypeLabel(f.mimeType) }}@if (f.size) {, {{ formatMaterialFileSize(f.size) }}}</span>
+                </span>
+                <span class="file__action">Descargar</span>
+              </button>
+            </li>
+          }
+        </ul>
+      </ng-template>
 
-      <section class="metrics" aria-label="Resumen del curso">
-        <div class="metric">
-          <span class="metric__n">{{ course()?.average ?? course()?.averageScore ?? gradesCourseAverage() }}</span>
-          <span class="metric__l">Promedio</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">{{ tasks().length || '—' }}</span>
-          <span class="metric__l">Tareas</span>
-        </div>
-        <div class="metric" [class.metric--alert]="pendingTasksCount() > 0">
-          <span class="metric__n">{{ pendingTasksCount() }}</span>
-          <span class="metric__l">Pendientes</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">{{ scheduleCount() || '—' }}</span>
-          <span class="metric__l">Bloques</span>
-        </div>
-      </section>
-
-      @if (pendingTasksCount() > 0) {
-        <section class="pulse" aria-label="Pendientes">
-          <button type="button" class="pulse__item" (click)="setTab('tareas')">
-            <span class="pulse__n">{{ pendingTasksCount() }}</span>
-            <span class="pulse__l">Tareas por entregar en este curso</span>
-          </button>
-        </section>
+      @if (materialDownloadError(); as message) {
+        <p class="prof-alert" role="alert">{{ message }}</p>
       }
 
-      <nav class="prof-tabs" aria-label="Módulos del curso">
-        <button type="button" class="prof-tabs__btn" [class.active]="activeTab() === 'material'" (click)="setTab('material')">Material</button>
-        <button type="button" class="prof-tabs__btn" [class.active]="activeTab() === 'tareas'" (click)="setTab('tareas')">Tareas</button>
-        <button type="button" class="prof-tabs__btn" [class.active]="activeTab() === 'notas'" (click)="setTab('notas')">Notas</button>
-        <button type="button" class="prof-tabs__btn" [class.active]="activeTab() === 'asistencia'" (click)="setTab('asistencia')">Asistencia</button>
-        <button type="button" class="prof-tabs__btn" [class.active]="activeTab() === 'comunicados'" (click)="setTab('comunicados')">Comunicados</button>
-      </nav>
-
-      @if (activeTab() === 'material') {
-        @if (openFolder(); as folder) {
-          <section class="archive">
-            <header class="mod-head">
-              <div>
-                <p class="mod-head__kicker">Carpeta</p>
-                <h2 class="mod-head__title">{{ folder.title }}</h2>
-                <p class="mod-head__meta">Del más antiguo al más reciente.</p>
-              </div>
-              <button type="button" class="prof-link" (click)="closeMaterialFolder()">← Archivo</button>
-            </header>
-            @if (materialDownloadError()) {
-              <p class="prof-alert" role="alert">{{ materialDownloadError() }}</p>
-            }
-            @if (folderEntries().length === 0) {
-              <p class="archive__empty">Esta carpeta no tiene archivos, textos ni enlaces.</p>
-            } @else {
-              <table class="ledger">
-                <thead>
-                  <tr>
-                    <th>Tipo</th>
-                    <th>Contenido</th>
-                    <th>Fecha</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (item of folderEntries(); track item.id) {
-                    <tr>
-                      <td>{{ folderKindLabel(item.kind) }}</td>
-                      <td>
-                        @if (item.kind === 'text') {
-                          <span class="ledger__note">{{ item.body }}</span>
-                        } @else {
-                          {{ item.title }}
-                        }
-                      </td>
-                      <td>{{ item.createdAt ? (item.createdAt | date: 'shortDate') : '—' }}</td>
-                      <td>
-                        @if (item.kind === 'file' && item.fileId) {
-                          <button type="button" class="prof-link" (click)="downloadFolderFile(item)">Descargar</button>
-                        } @else if (item.kind === 'link' && safeLink(item.url); as href) {
-                          <a [href]="href" target="_blank" rel="noopener noreferrer" class="prof-link">Abrir</a>
-                        }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            }
-          </section>
-        } @else {
-        <section class="archive">
-          <header class="mod-head">
-            <div>
-              <p class="mod-head__kicker">Archivo</p>
-              <h2 class="mod-head__title">Material del curso</h2>
-              <p class="mod-head__meta">Cuatro carpetas de bimestre. Lo demás se lista como archivos sueltos.</p>
-            </div>
-          </header>
-
-          @if (materialDownloadError()) {
-            <p class="prof-alert" role="alert">{{ materialDownloadError() }}</p>
-          }
-
-          @if (materialsLoading()) {
-            <p class="feed__empty">Cargando archivo…</p>
+      @if (openFolder(); as folder) {
+        <section aria-labelledby="folder-title">
+          <button type="button" class="head__back" (click)="closeMaterialFolder()">← Todo el material</button>
+          <h2 id="folder-title" class="mod-head__title">{{ folder.title }}</h2>
+          @if (folderEntries().length === 0) {
+            <p class="feed__empty">Esta carpeta no tiene archivos, textos ni enlaces.</p>
           } @else {
-            <div class="shelf" aria-label="Bimestres">
-              @for (bin of bimestreBins(); track bin.id) {
-                <article
-                  class="folder"
-                  [class.is-open]="isMaterialFolderOpen(bin.id)"
-                  [class.is-empty]="binIsEmpty(bin)"
-                  [class.is-placeholder]="bin.kind === 'placeholder'"
-                >
-                  <button type="button" class="folder__tab" (click)="toggleMaterialFolder(bin.id)">
-                    <span class="folder__roman">{{ bin.roman }}</span>
-                    <span class="folder__copy">
-                      <span class="folder__name">{{ bin.title }}</span>
-                      <span class="folder__count">{{ binCountLabel(bin) }}</span>
-                    </span>
-                    <span class="folder__chev" aria-hidden="true">{{ isMaterialFolderOpen(bin.id) ? '−' : '+' }}</span>
-                  </button>
-
-                  @if (isMaterialFolderOpen(bin.id)) {
-                    <div class="folder__drawer">
-                      @if (bin.kind === 'placeholder') {
-                        <p class="archive__empty">Esta carpeta se activa cuando el año lectivo tenga bimestres.</p>
-                      } @else if (binIsEmpty(bin)) {
-                        <p class="archive__empty">Aún no hay material en este bimestre.</p>
-                      } @else {
-                        @if (bin.folders.length) {
-                          <ul class="pockets">
-                            @for (folder of bin.folders; track folder.id) {
-                              <li class="pocket">
-                                <button type="button" class="pocket__tab" (click)="openMaterialFolder(folder)">
-                                  <span class="pocket__glyph" aria-hidden="true">
-                                    <span class="pocket__glyph-tab"></span>
-                                    <span class="pocket__glyph-body"></span>
-                                  </span>
-                                  <span class="pocket__copy">
-                                    <span class="pocket__kicker">Carpeta</span>
-                                    <span class="pocket__title">{{ folder.title }}</span>
-                                    <span class="pocket__count">{{ folderCountLabel(folder) }}</span>
-                                  </span>
-                                  <span class="pocket__chev" aria-hidden="true">→</span>
-                                </button>
-                              </li>
-                            }
-                          </ul>
-                        }
-                        @if (bin.notes.length) {
-                          <ul class="archive__files">
-                            @for (note of bin.notes; track note.id) {
-                              <li class="archive__file">
-                                @if (note.kind === 'link' && safeLink(note.url); as href) {
-                                  <a [href]="href" target="_blank" rel="noopener noreferrer" class="archive__file-name">{{ note.title }}</a>
-                                  <span class="archive__file-type">Enlace</span>
-                                  <span class="archive__file-size">—</span>
-                                  <span></span>
-                                  <a [href]="href" target="_blank" rel="noopener noreferrer" class="prof-link">Abrir</a>
-                                } @else {
-                                  <span class="archive__file-name">{{ note.body || note.title }}</span>
-                                  <span class="archive__file-type">Texto</span>
-                                  <span class="archive__file-size">—</span>
-                                  <span></span>
-                                  <span></span>
-                                }
-                              </li>
-                            }
-                          </ul>
-                        }
-                        @if (bin.files.length) {
-                          <ul class="archive__files">
-                            @for (f of bin.files; track f.id) {
-                              <li class="archive__file">
-                                <button type="button" class="archive__file-name link-like" (click)="downloadMaterial(f)">{{ f.name }}</button>
-                                <span class="archive__file-type">{{ mimeTypeLabel(f.mimeType) }}</span>
-                                <span class="archive__file-size">{{ formatMaterialFileSize(f.size) }}</span>
-                                <span></span>
-                                <button type="button" class="prof-link" (click)="downloadMaterial(f)">Descargar</button>
-                              </li>
-                            }
-                          </ul>
-                        }
-                      }
+            <ul class="files folder-files">
+              @for (item of folderEntries(); track item.id) {
+                <li>
+                  @if (item.kind === 'file' && item.fileId) {
+                    <button type="button" class="file" (click)="downloadFolderFile(item)">
+                      <i class="far fa-file" aria-hidden="true"></i>
+                      <span class="file__body">
+                        <span class="file__name">{{ item.title }}</span>
+                        @if (item.createdAt) { <span class="file__meta">{{ item.createdAt | date: 'd/MM/yyyy' }}</span> }
+                      </span>
+                      <span class="file__action">Descargar</span>
+                    </button>
+                  } @else if (item.kind === 'link' && safeLink(item.url); as href) {
+                    <a class="file" [href]="href" target="_blank" rel="noopener noreferrer">
+                      <i class="fas fa-link" aria-hidden="true"></i>
+                      <span class="file__body">
+                        <span class="file__name">{{ item.title }}</span>
+                        @if (item.createdAt) { <span class="file__meta">{{ item.createdAt | date: 'd/MM/yyyy' }}</span> }
+                      </span>
+                      <span class="file__action">Abrir</span>
+                    </a>
+                  } @else {
+                    <div class="file">
+                      <i class="fas fa-align-left" aria-hidden="true"></i>
+                      <span class="file__body">
+                        <span class="file__text">{{ item.body || item.title }}</span>
+                        @if (item.createdAt) { <span class="file__meta">{{ item.createdAt | date: 'd/MM/yyyy' }}</span> }
+                      </span>
                     </div>
                   }
-                </article>
+                </li>
               }
-            </div>
-
-            @if (hasLooseMaterial() && looseBin(); as loose) {
-              <section class="loose" aria-label="Material suelto">
-                <header class="loose__head">
-                  <h3>Fuera de bimestres</h3>
-                  <span>{{ binCountLabel(loose) }}</span>
-                </header>
-                @if (looseFolders().length) {
-                  <ul class="pockets">
-                    @for (folder of looseFolders(); track folder.id) {
-                      <li class="pocket">
-                        <button type="button" class="pocket__tab" (click)="openMaterialFolder(folder)">
-                          <span class="pocket__glyph" aria-hidden="true">
-                            <span class="pocket__glyph-tab"></span>
-                            <span class="pocket__glyph-body"></span>
-                          </span>
-                          <span class="pocket__copy">
-                            <span class="pocket__kicker">Carpeta</span>
-                            <span class="pocket__title">{{ folder.title }}</span>
-                            <span class="pocket__count">{{ folderCountLabel(folder) }}</span>
-                          </span>
-                          <span class="pocket__chev" aria-hidden="true">→</span>
-                        </button>
-                      </li>
+            </ul>
+          }
+        </section>
+      } @else {
+        @if (materialsLoading()) {
+          <p class="feed__empty" role="status">Cargando material…</p>
+        } @else {
+        <section aria-label="Material del curso">
+          <div class="bins">
+            @for (bin of bimestreBins(); track bin.id) {
+              <div class="bin" [class.is-open]="isMaterialFolderOpen(bin.id)">
+                <button type="button" class="bin__toggle" [attr.aria-expanded]="isMaterialFolderOpen(bin.id)" (click)="toggleMaterialFolder(bin.id)">
+                  <i class="fas fa-chevron-right" aria-hidden="true"></i>
+                  <span class="bin__title">{{ bin.title }}</span>
+                  <span class="bin__count">{{ binCountLabel(bin) }}</span>
+                </button>
+                @if (isMaterialFolderOpen(bin.id)) {
+                  <div class="bin__body">
+                    @if (bin.kind === 'placeholder') {
+                      <p class="feed__empty">Se activa cuando el año lectivo tenga bimestres.</p>
+                    } @else if (binIsEmpty(bin)) {
+                      <p class="feed__empty">Aún no hay material en este bimestre.</p>
+                    } @else {
+                      <ng-container *ngTemplateOutlet="entries; context: { $implicit: bin }" />
                     }
-                  </ul>
+                  </div>
                 }
-                @if (looseNotes().length) {
-                  <ul class="archive__files">
-                    @for (note of looseNotes(); track note.id) {
-                      <li class="archive__file">
-                        @if (note.kind === 'link' && safeLink(note.url); as href) {
-                          <a [href]="href" target="_blank" rel="noopener noreferrer" class="archive__file-name">{{ note.title }}</a>
-                          <span class="archive__file-type">Enlace</span>
-                          <span class="archive__file-size">—</span>
-                          <span></span>
-                          <a [href]="href" target="_blank" rel="noopener noreferrer" class="prof-link">Abrir</a>
-                        } @else {
-                          <span class="archive__file-name">{{ note.body || note.title }}</span>
-                          <span class="archive__file-type">Texto</span>
-                          <span class="archive__file-size">—</span>
-                          <span></span>
-                          <span></span>
-                        }
-                      </li>
-                    }
-                  </ul>
-                }
-                @if (looseFiles().length) {
-                  <ul class="archive__files">
-                    @for (f of looseFiles(); track f.id) {
-                      <li class="archive__file">
-                        <button type="button" class="archive__file-name link-like" (click)="downloadMaterial(f)">{{ f.name }}</button>
-                        <span class="archive__file-type">{{ mimeTypeLabel(f.mimeType) }}</span>
-                        <span class="archive__file-size">{{ formatMaterialFileSize(f.size) }}</span>
-                        <span></span>
-                        <button type="button" class="prof-link" (click)="downloadMaterial(f)">Descargar</button>
-                      </li>
-                    }
-                  </ul>
-                }
-              </section>
+              </div>
             }
+          </div>
+
+          @if (hasLooseMaterial() && looseBin(); as loose) {
+            <section class="feed loose" aria-labelledby="loose-title">
+              <div class="feed__head"><h2 id="loose-title">Fuera de bimestres</h2></div>
+              <ng-container *ngTemplateOutlet="entries; context: { $implicit: loose }" />
+            </section>
           }
         </section>
         }
       }
+    }
 
-      @if (activeTab() === 'tareas') {
-        <section class="brief">
-          <header class="mod-head">
-            <div>
-              <p class="mod-head__kicker">Mesa</p>
-              <h2 class="mod-head__title">Tareas del curso</h2>
-              <p class="mod-head__meta">
-                {{ tasks().length }} {{ tasks().length === 1 ? 'tarea' : 'tareas' }}
-                @if (pendingTasksCount() > 0) {
-                  · {{ pendingTasksCount() }} por entregar
-                }
-              </p>
-            </div>
-          </header>
-
-          @if (overdueTasksCount() > 0 && taskFilter() !== 'done') {
-            <section class="pulse" aria-label="Vencidas">
-              <button type="button" class="pulse__item" (click)="taskFilter.set('pending')">
-                <span class="pulse__n">{{ overdueTasksCount() }}</span>
-                <span class="pulse__l">{{ overdueTasksCount() === 1 ? 'Tarea vencida' : 'Tareas vencidas' }}</span>
-              </button>
-            </section>
-          }
-
-          <div class="toolbar">
-            <nav class="prof-tabs prof-tabs--inline" aria-label="Filtro de tareas">
-              <button type="button" class="prof-tabs__btn" [class.active]="taskFilter() === 'all'" (click)="taskFilter.set('all')">Todas</button>
-              <button type="button" class="prof-tabs__btn" [class.active]="taskFilter() === 'pending'" (click)="taskFilter.set('pending')">Por entregar</button>
-              <button type="button" class="prof-tabs__btn" [class.active]="taskFilter() === 'done'" (click)="taskFilter.set('done')">Entregadas</button>
-            </nav>
+    @if (activeTab() === 'tareas') {
+      <section aria-label="Tareas del curso">
+        @if (tasks().length === 0) {
+          <p class="feed__empty">Aún no hay tareas en este curso.</p>
+        } @else {
+          <div class="chips" role="group" aria-label="Qué tareas mostrar">
+            <button type="button" [class.active]="taskFilter() === 'all'" [attr.aria-pressed]="taskFilter() === 'all'" (click)="taskFilter.set('all')">Todas</button>
+            <button type="button" [class.active]="taskFilter() === 'pending'" [attr.aria-pressed]="taskFilter() === 'pending'" (click)="taskFilter.set('pending')">Por entregar</button>
+            <button type="button" [class.active]="taskFilter() === 'done'" [attr.aria-pressed]="taskFilter() === 'done'" (click)="taskFilter.set('done')">Entregadas</button>
           </div>
 
           @if (filteredTasks().length === 0) {
-            <section class="feed">
-              @if (tasks().length === 0) {
-                <p class="feed__empty">Aún no hay tareas en este curso.</p>
-              } @else {
-                <p class="feed__empty">No hay tareas en este filtro.</p>
-              }
-            </section>
+            <p class="feed__empty">{{ taskFilter() === 'pending' ? 'No tienes tareas por entregar.' : 'Aún no has entregado tareas.' }}</p>
           } @else {
-            <ul class="brief__list">
+            <ul class="clip-list">
               @for (task of filteredTasks(); track task.id) {
                 <li>
-                  <a [routerLink]="['/cursos', courseId(), 'tareas', task.id]" class="brief-card" [attr.data-kind]="taskKind(task)">
-                    <time class="brief-card__when" [attr.datetime]="task.dueDate || null">
-                      <span class="brief-card__day">{{ dueDay(task.dueDate) }}</span>
-                      <span class="brief-card__month">{{ dueMonth(task.dueDate) }}</span>
-                    </time>
-                    <span class="brief-card__body">
-                      <span class="brief-card__kicker">
-                        {{ deliveryLabel(task) }}
-                        · Máx. {{ task.maxScore }}
-                        @if (task.submission?.score != null) {
-                          · Nota {{ task.submission?.score }}
-                        }
-                      </span>
-                      <span class="brief-card__title">{{ task.title }}</span>
-                      <span class="brief-card__meta">{{ formatDueDate(task.dueDate) }}</span>
+                  <a [routerLink]="['/cursos', courseId(), 'tareas', task.id]" class="clip__link">
+                    <time class="date-tile" [class.date-tile--late]="taskKind(task) === 'vencida'" [attr.datetime]="task.dueDate || null"><b>{{ dueDay(task.dueDate) }}</b><span>{{ dueMonth(task.dueDate) }}</span></time>
+                    <span class="clip__body">
+                      <span class="clip__title">{{ task.title }}</span>
+                      <span class="clip__meta">Entrega: {{ deliveryLabel(task).toLowerCase() }}</span>
                     </span>
-                    <span class="brief-card__mark">{{ taskStatusLabel(task) }}</span>
-                    <span class="brief-card__cta">{{ taskCta(task) }}</span>
+                    <span class="state" [attr.data-kind]="taskKind(task)">
+                      @if (task.submission?.score != null) {
+                        Nota {{ task.submission?.score }}
+                      } @else {
+                        {{ taskStatusLabel(task) }}
+                      }
+                    </span>
                   </a>
                 </li>
               }
             </ul>
           }
-        </section>
-      }
+        }
+      </section>
+    }
 
-      @if (activeTab() === 'notas') {
-        <section class="ledger">
-          <header class="mod-head">
-            <div>
-              <p class="mod-head__kicker">Libro de notas</p>
-              <h2 class="mod-head__title">Calificaciones del curso</h2>
-              <p class="mod-head__meta">
-                Bimestres, exámenes y tareas. Promedio {{ gradesCourseAverage() }}
-                @if (exams().length) {
-                  · {{ exams().length }} {{ exams().length === 1 ? 'examen' : 'exámenes' }}
-                }
-              </p>
+    @if (activeTab() === 'notas') {
+      <section aria-label="Notas del curso">
+        <div class="metrics">
+          @for (m of bimestreMarks(); track m.id) {
+            <div class="metric">
+              <span class="metric__n">{{ m.score }}</span>
+              <span class="metric__l">{{ m.title }}</span>
             </div>
-          </header>
+          }
+          <div class="metric metric--main">
+            <span class="metric__n">{{ gradesCourseAverage() }}</span>
+            <span class="metric__l">Promedio del curso</span>
+          </div>
+        </div>
 
-          <div class="marks" aria-label="Notas por bimestre">
-            @for (m of bimestreMarks(); track m.id) {
-              <article class="mark-card">
-                <span class="mark-card__roman">{{ m.roman }}</span>
-                <span class="mark-card__score" [class.is-empty]="m.score === '—'">{{ m.score }}</span>
-                <span class="mark-card__label">{{ m.title }}</span>
-              </article>
+        @if (examsLoading() && courseGradeRows().length === 0) {
+          <p class="feed__empty" role="status">Cargando notas…</p>
+        } @else if (courseGradeRows().length === 0) {
+          <p class="feed__empty">Aún no hay notas en este curso.</p>
+        } @else {
+          <ul class="feed__list ruled">
+            @for (row of courseGradeRows(); track row.id) {
+              <li>
+                @if (row.kind === 'task' && row.taskId) {
+                  <a [routerLink]="['/cursos', courseId(), 'tareas', row.taskId]" class="feed-row">
+                    <ng-container *ngTemplateOutlet="mark; context: { $implicit: row }" />
+                  </a>
+                } @else {
+                  <div class="feed-row">
+                    <ng-container *ngTemplateOutlet="mark; context: { $implicit: row }" />
+                  </div>
+                }
+              </li>
             }
-            <article class="mark-card mark-card--avg">
-              <span class="mark-card__roman">Prom.</span>
-              <span class="mark-card__score" [class.is-empty]="gradesCourseAverage() === '—'">{{ gradesCourseAverage() }}</span>
-              <span class="mark-card__label">Promedio del curso</span>
-            </article>
+          </ul>
+        }
+
+        <ng-template #mark let-row>
+          <span class="feed-row__body">
+            <span class="feed-row__title">{{ row.label }}</span>
+            <span class="feed-row__meta">{{ gradeKindLabel(row.kind) }}@if (row.dateLabel !== '—') { · {{ row.dateLabel }}}@if (row.notes) { · {{ row.notes }}}</span>
+          </span>
+          <span class="feed-row__side">
+            @if (gradeRowPending(row)) {
+              Sin calificar
+            } @else {
+              <strong [class.is-low]="scoreTone(row) === 'low'">{{ row.scoreDisplay }}</strong>
+              @if (row.maxPoints !== '—') { <span>de {{ row.maxPoints }}</span> }
+            }
+          </span>
+        </ng-template>
+      </section>
+    }
+
+    @if (activeTab() === 'asistencia') {
+      <section aria-label="Tu asistencia">
+        @if (attendanceLoading()) {
+          <p class="feed__empty" role="status">Cargando asistencia…</p>
+        } @else if (attendance().length === 0) {
+          <p class="feed__empty">Aún no se ha tomado asistencia en este curso.</p>
+        } @else {
+          @if (attendanceCount('ABSENT') > 3) {
+            <p class="prof-alert" role="status">Tienes {{ attendanceCount('ABSENT') }} faltas en este curso. Habla con tu tutor si necesitas regularizarlas.</p>
+          }
+
+          <div class="metrics">
+            <div class="metric metric--main">
+              <span class="metric__n">{{ attendancePercent() }}%</span>
+              <span class="metric__l">Asistencia</span>
+            </div>
+            <div class="metric">
+              <span class="metric__n">{{ attendanceCount('PRESENT') }}</span>
+              <span class="metric__l">A tiempo</span>
+            </div>
+            <div class="metric">
+              <span class="metric__n">{{ attendanceCount('LATE') }}</span>
+              <span class="metric__l">Tardanzas</span>
+            </div>
+            <div class="metric" [class.metric--alert]="attendanceCount('ABSENT') > 0">
+              <span class="metric__n">{{ attendanceCount('ABSENT') }}</span>
+              <span class="metric__l">Faltas</span>
+            </div>
+            <div class="metric">
+              <span class="metric__n">{{ attendanceCount('JUSTIFIED') }}</span>
+              <span class="metric__l">Justificadas</span>
+            </div>
           </div>
 
-          @if (examsLoading() && courseGradeRows().length === 0) {
-            <p class="feed__empty">Cargando calificaciones…</p>
-          } @else if (courseGradeRows().length === 0) {
-            <p class="feed__empty">Sin calificaciones registradas aún.</p>
+          @for (group of attendanceByMonth(); track group.key) {
+            <section class="month">
+              <h2 class="mod-head__title">{{ group.label }}</h2>
+              <ul class="feed__list ruled">
+                @for (row of group.items; track row.id) {
+                  <li class="feed-row">
+                    <span class="feed-row__body">
+                      <time class="day" [attr.datetime]="row.date || null">{{ formatSessionDate(row.date) }}</time>
+                      @if (row.notes?.trim()) {
+                        <span class="feed-row__meta">{{ row.notes }}</span>
+                      }
+                    </span>
+                    <span class="state" [attr.data-kind]="(row.status || '').toUpperCase()">{{ attendanceStatusLabel(row.status) }}</span>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        }
+      </section>
+    }
+
+    @if (activeTab() === 'comunicados') {
+      <section aria-label="Comunicados del curso">
+        @if (announcementsError()) {
+          <p class="prof-alert" role="alert">{{ announcementsError() }}</p>
+        }
+
+        @if (announcementsLoading()) {
+          <p class="feed__empty" role="status">Cargando comunicados…</p>
+        } @else if (announcements().length === 0) {
+          <p class="feed__empty">Aún no hay comunicados en este curso.</p>
+        } @else {
+          <div class="chips" role="group" aria-label="Qué comunicados mostrar">
+            <button type="button" [class.active]="annFilter() === 'all'" [attr.aria-pressed]="annFilter() === 'all'" (click)="annFilter.set('all')">Todos</button>
+            <button type="button" [class.active]="annFilter() === 'unread'" [attr.aria-pressed]="annFilter() === 'unread'" (click)="annFilter.set('unread')">Sin leer</button>
+            <button type="button" [class.active]="annFilter() === 'urgent'" [attr.aria-pressed]="annFilter() === 'urgent'" (click)="annFilter.set('urgent')">Urgentes</button>
+          </div>
+
+          @if (filteredAnnouncements().length === 0) {
+            <p class="feed__empty">{{ annFilter() === 'unread' ? 'Ya leíste todos los comunicados.' : 'No hay comunicados urgentes.' }}</p>
           } @else {
-            <ul class="eval-list">
-              @for (row of courseGradeRows(); track row.id) {
-                <li>
-                  @if (row.kind === 'task' && row.taskId) {
-                    <a [routerLink]="['/cursos', courseId(), 'tareas', row.taskId]" class="eval-row" [attr.data-kind]="row.kind" [attr.data-tone]="scoreTone(row)">
-                      <span class="eval-row__kind">{{ gradeKindLabel(row.kind) }}</span>
-                      <span class="eval-row__body">
-                        <span class="eval-row__title">{{ row.label }}</span>
-                        <span class="eval-row__meta">
-                          {{ row.dateLabel }}
-                          · Máx. {{ row.maxPoints }}
-                        </span>
-                      </span>
-                      <span class="eval-row__score">
-                        @if (gradeRowPending(row)) {
-                          <span class="eval-row__pending">Sin calificar</span>
-                        } @else {
-                          <strong>{{ row.scoreDisplay }}</strong>
-                          <span>{{ row.pctDisplay !== '—' ? row.pctDisplay : 'de ' + row.maxPoints }}</span>
+            <ul class="clip-list">
+              @for (a of filteredAnnouncements(); track a.id) {
+                <li [class.clip--unread]="!a.isRead">
+                  <a [routerLink]="['/comunicados', a.id]" class="clip__link">
+                    <time class="date-tile" [attr.datetime]="a.publishedAt || a.date || null"><b>{{ sessionDay(a.publishedAt ?? a.date) }}</b><span>{{ sessionMonth(a.publishedAt ?? a.date) }}</span></time>
+                    <span class="clip__body">
+                      <span class="clip__title">{{ a.title }}</span>
+                      <span class="clip__meta">
+                        @if (isUrgentAnnouncement(a)) { <span class="is-urgent">Urgente</span> · }
+                        {{ authorName(a) || announcementTypeLabel(a) }}
+                        @if (announcementAttachmentCount(a) > 0) {
+                          · {{ announcementAttachmentCount(a) }} {{ announcementAttachmentCount(a) === 1 ? 'adjunto' : 'adjuntos' }}
                         }
                       </span>
-                    </a>
-                  } @else {
-                    <div class="eval-row eval-row--static" [attr.data-kind]="row.kind" [attr.data-tone]="scoreTone(row)">
-                      <span class="eval-row__kind">{{ gradeKindLabel(row.kind) }}</span>
-                      <span class="eval-row__body">
-                        <span class="eval-row__title">{{ row.label }}</span>
-                        <span class="eval-row__meta">
-                          {{ row.dateLabel }}
-                          @if (row.kind === 'exam') {
-                            · Máx. {{ row.maxPoints }}
-                          }
-                          @if (row.notes) {
-                            · {{ row.notes }}
-                          }
-                        </span>
-                      </span>
-                      <span class="eval-row__score">
-                        @if (gradeRowPending(row)) {
-                          <span class="eval-row__pending">Sin calificar</span>
-                        } @else {
-                          <strong>{{ row.scoreDisplay }}</strong>
-                          @if (row.pctDisplay !== '—') {
-                            <span>{{ row.pctDisplay }}</span>
-                          } @else if (row.maxPoints !== '—') {
-                            <span>de {{ row.maxPoints }}</span>
-                          }
-                        }
-                      </span>
-                    </div>
-                  }
+                      @if (announcementExcerpt(a); as excerpt) {
+                        <span class="clip__excerpt">{{ excerpt }}</span>
+                      }
+                    </span>
+                    <span class="clip__state" [class.clip__state--new]="!a.isRead">{{ a.isRead ? 'Leído' : 'Sin leer' }}</span>
+                  </a>
                 </li>
               }
             </ul>
           }
-        </section>
-      }
-
-      @if (activeTab() === 'asistencia') {
-        <section class="roll">
-          <header class="mod-head">
-            <div>
-              <p class="mod-head__kicker">Bitácora</p>
-              <h2 class="mod-head__title">Tu asistencia</h2>
-              <p class="mod-head__meta">
-                @if (attendancePercent() !== '—') {
-                  Asistencia efectiva {{ attendancePercent() }}% · {{ attendanceTotal() }} {{ attendanceTotal() === 1 ? 'sesión' : 'sesiones' }}.
-                } @else {
-                  Sesiones registradas en este curso.
-                }
-              </p>
-            </div>
-          </header>
-
-          @if (attendanceLoading()) {
-            <p class="feed__empty">Cargando historial…</p>
-          } @else if (attendance().length === 0) {
-            <p class="feed__empty">Aún no hay sesiones registradas en este curso.</p>
-          } @else {
-            <div class="marks marks--4" aria-label="Resumen de asistencia">
-              <article class="mark-card">
-                <span class="mark-card__roman">Efectiva</span>
-                <span class="mark-card__score">{{ attendancePercent() }}%</span>
-                <span class="mark-card__label">Presente, tardanza y justificada</span>
-              </article>
-              <article class="mark-card mark-card--ok">
-                <span class="mark-card__roman">Presente</span>
-                <span class="mark-card__score">{{ attendanceCount('PRESENT') }}</span>
-                <span class="mark-card__label">Sesiones a tiempo</span>
-              </article>
-              <article class="mark-card mark-card--late">
-                <span class="mark-card__roman">Tardanza</span>
-                <span class="mark-card__score">{{ attendanceCount('LATE') }}</span>
-                <span class="mark-card__label">Llegadas tarde</span>
-              </article>
-              <article class="mark-card mark-card--avg">
-                <span class="mark-card__roman">Faltas</span>
-                <span class="mark-card__score" [class.is-empty]="attendanceCount('ABSENT') === 0">{{ attendanceCount('ABSENT') }}</span>
-                <span class="mark-card__label">{{ attendanceCount('JUSTIFIED') }} justificadas</span>
-              </article>
-            </div>
-
-            @if (attendanceTotal() > 0) {
-              <div class="mix" aria-hidden="true">
-                <span class="mix__seg mix__seg--ok" [style.flex-grow]="attendanceBar().present.n"></span>
-                <span class="mix__seg mix__seg--late" [style.flex-grow]="attendanceBar().late.n"></span>
-                <span class="mix__seg mix__seg--just" [style.flex-grow]="attendanceBar().justified.n"></span>
-                <span class="mix__seg mix__seg--abs" [style.flex-grow]="attendanceBar().absent.n"></span>
-              </div>
-            }
-
-            @if (attendanceCount('ABSENT') > 3) {
-              <section class="pulse" aria-label="Aviso">
-                <div class="pulse__item">
-                  <span class="pulse__n">{{ attendanceCount('ABSENT') }}</span>
-                  <span class="pulse__l">Faltas en este curso. Consulta con tutoría si necesitas regularizar.</span>
-                </div>
-              </section>
-            }
-
-            @for (group of attendanceByMonth(); track group.key) {
-              <section class="roll-month">
-                <h3 class="roll-month__title">{{ group.label }}</h3>
-                <ul class="brief__list">
-                  @for (row of group.items; track row.id) {
-                    <li>
-                      <article class="brief-card" [attr.data-status]="(row.status || '').toUpperCase()">
-                        <time class="brief-card__when" [attr.datetime]="row.date || null">
-                          <span class="brief-card__day">{{ sessionDay(row.date) }}</span>
-                          <span class="brief-card__month">{{ sessionMonth(row.date) }}</span>
-                        </time>
-                        <span class="brief-card__body">
-                          <span class="brief-card__kicker">{{ formatSessionDate(row.date) }}</span>
-                          <span class="brief-card__title">{{ attendanceStatusLabel(row.status) }}</span>
-                          @if (row.notes?.trim()) {
-                            <span class="brief-card__meta">{{ row.notes }}</span>
-                          }
-                        </span>
-                        <span class="brief-card__mark">{{ attendanceStatusLabel(row.status) }}</span>
-                      </article>
-                    </li>
-                  }
-                </ul>
-              </section>
-            }
-          }
-        </section>
-      }
-
-      @if (activeTab() === 'comunicados') {
-        <section class="clips">
-          <header class="mod-head">
-            <div>
-              <p class="mod-head__kicker">Boletín</p>
-              <h2 class="mod-head__title">Comunicados del curso</h2>
-              <p class="mod-head__meta">
-                {{ announcements().length }} {{ announcements().length === 1 ? 'aviso' : 'avisos' }}
-                @if (unreadAnnouncementsCount() > 0) {
-                  · {{ unreadAnnouncementsCount() }} sin leer
-                }
-              </p>
-            </div>
-            <a routerLink="/comunicados" class="prof-link">Ver todos</a>
-          </header>
-
-          @if (announcementsError()) {
-            <div class="prof-alert" role="alert">{{ announcementsError() }}</div>
-          }
-
-          @if (announcementsLoading()) {
-            <p class="feed__empty">Cargando comunicados…</p>
-          } @else if (announcements().length === 0) {
-            <p class="feed__empty">Aún no hay comunicados en este curso.</p>
-          } @else {
-            @if (unreadAnnouncementsCount() > 0 || urgentAnnouncementsCount() > 0) {
-              <div class="marks marks--3" aria-label="Resumen de comunicados">
-                <article class="mark-card">
-                  <span class="mark-card__roman">Total</span>
-                  <span class="mark-card__score">{{ announcements().length }}</span>
-                  <span class="mark-card__label">Publicados en este curso</span>
-                </article>
-                <article class="mark-card">
-                  <span class="mark-card__roman">Sin leer</span>
-                  <span class="mark-card__score" [class.is-empty]="unreadAnnouncementsCount() === 0">{{ unreadAnnouncementsCount() }}</span>
-                  <span class="mark-card__label">Pendientes de lectura</span>
-                </article>
-                <article class="mark-card mark-card--avg">
-                  <span class="mark-card__roman">Urgentes</span>
-                  <span class="mark-card__score" [class.is-empty]="urgentAnnouncementsCount() === 0">{{ urgentAnnouncementsCount() }}</span>
-                  <span class="mark-card__label">Prioridad alta</span>
-                </article>
-              </div>
-            }
-
-            <div class="toolbar">
-              <nav class="prof-tabs prof-tabs--inline" aria-label="Filtro de comunicados">
-                <button type="button" class="prof-tabs__btn" [class.active]="annFilter() === 'all'" (click)="annFilter.set('all')">Todos</button>
-                <button type="button" class="prof-tabs__btn" [class.active]="annFilter() === 'unread'" (click)="annFilter.set('unread')">Sin leer</button>
-                <button type="button" class="prof-tabs__btn" [class.active]="annFilter() === 'urgent'" (click)="annFilter.set('urgent')">Urgentes</button>
-              </nav>
-            </div>
-
-            @if (filteredAnnouncements().length === 0) {
-              <p class="feed__empty">No hay comunicados en este filtro.</p>
-            } @else {
-              <ul class="clip-list">
-                @for (a of filteredAnnouncements(); track a.id) {
-                  <li>
-                    <a
-                      [routerLink]="['/comunicados', a.id]"
-                      class="clip"
-                      [class.clip--urgent]="isUrgentAnnouncement(a)"
-                      [class.clip--unread]="!a.isRead"
-                    >
-                      <time class="clip__when" [attr.datetime]="a.publishedAt || a.date || null">
-                        <span class="clip__day">{{ sessionDay(a.publishedAt ?? a.date) }}</span>
-                        <span class="clip__month">{{ sessionMonth(a.publishedAt ?? a.date) }}</span>
-                      </time>
-                      <span class="clip__body">
-                        <span class="clip__kicker">
-                          {{ announcementTypeLabel(a) }}
-                          @if (isUrgentAnnouncement(a)) { · Urgente }
-                          @if (authorName(a)) { · {{ authorName(a) }} }
-                          @if (announcementAttachmentCount(a) > 0) {
-                            · {{ announcementAttachmentCount(a) }} {{ announcementAttachmentCount(a) === 1 ? 'adjunto' : 'adjuntos' }}
-                          }
-                        </span>
-                        <span class="clip__title">{{ a.title }}</span>
-                        @if (announcementExcerpt(a); as excerpt) {
-                          <span class="clip__excerpt">{{ excerpt }}</span>
-                        }
-                      </span>
-                      <span class="clip__mark">{{ a.isRead ? 'Leído' : 'Nuevo' }}</span>
-                      <span class="clip__cta">Leer</span>
-                    </a>
-                  </li>
-                }
-              </ul>
-            }
-          }
-        </section>
-      }
-    </div>
-  }
-</div>
+        }
+      </section>
+    }
+  </div>
+}

@@ -1,9 +1,5 @@
 @import '../_shared/people.css';
 
-:host {
-  --head-crop: 50% 6%;
-}
-
 .course {
   color: var(--sml-ink);
   font-weight: 500;

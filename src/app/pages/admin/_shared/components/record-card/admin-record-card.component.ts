@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { AdminAvatarComponent } from '../avatar/admin-avatar.component';
 
 /**
- * Tarjeta de una persona, como su carnet: la foto del valle, la cinta y el escudo del colegio, y su retrato.
+ * Tarjeta de una persona: su retrato junto al escudo del colegio, el nombre y dónde está.
  * Lo demás (botones y datos) va dentro de la etiqueta.
  */
 @Component({
@@ -12,47 +12,32 @@ import { AdminAvatarComponent } from '../avatar/admin-avatar.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <article [attr.aria-label]="heading()">
-      <div class="view"></div>
-      <div class="ribbon"><img src="/images/login/escudo-sml-400.webp" alt="" width="400" height="487" /></div>
-      <admin-avatar class="portrait" [initials]="initials()" [photo]="photo()" />
-      <div class="body">
+      <header>
+        <admin-avatar class="portrait" [initials]="initials()" [photo]="photo()" />
+        <img src="/images/login/escudo-sml-400.webp" alt="" width="400" height="487" />
         <h2>{{ heading() }}</h2>
-        <p class="line">{{ line() }}</p>
-        <ng-content />
-      </div>
+        <p>{{ line() }}</p>
+      </header>
+      <div class="body"><ng-content /></div>
     </article>
   `,
   styles: `
     :host { display: block; }
-    article {
-      overflow: hidden;
-      border-radius: var(--sml-radius-sheet);
-      background: var(--sml-paper);
-      box-shadow: var(--sml-shadow-sheet);
+    article { overflow: hidden; border: 1px solid var(--sml-line); border-radius: var(--sml-radius-sheet); background: var(--sml-paper); }
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      padding: 1.5rem 1.5rem 1.25rem;
+      background: var(--sml-mist);
     }
-    .view {
-      height: 7.5rem;
-      background:
-        linear-gradient(rgb(0 24 47 / 0) 40%, rgb(0 24 47 / 0.45)),
-        url('/images/login/laguna-uspaccocha-1200.webp') 40% 12% / 150%;
-    }
-    .ribbon {
-      position: relative;
-      height: 0.875rem;
-      border-block: 0.1875rem solid var(--sml-red-crest);
-      box-sizing: content-box;
-      background: var(--sml-blue-crest);
-    }
-    .ribbon img { position: absolute; top: -2.375rem; right: 1.5rem; width: 4rem; height: auto; }
-    .portrait {
-      --avatar: 6.5rem;
-      position: relative;
-      margin: -4.75rem 0 0 1.5rem;
-      box-shadow: 0 0 0 4px #fff, 0 10px 24px -6px rgb(0 24 47 / 0.45);
-    }
-    .body { padding: 1rem 1.5rem 1.5rem; }
-    h2 { margin: 0; color: var(--sml-ink); font: 600 1.5rem/1.2 var(--sml-font); letter-spacing: -0.025em; text-wrap: balance; overflow-wrap: anywhere; }
-    .line { min-height: 1.5rem; margin: 0.25rem 0 0; color: var(--sml-ink-soft); font: 400 1rem/1.5 var(--sml-font); }
+    header > :nth-child(n + 3) { grid-column: 1 / -1; }
+    .portrait { --avatar: 6rem; }
+    img { width: 2.25rem; height: auto; }
+    h2 { margin: 1rem 0 0; color: var(--sml-blue); font: 500 1.5rem/1.2 var(--sml-font); letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
+    p { min-height: 1.5rem; margin: 0.25rem 0 0; color: var(--sml-ink-soft); font: 400 1rem/1.5 var(--sml-font); }
+    .body { padding: 0.25rem 1.5rem 1.5rem; }
+    .body:empty { display: none; }
   `,
 })
 export class AdminRecordCardComponent {

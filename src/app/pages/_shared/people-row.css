@@ -1,0 +1,40 @@
+/* Una persona en una lista: su círculo, su nombre y una línea más */
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.person__face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--sml-face);
+  color: var(--navy);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.person__text {
+  min-width: 0;
+}
+
+.person__name {
+  display: block;
+  color: var(--navy);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.person__meta {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}

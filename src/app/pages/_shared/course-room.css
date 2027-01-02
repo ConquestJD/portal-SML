@@ -1,0 +1,85 @@
+/* Lo que comparten las aulas de alumnos, profesores y padres */
+
+.head__note {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.chips button {
+  min-height: 2.5rem;
+  padding: 0.25rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--sml-paper);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chips button:hover {
+  border-color: var(--navy);
+  color: var(--navy);
+}
+
+.chips button.active {
+  border-color: var(--navy);
+  background: var(--sml-blue-wash);
+  color: var(--navy);
+}
+
+.chips button:focus-visible {
+  border-radius: 99px;
+}
+
+.ruled {
+  border-block: 1px solid var(--line);
+}
+
+.folder-files {
+  margin-top: 1rem;
+  border-block: 1px solid var(--line);
+}
+
+/* En qué está: lo resuelto en verde, lo que falta en azul y solo lo atrasado en rojo */
+.state {
+  align-self: center;
+  flex: none;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.state:is([data-kind='pendiente'], [data-kind='JUSTIFIED']) {
+  color: var(--navy);
+}
+
+.state:is([data-kind='entregada'], [data-kind='calificada'], [data-kind='PRESENT']) {
+  color: var(--good);
+}
+
+.state[data-kind='LATE'] {
+  color: var(--warn);
+}
+
+.state:is([data-kind='vencida'], [data-kind='ABSENT']) {
+  color: var(--crimson);
+}
+
+.date-tile--late {
+  background: var(--sml-red-wash);
+  color: var(--crimson);
+}
+
+@media (max-width: 767px) {
+  .clip__link .state {
+    grid-column: 2;
+    margin-top: 0.25rem;
+  }
+}

@@ -4,9 +4,7 @@
   display: inline-flex;
   align-items: center;
   gap: .5rem;
-  font-size: .72rem;
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  font-size: .875rem;
   cursor: default;
   pointer-events: none;
 }
@@ -27,11 +25,11 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--navy-deep);
-  color: #d7e2ee;
+  background: var(--sml-mist);
+  color: var(--muted);
   padding: .85rem .75rem;
   text-align: center;
-  border-bottom: 2px solid var(--navy);
+  border-bottom: 1px solid var(--line);
   vertical-align: bottom;
 }
 
@@ -41,7 +39,7 @@
   position: sticky;
   left: 0;
   z-index: 3 !important;
-  background: var(--navy-deep) !important;
+  background: var(--sml-mist) !important;
 }
 
 .cap-matrix__role-col { min-width: 110px; }
@@ -51,23 +49,21 @@
   font-family: var(--font-display);
   font-size: 1rem;
   font-weight: 600;
-  color: #fff;
+  color: var(--navy);
 }
 
 .cap-role-count {
   display: block;
-  font-size: .65rem;
+  font-size: .875rem;
   font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: rgba(215 226 238 / .65);
+  color: var(--muted);
   margin-top: .25rem;
 }
 
 .cap-saving {
   display: block;
-  font-size: .65rem;
-  color: #f0c14b;
+  font-size: .875rem;
+  color: var(--navy);
   margin-top: .2rem;
 }
 
@@ -81,7 +77,7 @@
   position: sticky;
   left: 0;
   z-index: 1;
-  background: #f4f6f9;
+  background: var(--sml-paper);
   text-align: left;
   padding: .55rem .85rem;
   font-weight: 500;
@@ -89,7 +85,7 @@
 
 .cap-perm code {
   font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
-  font-size: .78rem;
+  font-size: .875rem;
   color: var(--navy);
   background: none;
 }
@@ -123,8 +119,9 @@
 .cap-check__box {
   width: 1.1rem;
   height: 1.1rem;
-  border: 2px solid var(--line);
-  background: #fafbfd;
+  border: 1.5px solid var(--sml-line-control);
+  border-radius: 3px;
+  background: #fff;
   transition: background .15s ease, border-color .15s ease;
 }
 
@@ -143,8 +140,7 @@
 
 .cap-footnote {
   margin: 1rem 0 0;
-  font-size: .82rem;
+  font-size: .9375rem;
   color: var(--muted);
   font-family: var(--font-display);
-  font-style: italic;
 }

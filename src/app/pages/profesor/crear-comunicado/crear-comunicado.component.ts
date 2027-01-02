@@ -11,6 +11,7 @@ import {
 } from '../../../services/announcement.service';
 import { FileDownloadService } from '../../../services/file-download.service';
 import { pickLocalFiles } from '../_utils/pick-local-files';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 @Component({
   selector: 'app-crear-comunicado',
@@ -125,7 +126,7 @@ export class CrearComunicadoComponent implements OnInit {
     if (!c) return '';
     const grade = (c.course?.grade ?? c.grade ?? '').trim();
     const level = (c.course?.level ?? '').trim();
-    return [grade, level].filter(Boolean).join(' · ');
+    return gradeWithLevel(grade, level);
   }
 
   cancel() {
@@ -221,13 +222,6 @@ export class CrearComunicadoComponent implements OnInit {
     this.downloads.save(this.announcementService.getDownloadUrl(aid, att.id), att.name).subscribe({
       error: (err: Error) => this.error.set(err.message),
     });
-  }
-
-  priorityLabel(): string {
-    const p = this.priority();
-    if (p === 'HIGH') return 'Urgente';
-    if (p === 'LOW') return 'Normal';
-    return 'Importante';
   }
 
   priorityBadgeClass(): string {

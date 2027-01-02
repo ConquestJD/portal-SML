@@ -1,0 +1,118 @@
+/* Formularios del profesor: a la izquierda lo que se escribe, a la derecha lo que se elige */
+
+.form {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.form__main,
+.form__side {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+}
+
+.form h2,
+.ways legend {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.field__title input {
+  min-height: 3.5rem;
+  font-size: 1.25rem;
+}
+
+.field textarea {
+  line-height: 1.6;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.ways {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ways legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+}
+
+.way {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0 0.75rem;
+  align-items: center;
+  padding: 0.625rem 0;
+  cursor: pointer;
+}
+
+.way + .way {
+  border-top: 1px solid var(--line);
+}
+
+.way input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--navy);
+}
+
+.way input:focus-visible {
+  outline: 3px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.way.is-on .way__name {
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.way__hint {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.form__actions p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.form .files {
+  border-block: 1px solid var(--line);
+}
+
+.link-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
+  gap: 1rem;
+  align-items: end;
+}
+
+@media (max-width: 767px) {
+  .link-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .link-row .prof-btn {
+    justify-self: start;
+  }
+}

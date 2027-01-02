@@ -7,22 +7,18 @@
 /* Grado y sección de este año, en grande: lo primero que se busca de un alumno */
 .place {
   padding: 1.5rem 1.75rem 1.75rem;
-  background:
-    linear-gradient(115deg, rgb(0 24 47 / 0.95), rgb(0 51 102 / 0.8)),
-    url('/images/login/laguna-uspaccocha-1200.webp') 60% 45% / 230% var(--sml-blue);
-  color: var(--sml-on-blue);
+  color: var(--sml-ink-soft);
 }
 
 .place.sheet h2 {
-  color: #fff;
   font-size: 1.125rem;
 }
 
 .place__name {
-  margin: 1.25rem 0 0.25rem;
-  color: #fff;
-  font-size: 2.125rem;
-  font-weight: var(--sml-title-weight);
+  margin: 0.75rem 0 0.25rem;
+  color: var(--sml-blue);
+  font-size: 2rem;
+  font-weight: 500;
   letter-spacing: var(--sml-title-spacing);
   line-height: 1.15;
 }

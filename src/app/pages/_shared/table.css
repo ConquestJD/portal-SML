@@ -1,0 +1,62 @@
+/* Tabla sencilla: línea fina entre filas, el nombre en azul */
+
+.table-box {
+  border: 1px solid var(--line);
+  border-radius: var(--sml-radius-sheet);
+  overflow-x: auto;
+}
+
+.table-box table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-box :is(th, td) {
+  padding: 0.875rem 1.25rem 0.875rem 0;
+  text-align: left;
+}
+
+.table-box tr > :first-child {
+  padding-left: 1.5rem;
+}
+
+.table-box tr > :last-child {
+  padding-right: 1.5rem;
+}
+
+.table-box thead th {
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.table-box tbody :is(th, td) {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.table-box tbody tr:hover {
+  background: var(--sml-mist);
+}
+
+.table-box a {
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.table-box a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.table-box .is-alert {
+  color: var(--crimson);
+}
+
+.table-box .num {
+  color: var(--ink);
+  font-weight: 500;
+}

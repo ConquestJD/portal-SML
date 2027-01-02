@@ -1,10 +1,10 @@
 <admin-page-head heading="Configuración">
   Lo que cambies aquí vale para todo el colegio
   @if (state() === 'ready' && view() === 'materias') {
-    <button headAction type="button" class="sml-button sml-button--light" (click)="subjects()?.edit()"><admin-icon name="plus" />Nueva materia</button>
+    <button headAction type="button" class="sml-button sml-button--compact" (click)="subjects()?.edit()"><admin-icon name="plus" />Nueva materia</button>
   }
   @if (state() === 'ready') {
-    <div headTabs class="views views--folders" role="group" aria-label="Qué configurar">
+    <div headTabs class="views" role="group" aria-label="Qué configurar">
       @for (option of views(); track option.id) {
         <button type="button" [attr.aria-pressed]="view() === option.id" (click)="view.set(option.id)">
           <span class="views__count" [class.alert]="option.alert">{{ option.count }}</span>

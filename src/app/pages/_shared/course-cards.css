@@ -1,0 +1,100 @@
+/* Mis cursos, en tarjetas o en lista: alumnos, profesores y padres */
+
+.courses {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1.5rem;
+}
+
+.course {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.16s;
+}
+
+.course:hover {
+  border-color: var(--navy);
+}
+
+.course img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+}
+
+.course__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem 1.125rem 1.125rem;
+}
+
+.course h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.course p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.course__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.course__foot .is-alert {
+  color: var(--crimson);
+}
+
+.grade-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin: 2.25rem 0 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.grade-title:first-child {
+  margin-top: 0;
+}
+
+.grade-title h2 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.grade-title span {
+  color: var(--muted);
+}
+
+@media (max-width: 767px) {
+  .courses {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+}
