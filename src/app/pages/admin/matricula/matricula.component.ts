@@ -3,11 +3,14 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminService, EnrollmentItem, AcademicYearItem, SectionItem, StudentItem, activeAcademicYear } from '../../../services/admin.service';
+import { SCHOOL_GRADES } from '../../../shared/utils/grade-progression';
+import { onePerGrade } from '../_shared/format';
+import { GradeNamePipe } from '../_shared/pipes/admin-pipes';
 
 @Component({
   selector: 'app-matricula',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, GradeNamePipe],
   templateUrl: './matricula.component.html',
   styleUrl: './matricula.component.css'
 })
@@ -34,9 +37,12 @@ export class MatriculaComponent implements OnInit {
     this.students().filter(s => s.enrollmentKind === 'none')
   );
 
-  yearSections = computed(() => {
+  protected readonly schoolGrades = SCHOOL_GRADES;
+
+  /** Un grado por opción; cada uno lleva el id de la sección que el servidor pide. */
+  yearGrades = computed(() => {
     const yearId = this.formData().academicYearId;
-    return this.sections().filter(s => !yearId || s.academicYear?.id === yearId);
+    return onePerGrade(this.sections().filter(s => !yearId || s.academicYear?.id === yearId));
   });
 
   constructor(private adminService: AdminService) {}

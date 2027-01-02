@@ -1,6 +1,6 @@
 import { courseCoverSrc, type CourseCoverSubject } from '../utils/course-cover';
 
-export type SchoolLevel = 'primaria' | 'secundaria';
+export type SchoolLevel = 'inicial' | 'primaria' | 'secundaria';
 
 export interface PredefinedSubject {
   id: string;
@@ -19,7 +19,7 @@ export const PREDEFINED_SUBJECTS: PredefinedSubject[] = [
     codePrefix: 'COM',
     color: '#c41e3a',
     coverKey: 'comunicacion',
-    levels: ['primaria', 'secundaria'],
+    levels: ['inicial', 'primaria', 'secundaria'],
   },
   {
     id: 'matematicas',
@@ -27,7 +27,7 @@ export const PREDEFINED_SUBJECTS: PredefinedSubject[] = [
     codePrefix: 'MAT',
     color: '#003366',
     coverKey: 'matematicas',
-    levels: ['primaria', 'secundaria'],
+    levels: ['inicial', 'primaria', 'secundaria'],
   },
   {
     id: 'ciencia',
@@ -35,7 +35,7 @@ export const PREDEFINED_SUBJECTS: PredefinedSubject[] = [
     codePrefix: 'CYT',
     color: '#1a5a8a',
     coverKey: 'ciencia',
-    levels: ['primaria', 'secundaria'],
+    levels: ['inicial', 'primaria', 'secundaria'],
   },
   {
     id: 'personal-social',
@@ -43,7 +43,7 @@ export const PREDEFINED_SUBJECTS: PredefinedSubject[] = [
     codePrefix: 'PSO',
     color: '#3d5a80',
     coverKey: 'tutoria',
-    levels: ['primaria'],
+    levels: ['inicial', 'primaria'],
   },
   {
     id: 'religion',

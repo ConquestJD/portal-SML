@@ -256,8 +256,9 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/admin/crear-curso/crear-curso.component').then(m => m.CrearCursoComponent)
       },
       {
+        // El año escolar se maneja dentro de Configuración
         path: 'admin/anio-academico',
-        loadComponent: () => import('./pages/admin/anio-academico/anio-academico.component').then(m => m.AnioAcademicoComponent)
+        redirectTo: '/admin/configuracion'
       },
       {
         path: 'admin/pasar-anio',
@@ -265,7 +266,7 @@ export const routes: Routes = [
       },
       {
         path: 'admin/grados-secciones',
-        loadComponent: () => import('./pages/admin/grados-secciones/grados-secciones.component').then(m => m.GradosSeccionesComponent)
+        redirectTo: '/admin/cursos'
       },
       {
         path: 'admin/matricula',

@@ -2,7 +2,7 @@ import type { AssignmentItem, EnrollmentItem, ParentItem, ReportCell, ReportResu
 import { fullName } from '../_shared/format';
 import {
   attendanceRows, byGrade, feeAccounts, gradeSheets, inGrade, missingData, monthsText, mostAbsent, notEnrolled, onlyGrade,
-  pupilsOf, sectionCounts, teacherLoads,
+  pupilsOf, gradeCounts, teacherLoads,
 } from './reportes.data';
 
 const report = (...rows: Record<string, ReportCell>[]) => ({ summary: [], columns: [], groups: [{ title: '', rows }] }) as unknown as ReportResult;
@@ -33,9 +33,14 @@ describe('Alumnos de los reportes', () => {
     expect(missingData(noPhone)).toEqual(['DNI', 'teléfono del apoderado']);
   });
 
-  it('cuenta matriculados y retirados por sección', () => {
+  it('filtra por nivel, también Inicial', () => {
+    expect(['3 años', '1ro Primaria', '3ro'].filter(grade => inGrade(grade, 'Inicial'))).toEqual(['3 años']);
+    expect(['3 años', '1ro Primaria'].filter(grade => inGrade(grade, 'Primaria'))).toEqual(['1ro Primaria']);
+  });
+
+  it('cuenta matriculados y retirados por grado', () => {
     const left = enrollment('eva', 'Eva', 'Soto', '1ro Primaria', { status: 'WITHDRAWN', withdrawnAt: '2026-06-12T00:00:00.000Z' });
-    expect(sectionCounts(pupilsOf([ANA, left, LUIS], []))).toEqual([
+    expect(gradeCounts(pupilsOf([ANA, left, LUIS], []))).toEqual([
       expect.objectContaining({ grade: '1ro Primaria', enrolled: 1, left: 1 }),
       expect.objectContaining({ grade: '2do Secundaria', enrolled: 1, left: 0 }),
     ]);

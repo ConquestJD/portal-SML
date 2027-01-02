@@ -56,7 +56,7 @@ function montar(opts: { id?: string; sections?: unknown[]; assignments?: unknown
 const nuevo = (c: CrearCursoComponent) =>
   c.formData.update((d) => ({ ...d, name: 'Arte', code: 'ART', level: 'secundaria', grade: GRADO, teacherId: 't1' }));
 
-describe('Sección al guardar un curso', () => {
+describe('El grado al guardar un curso', () => {
   it('guardar sin cambiar docente ni sección no toca la asignación', () => {
     const { component, calls, navigate } = montar({ id: 'c1', assignments: [asignacion('as1', 't1', secB)] });
     expect(component.selectedSectionId()).toBe('secB');
@@ -72,17 +72,6 @@ describe('Sección al guardar un curso', () => {
     component.update('teacherId', 't2');
     component.onSubmit();
     expect(calls).toEqual(['guardar', 'asignar t2 secB', 'retirar t1 asB']);
-  });
-
-  it('elegir una sección muestra su docente y no toca la otra', () => {
-    const { component, calls } = montar({
-      id: 'c1', assignments: [asignacion('asB', 't1', secB), asignacion('asA', 't9', secA)],
-    });
-    component.selectSection('secA');
-    expect(component.formData().teacherId).toBe('t9');
-    component.update('teacherId', 't2');
-    component.onSubmit();
-    expect(calls).toEqual(['guardar', 'asignar t2 secA', 'retirar t9 asA']);
   });
 
   it('al cambiar de grado retira la asignación del grado anterior', () => {
@@ -107,16 +96,20 @@ describe('Sección al guardar un curso', () => {
     expect(both.component.formData().teacherId).toBe('t2');
   });
 
-  it('un curso nuevo pide la sección si el grado tiene varias, y no guarda nada a medias', () => {
-    const { component, calls } = montar({});
+  it('un curso nuevo va al grado sin preguntar por secciones', () => {
+    const { component, calls } = montar({ sections: [secB, secA] });
     nuevo(component);
     component.onSubmit();
-    expect(component.error()).toContain('varias secciones');
-    expect(component.isLoading()).toBe(false);
-    expect(calls).toEqual([]);
-    component.selectSection('secB');
-    component.onSubmit();
-    expect(calls).toEqual(['crear', 'asignar t1 secB']);
+    expect(component.error()).toBe('');
+    expect(calls).toEqual(['crear', 'asignar t1 secA']);
+  });
+
+  it('ofrece los grados de los tres niveles y un curso de Inicial guarda su nivel', () => {
+    const { component } = montar({});
+    const rows = (component as unknown as { gradeRows: { level: string; grades: unknown[] }[] }).gradeRows;
+    expect(rows.map(({ level, grades }) => [level, grades.length])).toEqual([['Inicial', 3], ['Primaria', 6], ['Secundaria', 5]]);
+    component.selectGrade('4 años');
+    expect(component.formData()).toMatchObject({ grade: '4 años', level: 'inicial' });
   });
 
   it('crea la sección A solo si el grado no tiene ninguna este año', () => {

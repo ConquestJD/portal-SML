@@ -37,7 +37,7 @@
           @for (level of index(); track level.level) {
             <button type="button" class="index__level" [attr.aria-pressed]="grade() === level.level" (click)="choose(level.level)">{{ level.level }} <span>{{ level.count }}</span></button>
             @for (option of level.grades; track option.grade) {
-              <button type="button" [class.none]="!option.count" [attr.aria-pressed]="grade() === option.grade" [attr.aria-label]="option.grade + ', ' + plural(option.count, 'curso', 'cursos')"
+              <button type="button" [class.none]="!option.count" [attr.aria-pressed]="grade() === option.grade" [attr.aria-label]="(option.grade | gradeName) + ', ' + plural(option.count, 'curso', 'cursos')"
                       (click)="choose(option.grade)">{{ option.short }} <span>{{ option.count }}</span></button>
             }
           }
@@ -53,14 +53,14 @@
         </p>
 
         @for (group of groups(); track group.grade) {
-          <section class="sheet grade" [attr.aria-label]="group.grade">
+          <section class="sheet grade" [attr.aria-label]="group.grade | gradeName">
             <header class="grade__band">
-              <h2>{{ group.grade }}</h2>
+              <h2>{{ group.grade | gradeName }}</h2>
               <p>{{ group.facts }}</p>
               @if (!oneGrade() && group.minutes) {
-                <button type="button" class="grade__action" [attr.aria-label]="'Ver horario de ' + group.grade" (click)="choose(group.grade)"><admin-icon name="clock" />Ver horario</button>
+                <button type="button" class="grade__action" [attr.aria-label]="'Ver horario de ' + (group.grade | gradeName)" (click)="choose(group.grade)"><admin-icon name="clock" />Ver horario</button>
               }
-              <a class="grade__action" routerLink="/admin/cursos/crear" [queryParams]="{ grado: group.grade }" [attr.aria-label]="'Agregar un curso a ' + group.grade"><admin-icon name="plus" />Agregar</a>
+              <a class="grade__action" routerLink="/admin/cursos/crear" [queryParams]="{ grado: group.grade }" [attr.aria-label]="'Agregar un curso a ' + (group.grade | gradeName)"><admin-icon name="plus" />Agregar</a>
             </header>
             @if (week().length) {
               <div class="timetable">
@@ -80,14 +80,14 @@
                     @for (teacher of row.teachers; track $index) {
                       <div class="course__teacher">
                         <admin-avatar [initials]="teacher.initials" />
-                        <p>{{ teacher.name }}@if (teacher.sections) {<span class="note">{{ teacher.sections }}</span>}</p>
+                        <p>{{ teacher.name }}</p>
                       </div>
                     } @empty {
                       <div class="course__teacher course__teacher--none"><admin-avatar /><p class="alert">Sin profesor</p></div>
                     }
                     @for (line of row.when; track line) { <p class="course__when">{{ line }}</p> }
                     @empty { <p class="course__when alert">Sin horario</p> }
-                    <admin-row-menu class="course__menu" [label]="'Acciones para ' + row.name + ', ' + row.grade" [disabled]="busyId() === row.id">
+                    <admin-row-menu class="course__menu" [label]="'Acciones para ' + row.name + ', ' + (row.grade | gradeName)" [disabled]="busyId() === row.id">
                       <a class="sml-menu-item" [routerLink]="['/admin/cursos', row.id, 'editar']">Editar curso</a>
                       <button type="button" class="sml-menu-item sml-menu-item--danger" (click)="remove(row)">Eliminar</button>
                     </admin-row-menu>
@@ -101,7 +101,7 @@
             @if (filtering()) {
               Ningún curso coincide con lo que buscas.
             } @else {
-              {{ grade() }} todavía no tiene cursos.
+              {{ grade() | gradeName }} todavía no tiene cursos.
               <a class="sml-link" routerLink="/admin/cursos/crear" [queryParams]="{ grado: oneGrade() || null }">Agregar el primero</a>
             }
           </p>

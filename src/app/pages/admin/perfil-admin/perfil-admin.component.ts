@@ -1,113 +1,95 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../services/auth.service';
 import { ProfilePhotoPickerComponent } from '../../../shared/components/profile-photo-picker/profile-photo-picker.component';
+import { Notice, PEOPLE_SHARED, fullName, initials, personName, serverMessage } from '../_shared';
+
+const MIN_LENGTH = 8;
+
+type Field = 'current' | 'next' | 'again';
 
 @Component({
   selector: 'app-perfil-admin',
   standalone: true,
-  imports: [CommonModule, FormsModule, ProfilePhotoPickerComponent],
+  imports: [FormsModule, RouterLink, ProfilePhotoPickerComponent, ...PEOPLE_SHARED],
   templateUrl: './perfil-admin.component.html',
-  styleUrl: './perfil-admin.component.css'
+  styleUrl: './perfil-admin.component.css',
 })
 export class PerfilAdminComponent implements OnInit {
-  loading = signal(true);
-  error = signal('');
-  photoError = signal('');
-  photoSuccess = signal('');
-  passwordError = signal('');
-  passwordSuccess = signal('');
-  savingPassword = signal(false);
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  readonly minPasswordLength = 8;
+  protected readonly minLength = MIN_LENGTH;
+  protected readonly user = this.auth.user;
+  protected readonly name = computed(() => personName(this.user()));
+  protected readonly heading = computed(() => fullName(this.name()) || 'Mi perfil');
+  protected readonly initials = computed(() => initials(this.name()));
+  protected readonly failed = signal(false);
+  protected readonly notice = signal<Notice | null>(null);
 
-  passwordForm = signal({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
-  });
+  // ── Contraseña ──────────────────────────────────────────────────────────────
+  protected readonly current = signal('');
+  protected readonly next = signal('');
+  protected readonly again = signal('');
+  protected readonly visible = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly errors = signal<Partial<Record<Field, string>>>({});
 
-  user = computed(() => this.authService.user());
-
-  fullName = computed(() => {
-    const u = this.user();
-    return (u?.name ?? `${u?.firstName ?? ''} ${u?.lastName ?? ''}`).trim() || 'Administrador';
-  });
-
-  givenName = computed(() => this.user()?.firstName?.trim() || this.fullName());
-
-  familyName = computed(() => this.user()?.lastName?.trim() || '');
-
-  initials = computed(() => {
-    const name = this.fullName();
-    const parts = name.split(/\s+/).filter(Boolean);
-    if (!parts.length) return 'A';
-    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-  });
-
-  photoUrl = computed(() => this.user()?.photo ?? '');
-
-  onPhotoFailed(message: string) {
-    this.photoSuccess.set('');
-    this.photoError.set(message);
-  }
-
-  onPhotoSucceeded(message: string) {
-    this.photoError.set('');
-    this.photoSuccess.set(message);
-    setTimeout(() => this.photoSuccess.set(''), 3000);
-  }
-
-  constructor(private authService: AuthService) {}
+  /** Las mismas reglas que pone el servidor. */
+  protected readonly accepted = computed(() => this.next().length >= MIN_LENGTH && /\D/.test(this.next()));
+  protected readonly matches = computed(() => !!this.again() && this.again() === this.next());
 
   ngOnInit() {
-    this.authService.getMe().subscribe({
-      next: () => this.loading.set(false),
-      error: () => {
-        if (this.authService.user()) {
-          this.loading.set(false);
-          return;
-        }
-        this.error.set('No se pudo cargar el perfil.');
-        this.loading.set(false);
-      },
-    });
+    this.load();
   }
 
-  updatePassword(field: 'currentPassword' | 'newPassword' | 'confirmPassword', value: string) {
-    this.passwordForm.update(d => ({ ...d, [field]: value }));
+  protected load() {
+    this.failed.set(false);
+    this.auth.getMe().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => this.failed.set(!this.user()) });
   }
 
-  changePassword() {
-    const { currentPassword, newPassword, confirmPassword } = this.passwordForm();
-    this.passwordError.set('');
-    this.passwordSuccess.set('');
+  /** Al corregir un campo se quita su aviso. */
+  protected edit(field: Field, value: string) {
+    this[field].set(value);
+    this.errors.update(errors => ({ ...errors, [field]: '' }));
+  }
 
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      this.passwordError.set('Completa los tres campos');
-      return;
-    }
-    if (newPassword.length < this.minPasswordLength) {
-      this.passwordError.set(`La nueva contraseña debe tener al menos ${this.minPasswordLength} caracteres`);
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      this.passwordError.set('Las contraseñas no coinciden');
+  protected changePassword() {
+    if (this.saving()) return;
+    const errors: Partial<Record<Field, string>> = {};
+    if (!this.current()) errors.current = 'Escribe tu contraseña actual';
+    if (this.next().length < MIN_LENGTH) errors.next = `Usa ${MIN_LENGTH} caracteres o más`;
+    else if (!this.accepted()) errors.next = 'Añade alguna letra';
+    else if (this.next() === this.current()) errors.next = 'Debe ser distinta de la actual';
+    if (!this.again()) errors.again = 'Repite la contraseña nueva';
+    else if (!this.matches()) errors.again = 'No coincide con la nueva';
+    this.errors.set(errors);
+    const wrong = Object.keys(errors)[0];
+    if (wrong) {
+      document.getElementById(`password-${wrong}`)?.focus();
       return;
     }
 
-    this.savingPassword.set(true);
-    this.authService.changePassword(currentPassword, newPassword).subscribe({
+    this.saving.set(true);
+    this.notice.set(null);
+    this.auth.changePassword(this.current(), this.next()).subscribe({
       next: () => {
-        this.passwordSuccess.set('Contraseña actualizada');
-        this.passwordForm.set({ currentPassword: '', newPassword: '', confirmPassword: '' });
-        this.savingPassword.set(false);
+        this.saving.set(false);
+        for (const field of [this.current, this.next, this.again]) field.set('');
+        this.visible.set(false);
+        this.notice.set({ text: 'Contraseña cambiada.' });
       },
-      error: (err) => {
-        this.passwordError.set(err?.error?.error?.message ?? err?.error?.message ?? 'No se pudo cambiar la contraseña');
-        this.savingPassword.set(false);
+      error: err => {
+        this.saving.set(false);
+        const text = serverMessage(err) || 'No se pudo cambiar la contraseña. Inténtalo de nuevo.';
+        if (/current password is incorrect/i.test(text)) {
+          this.errors.set({ current: 'No es tu contraseña actual' });
+          document.getElementById('password-current')?.focus();
+        } else {
+          this.notice.set({ text, error: true });
+        }
       },
     });
   }

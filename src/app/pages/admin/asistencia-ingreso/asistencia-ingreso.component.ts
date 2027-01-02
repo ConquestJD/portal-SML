@@ -11,14 +11,15 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { retry, throwError, timeout, timer } from 'rxjs';
 import {
   AdminService,
   CampusAttendanceDay,
   CampusScanResult,
+  CampusScanStudent,
 } from '../../../services/admin.service';
+import { AdminAvatarComponent, AdminIconComponent, gradeName, initials, personName } from '../_shared';
 import { GateReaderInfo, GateReaderWatch } from './gate-reader';
 
 const SCAN_TIMEOUT_MS = 10_000;
@@ -32,7 +33,7 @@ function isConnectionProblem(err: unknown): boolean {
 @Component({
   selector: 'app-asistencia-ingreso',
   standalone: true,
-  imports: [CommonModule],
+  imports: [AdminAvatarComponent, AdminIconComponent],
   templateUrl: './asistencia-ingreso.component.html',
   styleUrl: './asistencia-ingreso.component.css',
 })
@@ -221,6 +222,10 @@ export class AsistenciaIngresoComponent implements OnInit, OnDestroy {
     this.registerNext();
   }
 
+  initialsOf({ student }: { student: CampusScanStudent }): string {
+    return initials(personName({ firstName: student.firstName, lastName: student.lastName, name: student.fullName }));
+  }
+
   statusLabel(hit: CampusScanResult): string {
     if (hit.duplicate) return 'Ya registrado';
     return hit.status === 'LATE' ? 'Tardanza' : 'A tiempo';
@@ -234,11 +239,13 @@ export class AsistenciaIngresoComponent implements OnInit, OnDestroy {
     if (!iso) return '—';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
   }
 
   gradeLine(grade: string, level: string): string {
-    return [grade, level].filter(Boolean).join(' · ');
+    // El grado ya suele traer su nivel: «1ro Primaria».
+    const name = gradeName(grade);
+    return [name, name.toLowerCase().includes(level?.toLowerCase()) ? '' : level].filter(Boolean).join(', ');
   }
 
   private tickClock() {
@@ -247,6 +254,7 @@ export class AsistenciaIngresoComponent implements OnInit, OnDestroy {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
+        hourCycle: 'h23',
       }),
     );
   }

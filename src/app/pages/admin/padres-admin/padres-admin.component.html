@@ -38,7 +38,7 @@
               <label for="parent-grade">Grado de sus hijos</label>
               <select id="parent-grade" class="sml-input" name="grade" [ngModel]="grade()" (ngModelChange)="grade.set($event)">
                 <option value="">Todos los grados</option>
-                @for (option of grades(); track option) { <option [value]="option">{{ option }}</option> }
+                @for (option of grades(); track option) { <option [value]="option">{{ option | gradeName }}</option> }
               </select>
             </div>
           }
@@ -80,7 +80,7 @@
                     @if (row.children.length) {
                       <ul class="children">
                         @for (child of row.children; track child.id) {
-                          <li><a class="quiet-link" [routerLink]="['/admin/estudiantes', child.id]">{{ child.name }}</a> {{ child.grade }}</li>
+                          <li><a class="quiet-link" [routerLink]="['/admin/estudiantes', child.id]">{{ child.name }}</a> {{ child.grade | gradeName }}</li>
                         }
                       </ul>
                     } @else {
@@ -121,7 +121,7 @@
               <h3>{{ row.children.length > 1 ? 'Sus hijos' : 'Su hijo' }}</h3>
               <ul class="family">
                 @for (child of row.children; track child.id) {
-                  <li><admin-avatar [initials]="child.initials" /><div><a class="quiet-link" [routerLink]="['/admin/estudiantes', child.id]">{{ child.name }}</a><span class="note">{{ child.grade }}</span></div></li>
+                  <li><admin-avatar [initials]="child.initials" /><div><a class="quiet-link" [routerLink]="['/admin/estudiantes', child.id]">{{ child.name }}</a><span class="note">{{ child.grade | gradeName }}</span></div></li>
                 }
               </ul>
             </section>

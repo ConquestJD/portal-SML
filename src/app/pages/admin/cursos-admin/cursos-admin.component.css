@@ -250,10 +250,6 @@
   --avatar: 2.25rem;
 }
 
-.course__teacher .note {
-  font-weight: 400;
-}
-
 .course__teacher--none admin-avatar {
   --sml-on-blue: var(--sml-red);
   background: var(--sml-red-wash);

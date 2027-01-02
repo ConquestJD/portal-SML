@@ -1,4 +1,4 @@
-import { ageOn, byLastName, initials, listGrades, longDate, matchesWords, momentDate, personName, serverMessage } from './format';
+import { ageOn, byLastName, gradeName, initials, levelOf, listGrades, longDate, matchesWords, momentDate, onePerGrade, personName, serverMessage } from './format';
 
 describe('Textos de la sección Personas', () => {
   it('busca sin tildes, en cualquier orden y en varios datos a la vez', () => {
@@ -19,6 +19,18 @@ describe('Textos de la sección Personas', () => {
   it('junta los grados por nivel', () => {
     expect(listGrades(['1ro Secundaria', '5to Primaria', '3ro Primaria', '3ro Primaria', ''])).toBe('3ro y 5to Primaria, 1ro Secundaria');
     expect(listGrades([])).toBe('');
+    expect(listGrades(['1ro Primaria', '4 años', '3 años'])).toBe('Inicial 3 y 4 años, 1ro Primaria');
+  });
+
+  it('un grado de Inicial suelto lleva su nivel, para que no parezca la edad', () => {
+    expect(['3 años', '1ro Primaria', '3ro', '', null].map(gradeName)).toEqual(['Inicial 3 años', '1ro Primaria', '3ro', '', '']);
+    expect(['5 años', '6to Primaria', '1ro Secundaria', '3ro', ''].map(levelOf)).toEqual(['Inicial', 'Primaria', 'Secundaria', '', '']);
+  });
+
+  it('ofrece cada grado una vez, aunque el servidor guarde secciones', () => {
+    const section = (id: string, grade: string, name: string) => ({ id, grade, name });
+    expect(onePerGrade([section('3', '1ro Secundaria', 'A'), section('2', '2do Primaria', 'B'), section('1', '2do Primaria', 'A')]).map(({ id }) => id))
+      .toEqual(['1', '3']);
   });
 
   it('no mueve de día una fecha sola y pone un momento en el día de Lima', () => {

@@ -28,7 +28,7 @@
         <div class="wl-assign__rail" aria-hidden="true"></div>
         <div class="wl-assign__content">
           <h2 class="wl-assign__title">Asignar carga</h2>
-          <p class="wl-assign__hint">Profesor → curso → sección</p>
+          <p class="wl-assign__hint">Profesor → curso → grado</p>
 
           <form class="wl-assign__form" (ngSubmit)="save()">
             <div class="wl-assign__field wl-assign__field--teacher">
@@ -57,7 +57,7 @@
             </div>
 
             <div class="wl-assign__field">
-              <label class="wl-label">Sección</label>
+              <label class="wl-label">Grado</label>
               <select
                 class="wl-input"
                 required
@@ -65,9 +65,9 @@
                 (ngModelChange)="update('sectionId', $event)"
                 name="sectionId"
               >
-                <option value="">Seleccionar sección</option>
-                @for (s of sections(); track s.id) {
-                  <option [value]="s.id">{{ s.name }} — {{ s.grade }}</option>
+                <option value="">Seleccionar grado</option>
+                @for (s of grades(); track s.id) {
+                  <option [value]="s.id">{{ s.grade }}</option>
                 }
               </select>
             </div>
@@ -94,7 +94,7 @@
 
       <div class="wl-matrix__legend">
         <span class="wl-matrix__key"><i></i> Profesor</span>
-        <span class="wl-matrix__key wl-matrix__key--course"><i></i> Curso · sección</span>
+        <span class="wl-matrix__key wl-matrix__key--course"><i></i> Curso</span>
       </div>
 
       @if (loading()) {
@@ -109,7 +109,6 @@
                 <th class="wl-col-teacher">Profesor</th>
                 <th>Curso</th>
                 <th>Grado</th>
-                <th>Sección</th>
                 <th class="wl-col-num">Estudiantes</th>
                 <th></th>
               </tr>
@@ -124,9 +123,6 @@
                     <span class="wl-course">{{ assignment.course?.name }}</span>
                   </td>
                   <td>{{ gradeDisplay(assignment) }}</td>
-                  <td>
-                    <span class="wl-section-chip">{{ sectionDisplay(assignment) }}</span>
-                  </td>
                   <td class="wl-col-num">{{ assignment.students ?? '—' }}</td>
                   <td class="wl-actions">
                     <button

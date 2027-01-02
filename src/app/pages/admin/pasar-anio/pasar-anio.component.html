@@ -1,189 +1,188 @@
-<div class="adm-page">
-
-  <header class="adm-page__hero">
-    <img class="adm-page__hero-photo" src="/images/heroes/students.webp" alt="" decoding="async" />
-    <div class="adm-page__hero-veil"></div>
-    <div class="adm-page__hero-content">
-      <img src="/only-logo.png" alt="" class="adm-page__crest" />
-      <div>
-        <h1 class="adm-page__title">Pasar alumnos de año</h1>
-        <p class="adm-page__brand">Santa María Laura</p>
-      </div>
-      <div class="adm-page__hero-actions">
-        <a routerLink="/admin/anio-academico" class="adm-btn adm-btn--ghost">Volver</a>
-      </div>
-    </div>
-  </header>
-
-  <div class="adm-page__body">
-
-    @if (error()) {
-      <p class="adm-alert" role="alert">{{ error() }}</p>
-    }
-
-    @if (running()) {
-      <p class="adm-alert adm-alert--warn" role="status">
-        <strong>No cierres esta página.</strong> {{ progress() }}
-      </p>
-    }
-
-    @if (result(); as r) {
-      <div class="adm-alert" [class.adm-alert--ok]="!r.failures.length" role="status">
-        <strong>{{ r.interrupted ? 'Se detuvo antes de terminar.' : r.failures.length ? 'Terminó con avisos.' : 'Listo.' }}</strong>
-        Pasaron: {{ r.promoted }}. Egresan o se retiran: {{ r.left }}.
-        Pensiones anuladas: {{ r.cancelledFees }}. Cursos quitados: {{ r.removedCourses }}.
-        @if (r.failures.length) {
-          <ul class="promo-failures">
-            @for (f of r.failures; track $index) { <li>{{ f }}</li> }
-          </ul>
-          Lo que faltó sigue en esta página. Puedes volver a intentarlo: no se repite lo ya hecho.
-        }
-        @if (r.removedCourses) {
-          <p class="promo-next">
-            Ahora asigna los cursos de {{ toYear()?.name }} desde la ficha de cada
-            <a routerLink="/admin/profesores">profesor</a>.
-          </p>
-        }
-      </div>
-    }
-
-    @if (loading()) {
-      <section class="feed"><p class="feed__empty">Cargando…</p></section>
-    } @else if (!toYear() || !fromYear()) {
-      @if (!error()) {
-        <section class="feed">
-          <div class="feed__head"><h2>Primero activa el año nuevo</h2></div>
-          <p class="promo-text">
-            @if (toYear(); as year) {
-              El año activo es {{ year.name }} y no hay otro anterior desde el que pasar alumnos.
-            } @else {
-              El colegio no tiene un año activo.
-            }
-            Crea el año nuevo como «Activo» en
-            <a routerLink="/admin/anio-academico">Año académico</a> y vuelve aquí.
-          </p>
-        </section>
+<admin-page-head [heading]="fromYear() && toYear() ? 'Pasar alumnos a ' + toYear()!.name : 'Pasar alumnos de año'" [back]="{ path: '/admin/configuracion', label: 'Configuración' }">
+  @if (fromYear() && rows().length) { Vienen de {{ fromYear()!.name }}. Nada cambia hasta que lo confirmes }
+  @if (rows().length && !loading()) {
+    <div headTabs class="views views--folders" role="group" aria-label="Qué alumnos mostrar">
+      @for (option of views(); track option.id) {
+        <button type="button" [attr.aria-pressed]="view() === option.id" (click)="show(option.id)">
+          <span class="views__count" [class.alert]="option.alert && option.count">{{ option.count }}</span>
+          {{ option.label }}
+        </button>
       }
-    } @else {
-      <section class="metrics" aria-label="Resumen">
-        <div class="metric">
-          <span class="metric__n">{{ rows().length }}</span>
-          <span class="metric__l">Siguen en {{ fromYear()?.name }}</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">{{ promoting().length }}</span>
-          <span class="metric__l">Pasan a {{ toYear()?.name }}</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">{{ leaving().length }}</span>
-          <span class="metric__l">Egresan o se retiran</span>
-        </div>
-        <div class="metric" [class.metric--alert]="pending().length > 0">
-          <span class="metric__n">{{ pending().length }}</span>
-          <span class="metric__l">Se quedan por ahora</span>
-        </div>
-      </section>
+    </div>
+  }
+</admin-page-head>
 
-      <section class="feed" aria-label="Alumnos">
-        <div class="feed__head">
-          <h2>De {{ fromYear()?.name }} a {{ toYear()?.name }}</h2>
-        </div>
-        @if (rows().length === 0) {
-          <p class="feed__empty">No quedan alumnos matriculados en {{ fromYear()?.name }}.</p>
-        } @else {
-          <p class="promo-text">
-            Cada alumno sube un grado y mantiene su sección. Cambia el destino de quien repite, egresa o se retira.
-          </p>
-          <div class="promo-table-wrap">
-            <table class="promo-table">
-              <thead>
-                <tr>
-                  <th>Alumno</th>
-                  <th>Grado en {{ fromYear()?.name }}</th>
-                  <th>Pasa a</th>
-                  <th>Sección</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (r of rows(); track r.enrollmentId) {
-                  <tr>
-                    <td>
-                      <span class="promo-table__name">{{ r.name || 'Sin nombre' }}</span>
-                      <span class="promo-table__code">{{ r.code }}</span>
-                    </td>
-                    <td>{{ r.grade || '—' }}</td>
-                    <td>
-                      @if (r.enrolledIn) {
-                        {{ r.enrolledIn }}
-                        <span class="promo-table__note">Ya matriculado: solo falta cerrar {{ fromYear()?.name }}</span>
-                      } @else {
-                        <select class="promo-select" [attr.aria-label]="'Destino de ' + r.name"
-                                [disabled]="running()"
-                                [ngModel]="r.destination" (ngModelChange)="choose(r.enrollmentId, $event)">
-                          <option value="">Se queda por ahora</option>
-                          @if (!r.suspended) {
-                            @for (g of grades; track g) { <option [value]="g">{{ g }}</option> }
-                          }
-                          <option [value]="GRADUATES">Egresa</option>
-                          <option [value]="LEAVES">Se retira del colegio</option>
-                        </select>
-                        @if (r.suspended) {
-                          <span class="promo-table__note">Cuenta suspendida: reactívala antes de pasarlo</span>
-                        } @else if (r.destination === r.grade) {
-                          <span class="promo-table__note">Repite el grado</span>
-                        }
-                      }
-                    </td>
-                    <td>
-                      @if (!r.enrolledIn && isGrade(r.destination)) {
-                        {{ r.section }}
-                        @if (isNewSection(r)) { <span class="promo-table__note">Se creará</span> }
-                      } @else { — }
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+<div class="page">
+  @if (result(); as done) {
+    <div class="desk desk--single result">
+      <section class="sheet" aria-labelledby="result-title">
+        <header class="summary">
+          <div>
+            <h2 #resultTitle id="result-title" tabindex="-1">{{ done.interrupted ? 'Se detuvo antes de terminar' : done.failures.length ? 'Terminó con avisos' : 'Listo' }}</h2>
+            <p class="figure"><strong>{{ done.promoted }}</strong> {{ done.promoted === 1 ? 'pasó' : 'pasaron' }} a {{ toYear()?.name }}</p>
+          </div>
+          <ul>
+            @if (done.left) { <li>{{ done.left === 1 ? '1 egresó o se retiró' : done.left + ' egresaron o se retiraron' }}</li> }
+            @if (done.cancelledFees) { <li>{{ done.cancelledFees === 1 ? '1 pensión anulada' : done.cancelledFees + ' pensiones anuladas' }}</li> }
+            @if (done.removedCourses) { <li>{{ done.removedCourses === 1 ? '1 curso quitado' : done.removedCourses + ' cursos quitados' }} a los profesores</li> }
+          </ul>
+        </header>
+        @if (done.failures.length || done.removedCourses) {
+          <div class="sheet__body">
+            @if (done.failures.length) {
+              <h3 class="alert">{{ plural(done.failures.length, 'caso no se completó', 'casos no se completaron') }}</h3>
+              <ul class="failures">
+                @for (failure of done.failures; track $index) { <li>{{ failure }}</li> }
+              </ul>
+              <p class="soft">Siguen en esta página. Puedes volver a intentarlo: no se repite lo ya hecho.</p>
+            }
+            @if (done.removedCourses) {
+              <p>Ahora asigna los cursos de {{ toYear()?.name }} desde la ficha de cada profesor.</p>
+              <a class="sml-button" routerLink="/admin/profesores">Ir a Profesores</a>
+            }
           </div>
         }
       </section>
+    </div>
+  }
 
-      @if (rows().length || oldAssignments().length) {
-      <section class="feed" aria-label="Opciones">
-        <div class="feed__head"><h2>También</h2></div>
+  @if (loading()) {
+    <div class="desk desk--single"><div class="sheet waiting" role="status"><span class="visually-hidden">Cargando alumnos</span></div></div>
+  } @else if (error()) {
+    <div class="desk desk--single"><p class="sheet message alert" role="alert">
+      {{ error() }}
+      <button type="button" class="sml-link" (click)="load()">Reintentar</button>
+    </p></div>
+  } @else if (!toYear() || !fromYear()) {
+    <div class="desk desk--single"><section class="sheet first">
+      <h2>Primero activa el año nuevo</h2>
+      <p class="soft">
+        @if (toYear(); as year) { El año activo es {{ year.name }} y no hay otro anterior desde el que pasar alumnos. }
+        @else { El colegio no tiene un año activo. }
+        Crea {{ missingYear() }} en Configuración, actívalo y vuelve aquí.
+      </p>
+      <a class="sml-button" routerLink="/admin/configuracion">Ir a Configuración</a>
+    </section></div>
+  } @else if (!rows().length && !oldAssignments().length) {
+    <div class="desk desk--single"><p class="sheet message">No quedan alumnos matriculados en {{ fromYear()?.name }}. No hay nada más que pasar.</p></div>
+  } @else {
+    <div class="desk">
+      <section class="sheet" aria-label="Alumnos">
         @if (rows().length) {
-          <label class="promo-check">
-            <input type="checkbox" [disabled]="running()"
-                   [ngModel]="cancelFees()" (ngModelChange)="cancelFees.set($event)">
-            <span>
-              Anular las pensiones de {{ fromYear()?.name }} sin pagar
-              <small>
-                Márcalo solo si no se deben cobrar, por ejemplo si ese año no se usó el portal.
-                Las pagadas no se tocan. Después solo se pueden omitir una por una.
-              </small>
-            </span>
-          </label>
+          <div class="tools">
+            <div class="tools__search" role="search">
+              <label for="promo-query">Buscar a un alumno</label>
+              <admin-icon name="search" />
+              <input id="promo-query" class="sml-input" type="search" autocomplete="off" name="query" placeholder="Nombre o código"
+                     [ngModel]="query()" (ngModelChange)="search($event)" />
+            </div>
+            @if (suspended()) {
+              <p class="tools__result suspended">
+                {{ suspended() === 1 ? '1 alumno tiene la cuenta suspendida. Para pasarlo, ' : suspended() + ' alumnos tienen la cuenta suspendida. Para pasarlos, ' }}reactívala en su ficha y
+                <button type="button" class="sml-link" [disabled]="running()" (click)="load()">actualiza la lista</button>
+              </p>
+            }
+          </div>
+
+          @for (group of plan(); track group.grade; let i = $index) {
+            @let open = isOpen(group.grade);
+            <section class="grade" [class.grade--open]="open">
+              <h2 class="grade__head">
+                <button type="button" [attr.aria-expanded]="open" [attr.aria-controls]="'grade-' + i" (click)="toggle(group.grade)">
+                  <span class="grade__name">{{ (group.grade | gradeName) || 'Sin grado' }}</span>
+                  <!-- Abierto y con un solo alumno, su fila ya lo dice -->
+                  @if (!open || group.rows.length > 1) {
+                    <span class="grade__plan">
+                      @for (part of group.parts; track part.text) { <span [class.alert]="part.alert">{{ part.text }}{{ $last ? '' : ',' }}</span> }
+                    </span>
+                  }
+                </button>
+              </h2>
+              <ul [id]="'grade-' + i" [hidden]="!open">
+                @if (open) {
+                  @for (row of group.rows; track row.enrollmentId) {
+                    <li class="student" [class.student--pending]="!row.destination">
+                      <div>
+                        <a class="name" [routerLink]="['/admin/estudiantes', row.studentId]" target="_blank"><b>{{ row.lastName || row.name || 'Sin nombre' }}</b>@if (row.lastName && row.firstName) {, {{ row.firstName }}}<span class="visually-hidden"> (abre su ficha en otra pestaña)</span></a>
+                        <span class="note">{{ row.code }}</span>
+                      </div>
+                      @if (row.enrolledIn) {
+                        <p>{{ row.enrolledIn }}<span class="note">Ya está matriculado: solo falta cerrar {{ fromYear()?.name }}</span></p>
+                      } @else {
+                        <div>
+                          <select class="sml-input" [attr.aria-label]="'Qué pasa con ' + row.name" [attr.aria-describedby]="row.destination ? null : 'why-' + row.enrollmentId"
+                                  [disabled]="running()" [ngModel]="row.destination" (ngModelChange)="choose(row.enrollmentId, $event)">
+                            <option value="">Por decidir</option>
+                            @if (!row.suspended) { @for (option of group.usual; track option.value) { <option [value]="option.value">{{ option.label }}</option> } }
+                            <option [value]="GRADUATES">Egresa</option>
+                            <option [value]="LEAVES">Se retira del colegio</option>
+                            @if (!row.suspended) {
+                              <optgroup label="Pasa a otro grado">
+                                @for (grade of group.others; track grade) { <option [value]="grade">{{ grade | gradeName }}</option> }
+                              </optgroup>
+                            }
+                          </select>
+                          @if (!row.destination) {
+                            <span class="note alert" [id]="'why-' + row.enrollmentId">{{ row.suspended ? 'Cuenta suspendida' : group.usual.length || row.grade ? 'Elige qué pasa con este alumno' : 'No tiene grado: elige a cuál pasa' }}</span>
+                          }
+                        </div>
+                      }
+                    </li>
+                  }
+                }
+              </ul>
+            </section>
+          } @empty {
+            <p class="message none">
+              @if (query().trim()) { Ningún alumno coincide con «{{ query().trim() }}». <button type="button" class="sml-link" (click)="search('')">Borrar la búsqueda</button> }
+              @else if (view() === 'decidir') { Todos tienen destino. }
+              @else { Ninguno por ahora. Para cambiar a un alumno, búscalo en <button type="button" class="sml-link" (click)="show('')">Todos</button>. }
+            </p>
+          }
+        } @else {
+          <p class="message">No quedan alumnos matriculados en {{ fromYear()?.name }}. Falta quitar los cursos de ese año a los profesores.</p>
         }
-        @if (oldAssignments().length) {
-          <label class="promo-check">
-            <input type="checkbox" [disabled]="running()"
-                   [ngModel]="removeCourses()" (ngModelChange)="removeCourses.set($event)">
-            <span>
-              Quitar a los profesores los {{ oldAssignments().length }} cursos asignados en {{ fromYear()?.name }}
-              <small>
-                Si no, los alumnos pueden ver cursos de {{ fromYear()?.name }}. Las notas y asistencias no se borran,
-                pero los profesores dejan de ver esos cursos.
-              </small>
-            </span>
-          </label>
-        }
-        <div class="promo-actions">
-          <button type="button" class="adm-btn adm-btn--solid" [disabled]="!canRun()" (click)="run()">
-            {{ running() ? 'Pasando…' : 'Pasar a ' + toYear()?.name }}
-          </button>
+      </section>
+
+      <section class="sheet go" aria-labelledby="go-title">
+        <header class="sheet__head"><h2 id="go-title">Al pasar a {{ toYear()?.name }}</h2></header>
+        <div class="go__options">
+          @if (rows().length) {
+            <label class="choice">
+              <input type="checkbox" name="fees" [disabled]="running()" [ngModel]="cancelFees()" (ngModelChange)="cancelFees.set($event)" />
+              <span>
+                <b>Anular las pensiones de {{ fromYear()?.name }} sin pagar</b>
+                @if (unpaid(); as fees) {
+                  <span class="note">{{ fees.open ? 'Hay ' + plural(fees.open, 'cuota', 'cuotas') + ' por ' + money(fees.openTotal) + '.' : 'No hay cuotas sin pagar.' }}</span>
+                }
+                <span class="note">{{ cancelFees() ? 'Se anulan las de quienes dejan ' + fromYear()?.name + '. Las pagadas no cambian.' : 'Sin marcar, se siguen debiendo.' }}</span>
+              </span>
+            </label>
+          }
+          @if (oldAssignments().length) {
+            <label class="choice">
+              <input type="checkbox" name="courses" [disabled]="running()" [ngModel]="removeCourses()" (ngModelChange)="removeCourses.set($event)" />
+              <span>
+                <b>Quitar a los profesores sus cursos de {{ fromYear()?.name }}</b>
+                <span class="note">Son {{ plural(oldAssignments().length, 'curso', 'cursos') }} de {{ plural(teachers(), 'profesor', 'profesores') }}. Las notas y asistencias no se borran.</span>
+                @if (!removeCourses()) { <span class="note alert">Sin marcar, los alumnos pueden seguir viendo cursos de {{ fromYear()?.name }}.</span> }
+              </span>
+            </label>
+          }
+        </div>
+
+        <div class="go__end">
+          @if (running()) {
+            <div class="progress" role="progressbar" aria-label="Avance" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="advance()" [attr.aria-valuetext]="progress()"><span [style.width.%]="advance()"></span></div>
+            <p>{{ progress() }}</p>
+            <p class="alert" role="status"><b>No cierres esta página.</b></p>
+          } @else {
+            @if (outcome()) { <p>{{ outcome() }}</p> }
+            <p class="warn"><admin-icon name="alert" /><span><b>No se puede deshacer.</b> Antes, haz una copia de la base de datos.</span></p>
+            <button type="button" class="sml-button sml-button--block" [disabled]="!canRun()" (click)="run()">{{ promoting().length || leaving().length ? 'Pasar a ' + toYear()?.name : removeCourses() && oldAssignments().length ? 'Quitar los cursos' : 'Pasar a ' + toYear()?.name }}</button>
+          }
         </div>
       </section>
-      }
-    }
-  </div>
+    </div>
+  }
 </div>

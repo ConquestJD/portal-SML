@@ -1,4 +1,4 @@
-import { GRADE_ORDER } from '../../../shared/utils/grade-progression';
+import { GRADE_ORDER, SCHOOL_GRADES } from '../../../shared/utils/grade-progression';
 
 // ── Texto ─────────────────────────────────────────────────────────────────────
 
@@ -61,6 +61,29 @@ export function compareGrades(a: string, b: string): number {
   return gradePosition(a) - gradePosition(b) || a.localeCompare(b, 'es');
 }
 
+/** "Inicial 3 años": suelto, "3 años" parece la edad del alumno. Los demás grados ya traen su nivel. */
+export function gradeName(grade: string | null | undefined): string {
+  const name = grade?.trim() ?? '';
+  return levelOf(name) === 'Inicial' ? `Inicial ${name}` : name;
+}
+
+/** El nivel de un grado, o vacío si no es uno de los del colegio. */
+export function levelOf(grade: string): string {
+  return SCHOOL_GRADES.find(({ grades }) => grades.includes(grade.trim()))?.level ?? '';
+}
+
+/**
+ * El colegio no tiene secciones, pero el servidor guarda una por grado (la crea él, con nombre "A").
+ * Devuelve una por grado, en orden, para elegir el grado sin mostrar la sección.
+ */
+export function onePerGrade<T extends { grade: string; name: string }>(sections: readonly T[]): T[] {
+  const grades = new Map<string, T>();
+  for (const section of [...sections].sort((a, b) => a.name.localeCompare(b.name, 'es'))) {
+    if (!grades.has(section.grade)) grades.set(section.grade, section);
+  }
+  return [...grades.values()].sort((a, b) => compareGrades(a.grade, b.grade));
+}
+
 /** "3ro y 5to Primaria, 1ro Secundaria" */
 export function listGrades(grades: Iterable<string>): string {
   const levels = new Map<string, string[]>();
@@ -71,7 +94,8 @@ export function listGrades(grades: Iterable<string>): string {
   }
   return [...levels].map(([level, names]) => {
     const last = names.pop() ?? '';
-    return `${names.length ? `${names.join(', ')} y ${last}` : last} ${level}`.trim();
+    const text = `${names.length ? `${names.join(', ')} y ${last}` : last} ${level}`.trim();
+    return level === 'años' ? `Inicial ${text}` : text;
   }).join(', ');
 }
 

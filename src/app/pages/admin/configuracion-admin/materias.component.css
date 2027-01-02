@@ -1,0 +1,269 @@
+@import '../_shared/people-parts.css';
+
+:host {
+  display: block;
+}
+
+/* ── Lista ───────────────────────────────────────────────────────── */
+.roster th:first-child {
+  width: 36%;
+}
+
+.photo {
+  flex: none;
+  box-sizing: border-box;
+  width: 5.5rem;
+  height: 3.5rem;
+  border-left: 6px solid var(--color);
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.open {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.open:hover b {
+  color: var(--sml-blue);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.open:focus-visible {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.on {
+  color: var(--sml-ink);
+}
+
+.code {
+  white-space: nowrap;
+}
+
+.unlisted {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+/* ── Vista previa ────────────────────────────────────────────────── */
+.preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 11rem;
+  align-items: end;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.preview admin-course-cover {
+  --cover-ratio: 5 / 2;
+  border-radius: 8px;
+}
+
+.preview admin-course-cover b {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.preview p {
+  display: grid;
+  align-content: start;
+  box-sizing: border-box;
+  height: 7rem;
+  padding: 0.4375rem 0.625rem;
+  overflow: hidden;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  transition: background-color 0.16s;
+}
+
+.preview p b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ── Formulario ──────────────────────────────────────────────────── */
+.fields {
+  grid-template-columns: minmax(0, 1fr) 11rem;
+}
+
+.sml-field__error:empty,
+.hint:empty,
+fieldset > .alert:empty,
+.form-error:empty {
+  display: none;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0 0 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.checks {
+  display: flex;
+  gap: 0 1.75rem;
+}
+
+.checks .sml-check {
+  font-size: 1rem;
+}
+
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.25rem;
+}
+
+.color {
+  position: relative;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 6px;
+  background: var(--color);
+  cursor: pointer;
+}
+
+.photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.75rem;
+}
+
+.cover {
+  position: relative;
+  border-radius: 6px;
+  color: var(--sml-ink);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.cover img {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.25rem;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+/* El elegido se marca con borde y visto, no solo con color */
+.color:has(:checked),
+.cover:has(:checked) img {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--sml-blue);
+}
+
+.cover:has(:checked) > span:last-child {
+  color: var(--sml-blue);
+  font-weight: 600;
+}
+
+.color:has(:checked)::after,
+.cover:has(:checked)::after {
+  content: '';
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23003366' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.500 4.500 4.500L19 7.500'/%3E%3C/svg%3E") center / 1rem no-repeat;
+}
+
+.color:has(:checked)::after {
+  top: 0.625rem;
+  right: 0.625rem;
+}
+
+.color:has(:focus-visible),
+.cover:has(:focus-visible) {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: 8px;
+}
+
+.cover:has(:focus-visible) {
+  outline-offset: 6px;
+}
+
+.form-error {
+  margin-top: 1rem;
+  font-weight: 500;
+}
+
+@container page (max-width: 64rem) {
+  .photo {
+    width: 4.5rem;
+    height: 3rem;
+  }
+}
+
+@container page (max-width: 46rem) {
+  .roster--faces .row > td:not(.actions) {
+    margin-left: 5.5rem;
+  }
+
+  .roster--faces .row > .line {
+    flex-basis: calc(100% - 5.5rem);
+  }
+
+  .roster .note {
+    display: inline;
+  }
+
+  .line .note::before {
+    content: ' (';
+  }
+
+  .line .note::after {
+    content: ')';
+  }
+}
+
+@media (max-width: 480px) {
+  .preview,
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview p {
+    height: auto;
+    padding-block: 0.625rem;
+  }
+
+  .photos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview p {
+    transition: none;
+  }
+}

@@ -1,87 +1,311 @@
-@import '../_shared/admin-editorial.css';
+@import '../_shared/people-parts.css';
 
-.form-grid {
+:host {
+  display: block;
+}
+
+/* ── El año activo ───────────────────────────────────────────────── */
+.year {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.year__facts {
+  color: #fff;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+.year .figure strong {
+  font-size: 4.5rem;
+}
+
+.none {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem 1.25rem;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 1.75rem;
 }
 
-.form-field { display: flex; flex-direction: column; }
-
-.form-label {
-  margin-bottom: .3rem;
-  font-size: .68rem;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--muted);
+.none .sml-button {
+  margin-top: 0.75rem;
 }
 
-.form-input {
-  border: none;
-  border-bottom: 2px solid var(--line);
-  background: transparent;
-  padding: .5rem 0;
-  font: inherit;
-  color: var(--ink);
-  outline: none;
+/* Bimestres de otro año: no hay nada que dibujar, hay algo que corregir */
+.stray {
+  max-width: 65ch;
+  padding: 1.5rem 1.75rem;
+  text-wrap: pretty;
 }
 
-.form-input:focus { border-bottom-color: var(--navy); }
-
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 1.15rem;
+.stray strong {
+  font-weight: 600;
 }
 
-.feed-row--stack {
-  flex-wrap: wrap;
+/* ── El año a escala: cada bimestre ocupa lo que dura ────────────── */
+.calendar {
+  padding: 2.75rem 1.75rem 1.5rem;
 }
 
-.feed-row--stack .feed-row__actions {
-  width: 100%;
-  justify-content: flex-start;
+.track__bar {
+  position: relative;
+  height: 1.25rem;
+  border-radius: 4px;
+  background: var(--sml-blue-wash);
 }
 
-.periods-panel {
-  padding: 0 0 .85rem 1rem;
-  margin-left: .5rem;
-  border-left: 2px solid var(--line);
+.track__bar > span {
+  position: absolute;
+  inset-block: 0;
+  box-sizing: border-box;
+  border-right: 3px solid #fff;
+  border-radius: 4px;
+  background: #9db9d6;
 }
 
-.periods-list {
-  list-style: none;
+.track__bar > .is-now {
+  background: var(--sml-blue);
+}
+
+.track__bar > .is-done {
+  background: #5d86b0;
+}
+
+.track__today {
+  position: absolute;
+  inset-block: -0.5rem;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--sml-red);
+  font-style: normal;
+}
+
+.track__today b {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50%;
+  color: var(--sml-red);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.track__months {
+  position: relative;
+  height: 1.5rem;
+  margin-top: 0.5rem;
+  color: var(--sml-ink-soft);
+  font-size: 0.875rem;
+}
+
+.track__months li {
+  position: absolute;
+}
+
+.parts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+}
+
+.parts h3 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.parts p {
+  color: var(--sml-ink-soft);
+}
+
+.parts .is-now :is(h3, .parts__note) {
+  color: var(--sml-blue);
+}
+
+.parts .is-now .parts__note {
+  font-weight: 600;
+}
+
+.calendar__note {
+  max-width: 62ch;
+  margin-top: 1.25rem;
+  font-size: 0.9375rem;
+}
+
+/* ── Otros años ──────────────────────────────────────────────────── */
+.move {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pencil {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: var(--sml-radius);
+  background: none;
+  color: var(--sml-blue);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.pencil:hover {
+  background: var(--sml-blue-wash);
+}
+
+.pencil:focus-visible {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: -1px;
+}
+
+/* ── Los tres pasos, en orden ────────────────────────────────────── */
+.steps ol {
+  padding: 1.125rem 1.75rem 1.75rem;
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  padding: 0 0 1.5rem 3rem;
+  counter-increment: step;
+}
+
+.steps li:last-child {
+  padding-bottom: 0;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: -0.1875rem;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--sml-blue);
+  color: #fff;
+  font-weight: 600;
+}
+
+.steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 1.5rem;
+  bottom: 0;
+  left: calc(1rem - 1px);
+  width: 2px;
+  background: var(--sml-line);
+}
+
+.steps .is-locked::before {
+  border: 2px solid var(--sml-line-control);
+  background: #fff;
+  color: var(--sml-ink-soft);
+}
+
+.steps .is-done::before {
+  content: '';
+  background: var(--sml-blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.500 4.500 4.500L19 7.500'/%3E%3C/svg%3E") center / 1.25rem no-repeat;
+}
+
+.steps h3 {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.steps p {
+  color: var(--sml-ink-soft);
+  text-wrap: pretty;
+}
+
+.steps p.alert {
+  color: var(--sml-red);
+}
+
+.steps__error {
+  padding: 0 1.75rem 1.5rem;
+}
+
+.steps .sml-button {
+  min-height: 2.75rem;
+  margin-top: 0.75rem;
+  padding: 0.375rem 1.125rem;
+  font-size: 1rem;
+  text-decoration: none;
+}
+
+/* ── Formulario ──────────────────────────────────────────────────── */
+.status {
+  min-width: 0;
   margin: 0;
   padding: 0;
+  border: 0;
 }
 
-.periods-list__item {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: .35rem 1rem;
-  padding: .55rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.periods-list__item:last-child { border-bottom: none; }
-
-.periods-list__name {
-  font-family: var(--font-display);
-  font-size: 1.05rem;
+.status legend {
+  padding: 0 0 0.375rem;
+  font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--ink);
 }
 
-.periods-list__range {
-  font-size: .8rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
+.status .choice {
+  padding-block: 0.625rem;
 }
 
-@media (max-width: 640px) {
-  .form-grid { grid-template-columns: 1fr; }
+.form-error {
+  margin-top: 1rem;
+  font-weight: 500;
+}
+
+.form-error:empty {
+  display: none;
+}
+
+@container page (max-width: 46rem) {
+  .year {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .year .sml-button {
+    justify-self: start;
+    margin-top: 0.5rem;
+  }
+
+  .calendar,
+  .stray {
+    padding-inline: 1.125rem;
+  }
+
+  .parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .none {
+    padding: 1.25rem 1.125rem;
+  }
+
+  .steps ol {
+    padding-inline: 1.125rem;
+  }
+
+  .move {
+    text-align: left;
+  }
+
+  .move:empty {
+    display: none;
+  }
+}
+
+/* Los meses no caben enteros: uno sí y uno no */
+@container page (max-width: 30rem) {
+  .track__months li:nth-child(even) {
+    display: none;
+  }
 }

@@ -183,6 +183,7 @@ export interface AcademicYearItem {
   endDate: string;
   status: string;
   periods?: AcademicPeriod[];
+  _count?: { enrollments?: number; periods?: number };
 }
 
 export function isActiveAcademicYear(status?: string | null): boolean {

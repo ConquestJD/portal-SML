@@ -69,6 +69,8 @@ describe('Alta de usuarios', () => {
     grado.value = '4to Primaria';
     grado.dispatchEvent(new Event('change'));
     expect(c.formData()).toMatchObject({ grade: '4to Primaria', level: 'primaria' });
+    expect([...grado.querySelectorAll('optgroup')].map(group => [group.label, group.querySelectorAll('option').length]))
+      .toEqual([['Inicial', 3], ['Primaria', 6], ['Secundaria', 5]]);
   });
 
   it('muestra el código y la contraseña temporal del alumno, nunca su DNI', () => {

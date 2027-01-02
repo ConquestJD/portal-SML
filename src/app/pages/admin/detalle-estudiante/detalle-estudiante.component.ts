@@ -7,7 +7,7 @@ import { AdminService, ParentItem, StudentItem, StudentPaymentItem } from '../..
 import { FileDownloadService } from '../../../services/file-download.service';
 import { uploadErrorMessage } from '../../../shared/utils/upload-error';
 import {
-  AdminAccountComponent, Load, Notice, PEOPLE_SHARED, ageOn, byLastName, dayAndMonth, formatMoney, fullName, initials,
+  AdminAccountComponent, Load, Notice, PEOPLE_SHARED, ageOn, byLastName, dayAndMonth, formatMoney, fullName, gradeName, initials,
   limaToday, longDate, matchesWords, momentDate, personName, plural, rememberTab, serverMessage, takeNotice,
 } from '../_shared';
 import {
@@ -59,11 +59,8 @@ export class DetalleEstudianteComponent implements OnInit {
   protected readonly momentDate = momentDate;
   protected readonly dayAndMonth = dayAndMonth;
 
-  /** Grado y sección de la matrícula que se está mostrando. */
-  protected readonly place = computed(() => {
-    const { grade, section } = this.student() ?? {};
-    return grade ? `${grade}${section ? ' ' + section : ''}` : '';
-  });
+  /** Grado de la matrícula que se está mostrando. */
+  protected readonly place = computed(() => gradeName(this.student()?.grade));
   protected readonly born = computed(() => {
     const date = this.student()?.birthDate;
     return date ? `${longDate(date)} (${plural(ageOn(date), 'año', 'años')})` : '';
@@ -197,7 +194,7 @@ export class DetalleEstudianteComponent implements OnInit {
   protected readonly history = computed(() => this.enrollments().map(e => ({
     id: e.id,
     year: e.academicYear?.name ?? '',
-    place: [e.section?.grade, e.section?.name].filter(Boolean).join(' '),
+    place: gradeName(e.section?.grade),
     state: ENROLLMENT[e.status] ?? e.status,
     date: momentDate(e.withdrawnAt ?? e.enrolledAt),
   })));

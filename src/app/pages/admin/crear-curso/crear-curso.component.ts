@@ -1,8 +1,8 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { forkJoin, of, throwError, Observable } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin, of, Observable } from 'rxjs';
 import { switchMap, catchError, map } from 'rxjs/operators';
 import {
   AdminService,
@@ -16,12 +16,12 @@ import {
 } from '../../../services/admin.service';
 import {
   AdminCourseCoverComponent, AdminWeekComponent, Load, PEOPLE_SHARED, SCHOOL_DAYS, WeekBlock, byLastName, fullName, goBackTo,
-  hoursLabel, initials, joinWords, leaveNotice, listGrades, matchesWords, personName, plural, slotsOverlap, sortSlots,
+  gradeName, hoursLabel, initials, joinWords, leaveNotice, levelOf, listGrades, matchesWords, onePerGrade, personName, plural, slotsOverlap, sortSlots,
   toMinutes, whenTaught,
 } from '../_shared';
 import { PredefinedSubject, buildCourseCode, subjectCoverUrl } from '../../../shared/data/predefined-subjects';
 import { SubjectCatalogService } from '../../../shared/data/subject-catalog.service';
-import { GRADE_ORDER, gradeLevel } from '../../../shared/utils/grade-progression';
+import { SCHOOL_GRADES, gradeLevel } from '../../../shared/utils/grade-progression';
 
 interface TeacherOption {
   id: string;
@@ -46,7 +46,7 @@ const DEFAULT_MINUTES = 120;
 @Component({
   selector: 'app-crear-curso',
   standalone: true,
-  imports: [FormsModule, NgTemplateOutlet, AdminCourseCoverComponent, AdminWeekComponent, ...PEOPLE_SHARED],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, AdminCourseCoverComponent, AdminWeekComponent, ...PEOPLE_SHARED],
   templateUrl: './crear-curso.component.html',
   styleUrl: './crear-curso.component.css'
 })
@@ -95,30 +95,29 @@ export class CrearCursoComponent implements OnInit {
   private readonly courseAssignments = signal<AssignmentItem[]>([]);
   private readonly sections = signal<SectionItem[]>([]);
 
-  /** Secciones del grado elegido en el año lectivo del formulario. */
-  gradeSections = computed(() => {
+  /**
+   * El colegio solo tiene grados, pero el servidor guarda una sección en cada uno y la pide al asignar.
+   * Aquí se resuelve sin preguntar.
+   */
+  private readonly gradeSections = computed(() => {
     const { grade, academicYearId } = this.formData();
     return this.sectionsFor(this.sections(), grade, academicYearId);
   });
 
-  /** La sección elegida o, si el grado tiene una sola, esa. Vacía cuando hay que elegir. */
+  /** La que ya usa el curso o, si no, la del grado. Vacía si el grado aún no tiene ninguna. */
   selectedSectionId = computed(() => {
     const options = this.gradeSections();
     const chosen = this.formData().sectionId;
     if (options.some(s => s.id === chosen)) return chosen;
-    return options.length === 1 ? options[0].id : '';
+    return onePerGrade(options)[0]?.id ?? '';
   });
 
   // ── Grado y materia ─────────────────────────────────────────────────────────
 
   /** Los grados a la vista de una vez: elegir uno ya dice de qué nivel es. */
-  protected readonly gradeRows = computed(() => {
-    const current = this.formData().grade;
-    const grades = GRADE_ORDER.filter(grade => gradeLevel(grade) !== 'Inicial' || grade === current);
-    return ['Inicial', 'Primaria', 'Secundaria']
-      .map(level => ({ level, grades: grades.filter(grade => gradeLevel(grade) === level).map(grade => ({ grade, short: grade.replace(` ${level}`, '') })) }))
-      .filter(row => row.grades.length);
-  });
+  protected readonly gradeRows = SCHOOL_GRADES.map(({ level, grades }) => ({
+    level, grades: grades.map(grade => ({ grade, short: grade.replace(` ${level}`, '') })),
+  }));
 
   protected readonly subjects = computed(() => this.subjectCatalog.forLevel(this.formData().level).map(subject => ({
     subject, photo: subjectCoverUrl(subject), taken: this.isSubjectTaken(subject),
@@ -228,7 +227,7 @@ export class CrearCursoComponent implements OnInit {
     const elsewhere = this.teacherElsewhere();
     const own = schedule.map((slot): WeekBlock => {
       const clash = elsewhere.find(taught => slotsOverlap(slot, taught));
-      return { ...slot, title, note: clash && `También en ${clash.grade}`, tone: clash ? 'clash' : 'own' };
+      return { ...slot, title, note: clash && `También en ${gradeName(clash.grade ?? '')}`, tone: clash ? 'clash' : 'own' };
     });
     const next = startTime && startTime < endTime ? days.map((day): WeekBlock => {
       const slot = { day, startTime, endTime };
@@ -260,7 +259,6 @@ export class CrearCursoComponent implements OnInit {
     return joinWords([
       !d.grade ? 'grado' : '',
       !d.name ? 'materia' : '',
-      this.gradeSections().length > 1 && !this.selectedSectionId() ? 'sección' : '',
       !d.teacherId ? 'profesor' : '',
     ].filter(Boolean));
   });
@@ -296,7 +294,7 @@ export class CrearCursoComponent implements OnInit {
 
     // «Agregar» desde un grado de la lista ya trae el grado elegido.
     const grade = this.route.snapshot?.queryParamMap?.get('grado') ?? '';
-    if (!this.isEditMode() && GRADE_ORDER.some(known => known === grade)) this.selectGrade(grade);
+    if (!this.isEditMode() && levelOf(grade)) this.selectGrade(grade);
   }
 
   protected loadTeachers() {
@@ -326,16 +324,6 @@ export class CrearCursoComponent implements OnInit {
     }
     this.refreshCode();
     this.loadExistingCourses(grade);
-  }
-
-  /** Cada sección tiene su propio docente: al cambiar de sección se muestra el que le toca. */
-  selectSection(sectionId: string) {
-    const assigned = this.assignmentIn(sectionId)?.teacher?.id;
-    this.formData.update(d => ({
-      ...d,
-      sectionId,
-      teacherId: this.isEditMode() ? assigned ?? '' : d.teacherId,
-    }));
   }
 
   private assignmentIn(sectionId: string): AssignmentItem | undefined {
@@ -396,7 +384,7 @@ export class CrearCursoComponent implements OnInit {
           : rawLevel.includes('prim')
             ? 'primaria'
             : rawLevel.includes('inic')
-              ? 'primaria'
+              ? 'inicial'
               : '';
 
         const subject = this.subjectCatalog.findByName(course.name);
@@ -414,7 +402,7 @@ export class CrearCursoComponent implements OnInit {
           teacherId: a?.teacher?.id ?? '',
           sectionId: a?.section?.id ?? '',
         }));
-        this.savedName.set([course.name, course.grade].filter(Boolean).join(', '));
+        this.savedName.set([course.name, gradeName(course.grade ?? '')].filter(Boolean).join(', '));
         this.changingTeacher.set(!a?.teacher?.id);
         this.courseState.set('ready');
       },
@@ -540,12 +528,6 @@ export class CrearCursoComponent implements OnInit {
       return;
     }
 
-    if (this.gradeSections().length > 1 && !this.selectedSectionId()) {
-      this.error.set('Este grado tiene varias secciones. Elige a cuál corresponde.');
-      this.isLoading.set(false);
-      return;
-    }
-
     const clash = d.schedule
       .map(slot => this.findOccupiedOverlap(slot))
       .find((hit): hit is { course: CourseItem; block: ScheduleSlot } => hit != null);
@@ -601,7 +583,7 @@ export class CrearCursoComponent implements OnInit {
           return;
         }
 
-        leaveNotice({ text: wasCreate ? `Se creó ${d.name} de ${d.grade}.` : `Se guardaron los cambios de ${d.name}, ${d.grade}.` });
+        leaveNotice({ text: wasCreate ? `Se creó ${d.name} de ${gradeName(d.grade)}.` : `Se guardaron los cambios de ${d.name}, ${gradeName(d.grade)}.` });
         this.goBack();
       },
       error: () => {},
@@ -643,7 +625,7 @@ export class CrearCursoComponent implements OnInit {
         const apiMsg = this.extractApiMessage(err);
         const message = apiMsg
           ? `El curso se guardó, pero no se pudo registrar al profesor: ${apiMsg}.`
-          : 'El curso se guardó, pero no se pudo registrar al profesor. Reintenta o gestiónalo desde "Asignación docente".';
+          : 'El curso se guardó, pero no se pudo registrar al profesor. Reintenta o asígnalo desde la ficha del profesor.';
         return of({ ok: false, message } as const);
       }),
       switchMap(result => {
@@ -676,9 +658,6 @@ export class CrearCursoComponent implements OnInit {
         this.sections.set(data ?? []);
         const found = this.selectedSectionId();
         if (found) return of(found);
-        if (this.gradeSections().length > 1) {
-          return throwError(() => new Error('Este grado tiene varias secciones. Elige a cuál corresponde.'));
-        }
         return this.adminService
           .createSection({ name: 'A', grade, level: this.mapLevelToApi(level), academicYearId, capacity: 30 })
           .pipe(map(section => section.id));
@@ -699,7 +678,7 @@ export class CrearCursoComponent implements OnInit {
 
 /** "Comunicación en 5to Primaria, el lunes de 08:00 a 09:30" */
 function describeClass(taught: TeacherClass): string {
-  return `${taught.title}${taught.grade ? ` en ${taught.grade}` : ''}, el ${taught.day.toLowerCase()} de ${hoursLabel(taught)}`;
+  return `${taught.title}${taught.grade ? ` en ${gradeName(taught.grade)}` : ''}, el ${taught.day.toLowerCase()} de ${hoursLabel(taught)}`;
 }
 
 function addMinutes(time: string, minutes: number): string {

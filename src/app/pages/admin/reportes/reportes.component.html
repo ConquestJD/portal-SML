@@ -121,7 +121,7 @@
                 <thead><tr><th scope="col">Alumno</th><th scope="col">Meses que debe</th><th scope="col" class="number">Debe</th><th scope="col">A quién llamar</th></tr></thead>
                 @for (group of debtorGroups(); track group.grade) {
                   <tbody>
-                    <tr class="group"><th scope="rowgroup" colspan="4"><span>{{ group.grade }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small><small>S/ {{ money(group.owed) }}</small></span></th></tr>
+                    <tr class="group"><th scope="rowgroup" colspan="4"><span>{{ group.grade | gradeName }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small><small>S/ {{ money(group.owed) }}</small></span></th></tr>
                     @for (row of group.rows; track row.key) {
                       <tr class="row">
                         <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /></th>
@@ -147,7 +147,7 @@
                 <thead><tr><th scope="col">Alumno</th>@for (month of fees().months; track month) { <th scope="col"><abbr [title]="month">{{ short(month) }}</abbr></th> }<th scope="col" class="number">Debe</th></tr></thead>
                 @for (group of accountGroups(); track group.grade) {
                   <tbody>
-                    <tr class="matrix__group"><th scope="rowgroup" [attr.colspan]="fees().months.length + 2"><span>{{ group.grade }}</span></th></tr>
+                    <tr class="matrix__group"><th scope="rowgroup" [attr.colspan]="fees().months.length + 2"><span>{{ group.grade | gradeName }}</span></th></tr>
                     @for (row of group.rows; track row.key) {
                       <tr>
                         <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /></th>
@@ -205,7 +205,7 @@
                 <tbody>
                   @for (row of absentees(); track row.key) {
                     <tr class="row">
-                      <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /><span class="note">{{ row.grade }}</span></th>
+                      <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /><span class="note">{{ row.grade | gradeName }}</span></th>
                       <td class="number alert" data-label="Faltas">{{ row.absent }}</td>
                       <td class="number" data-label="Tardanzas">{{ row.late }}</td>
                       <td><ng-container [ngTemplateOutlet]="rate" [ngTemplateOutletContext]="{ $implicit: row }" /></td>
@@ -223,7 +223,7 @@
               <thead><tr><th scope="col">Alumno</th><th scope="col" class="number">Faltas</th><th scope="col" class="number">Justificadas</th><th scope="col" class="number">Tardanzas</th><th scope="col">Asistencia</th></tr></thead>
               @for (group of attendanceGroups(); track group.grade) {
                 <tbody>
-                  <tr class="group"><th scope="rowgroup" colspan="5"><span>{{ group.grade }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small></span></th></tr>
+                  <tr class="group"><th scope="rowgroup" colspan="5"><span>{{ group.grade | gradeName }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small></span></th></tr>
                   @for (row of group.rows; track row.key) {
                     <tr class="row">
                       <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /></th>
@@ -249,7 +249,7 @@
                 <thead><tr><th scope="col">Alumno</th><th scope="col">Cursos desaprobados</th><th scope="col">A quién llamar</th></tr></thead>
                 @for (group of failingGroups(); track group.grade) {
                   <tbody>
-                    <tr class="group"><th scope="rowgroup" colspan="3"><span>{{ group.grade }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small></span></th></tr>
+                    <tr class="group"><th scope="rowgroup" colspan="3"><span>{{ group.grade | gradeName }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small></span></th></tr>
                     @for (row of group.rows; track row.key) {
                       <tr class="row">
                         <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /></th>
@@ -265,9 +265,9 @@
           }
           @case ('grades-consolidado') {
             @for (sheet of sheets(); track sheet.grade) {
-              <section class="book" [attr.aria-label]="sheet.grade">
-                <h3>{{ sheet.grade }}</h3>
-                <div class="wide" tabindex="0" role="region" [attr.aria-label]="'Notas de ' + sheet.grade">
+              <section class="book" [attr.aria-label]="sheet.grade | gradeName">
+                <h3>{{ sheet.grade | gradeName }}</h3>
+                <div class="wide" tabindex="0" role="region" [attr.aria-label]="'Notas de ' + (sheet.grade | gradeName)">
                   <table class="matrix matrix--scores">
                     <thead><tr><th scope="col">Alumno</th>@for (course of sheet.courses; track course.name) { <th scope="col" class="upright"><span>{{ course.name }}</span></th> }<th scope="col" class="upright"><span>Promedio</span></th></tr></thead>
                     <tbody>
@@ -319,9 +319,9 @@
               <caption class="visually-hidden">Alumnos matriculados y retirados en cada grado</caption>
               <thead><tr><th scope="col">Grado</th><th scope="col" class="bars__cell"><span class="visually-hidden">Proporción</span></th><th scope="col" class="number">Matriculados</th><th scope="col" class="number">Retirados</th></tr></thead>
               <tbody>
-                @for (row of counts(); track row.key) {
+                @for (row of counts(); track row.grade) {
                   <tr class="row">
-                    <th scope="row">{{ row.label }}</th>
+                    <th scope="row">{{ row.grade | gradeName }}</th>
                     <td class="bars__cell line"><div class="bar" aria-hidden="true" [style.--share]="row.share">@if (row.enrolled) { <i class="bar__done"></i> }</div></td>
                     <td class="number" data-label="Matriculados">{{ row.enrolled }}</td>
                     <td class="number" data-label="Retirados">{{ row.left || '' }}</td>
@@ -332,13 +332,13 @@
             @if (left().length) {
               <section class="extra">
                 <h3>Se retiraron en {{ year()?.name }}</h3>
-                <ul>@for (pupil of left(); track pupil.id) { <li><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: { name: pupil.name, pupil } }" /> <span class="soft">{{ pupil.grade }}{{ pupil.leftAt ? ', ' + longDate(pupil.leftAt) : '' }}</span></li> }</ul>
+                <ul>@for (pupil of left(); track pupil.id) { <li><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: { name: pupil.name, pupil } }" /> <span class="soft">{{ pupil.grade | gradeName }}{{ pupil.leftAt ? ', ' + longDate(pupil.leftAt) : '' }}</span></li> }</ul>
               </section>
             }
             @if (unenrolled().length) {
               <section class="extra">
                 <h3>Activos sin matrícula en {{ year()?.name }}</h3>
-                <ul>@for (student of unenrolled(); track $index) { <li>{{ student.name }} <span class="soft">{{ student.grade }}</span></li> }</ul>
+                <ul>@for (student of unenrolled(); track $index) { <li>{{ student.name }} <span class="soft">{{ student.grade | gradeName }}</span></li> }</ul>
               </section>
             }
           }
@@ -351,7 +351,7 @@
                 <thead><tr><th scope="col">Alumno</th><th scope="col">Falta registrar</th></tr></thead>
                 @for (group of incompleteGroups(); track group.grade) {
                   <tbody>
-                    <tr class="group"><th scope="rowgroup" colspan="2"><span>{{ group.grade }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small></span></th></tr>
+                    <tr class="group"><th scope="rowgroup" colspan="2"><span>{{ group.grade | gradeName }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small></span></th></tr>
                     @for (pupil of group.rows; track pupil.id) {
                       <tr class="row">
                         <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: { name: pupil.name, pupil } }" /></th>
@@ -438,7 +438,7 @@
     <section class="extra">
       <h3>Notas que faltan registrar en {{ period() }}</h3>
       <ul class="extra__wide">
-        @for (item of pending(); track item.grade) { <li><b>{{ item.grade }}</b> <span class="soft">{{ item.text }}</span></li> }
+        @for (item of pending(); track item.grade) { <li><b>{{ item.grade | gradeName }}</b> <span class="soft">{{ item.text }}</span></li> }
       </ul>
     </section>
   }

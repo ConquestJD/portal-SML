@@ -142,7 +142,7 @@
               <label class="choice">
                 <input type="checkbox" [checked]="selected().has(student.id)" (change)="toggleStudent(student.id)" />
                 <span><b>{{ student.name.lastName }}</b>{{ student.name.firstName ? ', ' + student.name.firstName : '' }}
-                  <span class="note">{{ student.grade || 'Sin grado' }}{{ student.dni ? ', DNI ' + student.dni : '' }}</span></span>
+                  <span class="note">{{ (student.grade | gradeName) || 'Sin grado' }}{{ student.dni ? ', DNI ' + student.dni : '' }}</span></span>
               </label>
             } @empty {
               <p>{{ studentQuery().trim() ? 'Nadie coincide con lo que buscas.' : 'Todos los estudiantes ya están vinculados.' }}</p>

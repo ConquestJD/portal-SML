@@ -97,8 +97,36 @@
     }
   </nav>
 
-  <div class="account">
-    <div class="account__who">
+  <div #account class="account" (keydown.escape)="escapeAccount($event)" (focusout)="closeAccountFrom($event)">
+    <ul id="menu-cuenta" class="account__menu" aria-label="Tu cuenta" [hidden]="!accountOpen()">
+      @for (item of accountItems(); track item.path) {
+        <li>
+          <a
+            class="account__link"
+            [routerLink]="item.path"
+            routerLinkActive="account__link--here"
+            ariaCurrentWhenActive="page"
+            (click)="accountOpen.set(false); closed.emit()"
+          >
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs[item.icon]" /></svg>
+            {{ item.label }}
+          </a>
+        </li>
+      }
+    </ul>
+    <button
+      #accountButton
+      type="button"
+      class="account__who"
+      [class.account__who--open]="accountOpen()"
+      [attr.aria-expanded]="accountOpen()"
+      aria-controls="menu-cuenta"
+      (click)="toggleAccount()"
+      (mouseenter)="!accountOpen() && showTip($event, 'Perfil y configuración')"
+      (mouseleave)="hideTip()"
+      (focus)="!accountOpen() && showTip($event, 'Perfil y configuración')"
+      (blur)="hideTip()"
+    >
       @if (photo()) {
         <img class="account__face" [src]="photo()" alt="" />
       } @else {
@@ -108,7 +136,8 @@
         <span class="account__name">{{ userName() }}</span>
         <span class="account__role">{{ roleLabel() }}</span>
       </span>
-    </div>
+      <svg class="glyph account__more" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs['chevrons-up-down']" /></svg>
+    </button>
     <button
       type="button"
       class="row"

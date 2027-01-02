@@ -51,7 +51,7 @@ describe('Ficha del profesor', () => {
   it('pinta la ficha de un profesor con cursos', () => {
     const { texto } = montar();
     expect(texto()).toContain('Arte');
-    expect(texto()).toContain('1ro Secundaria A');
+    expect(texto()).not.toContain('1ro Secundaria A');
     expect(texto()).toContain('Cursos 2026');
   });
 
@@ -65,31 +65,22 @@ describe('Ficha del profesor', () => {
     ]);
   });
 
-  it('pide la sección si el grado tiene varias y asigna la elegida', () => {
-    const { c, fixture, abrir, texto, asignados } = montar();
+  it('asigna el curso a su grado sin preguntar por secciones', () => {
+    const { c, abrir, texto, asignados } = montar();
     abrir('c1');
+    expect(texto()).not.toMatch(/secci/i);
     c.assignCourse();
-    fixture.detectChanges();
-    expect(texto()).toContain('Este grado tiene varias secciones');
-    expect(asignados).toEqual([]);
-    c.selectedSectionId = 'secB';
-    c.assignCourse();
-    expect(asignados).toEqual([{ courseId: 'c1', sectionId: 'secB', academicYearId: 'y26' }]);
-  });
-
-  it('con una sola sección la usa sin preguntar', () => {
-    const { c, abrir, asignados } = montar();
     abrir('c2');
     c.assignCourse();
-    expect(asignados[0].sectionId).toBe('sec2');
+    expect(asignados.map(({ sectionId }) => sectionId)).toEqual(['secA', 'sec2']);
   });
 
-  it('nunca asigna a la sección de otro grado', () => {
+  it('nunca lo asigna a otro grado', () => {
     const { c, fixture, abrir, texto, asignados } = montar();
     abrir('c3');
     c.assignCourse();
     fixture.detectChanges();
     expect(asignados).toEqual([]);
-    expect(texto()).toContain('no tiene secciones');
+    expect(texto()).toContain('aún no tiene alumnos en');
   });
 });

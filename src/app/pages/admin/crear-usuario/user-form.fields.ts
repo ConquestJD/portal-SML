@@ -1,4 +1,5 @@
-import { GRADE_ORDER, gradeLevel } from '../../../shared/utils/grade-progression';
+import { SCHOOL_GRADES } from '../../../shared/utils/grade-progression';
+import { levelOf } from '../_shared/format';
 import type { RoleKind } from '../_shared/models/role.model';
 import type { UserFormData } from './user-form.strategies';
 
@@ -102,9 +103,8 @@ function accessArea(kind: RoleKind, { edit, own }: FormContext): Area {
 }
 
 function studentAreas({ edit, gradeLocked, grade, username }: FormContext): Area[] {
-  const known = GRADE_ORDER.filter(name => gradeLevel(name) !== 'Inicial') as readonly string[];
-  const groups = ['Primaria', 'Secundaria'].map(label => ({ label, options: asOptions(known.filter(name => gradeLevel(name) === label)) }));
-  if (grade && !known.includes(grade)) groups.unshift({ label: 'Grado guardado', options: asOptions([grade]) });
+  const groups: { label: string; options: Option[] }[] = SCHOOL_GRADES.map(({ level, grades }) => ({ label: level, options: asOptions(grades) }));
+  if (grade && !levelOf(grade)) groups.unshift({ label: 'Grado guardado', options: asOptions([grade]) });
   return [
     {
       title: TITLES.student,

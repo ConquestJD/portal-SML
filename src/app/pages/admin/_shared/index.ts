@@ -26,7 +26,7 @@ import { AdminToastComponent } from './components/toast/admin-toast.component';
 import { AdminAccountComponent } from './components/account/admin-account.component';
 import { AdminAccessDialogComponent } from './components/access-dialog/admin-access-dialog.component';
 import {
-  StatusLabelPipe, StatusBadgePipe, RoleLabelPipe, RelationshipLabelPipe, LevelLabelPipe,
+  GradeNamePipe, StatusLabelPipe, StatusBadgePipe, RoleLabelPipe, RelationshipLabelPipe, LevelLabelPipe,
 } from './pipes/admin-pipes';
 
 export * from './models/role.model';
@@ -67,7 +67,7 @@ export type Load = 'loading' | 'ready' | 'failed';
 /** Piezas de las pantallas de Personas con el diseño nuevo (estilos en `_shared/people.css`). */
 export const PEOPLE_SHARED = [
   AdminPageHeadComponent, AdminRowMenuComponent, AdminDialogComponent, AdminToastComponent,
-  AdminAccessDialogComponent, AdminEmailComponent, AdminIconComponent, AdminAvatarComponent,
+  AdminAccessDialogComponent, AdminEmailComponent, AdminIconComponent, AdminAvatarComponent, GradeNamePipe,
 ] as const;
 
 export const ADMIN_SHARED = [

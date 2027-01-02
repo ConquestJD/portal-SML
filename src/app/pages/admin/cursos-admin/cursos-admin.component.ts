@@ -3,17 +3,16 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { AcademicYearItem, AdminService, AssignmentItem, CourseItem, activeAcademicYear } from '../../../services/admin.service';
+import { SubjectCatalogService } from '../../../shared/data/subject-catalog.service';
 import { GRADE_ORDER, gradeLevel } from '../../../shared/utils/grade-progression';
 import {
   AdminCourseCoverComponent, AdminWeekComponent, Notice, PEOPLE_SHARED, WeekBlock, compareGrades, duration, fullName, initials,
-  joinWords, keepFilters, matchesWords, personName, plural, serverMessage, subjectColor, takeNotice, weekMinutes, whenTaught,
+  gradeName, joinWords, keepFilters, matchesWords, personName, plural, serverMessage, subjectColor, takeNotice, weekMinutes, whenTaught,
 } from '../_shared';
 
 interface Teacher {
   name: string;
   initials: string;
-  /** "Sección A", solo si el curso se dicta en varias. */
-  sections: string;
 }
 
 interface Row {
@@ -45,6 +44,7 @@ const VIEWS: { id: string; label: string; has: (row: Row) => boolean; alert?: bo
 })
 export class CursosAdminComponent implements OnInit {
   private readonly admin = inject(AdminService);
+  private readonly catalog = inject(SubjectCatalogService);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -87,13 +87,13 @@ export class CursosAdminComponent implements OnInit {
   private readonly matching = computed(() => {
     const view = VIEWS.find(v => v.id === this.view()) ?? VIEWS[0];
     return this.rows().filter(row =>
-      view.has(row) && matchesWords(this.query(), row.name, row.code, row.grade, ...row.teachers.map(t => t.name)));
+      view.has(row) && matchesWords(this.query(), row.name, row.code, gradeName(row.grade), ...row.teachers.map(t => t.name)));
   });
 
   /** Los grados del colegio, tengan cursos o no: uno vacío también dice algo. */
   protected readonly index = computed(() => {
     const used = new Set(this.rows().map(row => row.grade));
-    const grades = [...new Set([...GRADE_ORDER.filter(grade => gradeLevel(grade) !== 'Inicial'), ...used])].sort(byGrade);
+    const grades = [...new Set([...GRADE_ORDER, ...used])].sort(byGrade);
     const count = (grade: string) => this.matching().filter(row => row.grade === grade).length;
     return LEVELS.map(level => {
       const own = grades.filter(grade => grade !== NO_GRADE && gradeLevel(grade) === level).map(grade => ({
@@ -151,6 +151,8 @@ export class CursosAdminComponent implements OnInit {
 
   ngOnInit() {
     this.load();
+    // La foto de cada materia es la que se eligió en Configuración
+    this.catalog.load().subscribe();
   }
 
   protected load() {
@@ -198,7 +200,7 @@ export class CursosAdminComponent implements OnInit {
   }
 
   protected remove(row: Row) {
-    const name = `${row.name}${row.grade === NO_GRADE ? '' : ` de ${row.grade}`}`;
+    const name = `${row.name}${row.grade === NO_GRADE ? '' : ` de ${gradeName(row.grade)}`}`;
     if (!confirm(`¿Eliminar ${name}? Su profesor y sus estudiantes dejarán de ver el curso.`)) return;
     this.notice.set(null);
     this.busyId.set(row.id);
@@ -223,23 +225,13 @@ function byGrade(a: string, b: string): number {
 
 /** Quién dicta cada curso en el año vigente, con la misma regla que el aviso del dashboard. */
 function teachersByCourse(assignments: AssignmentItem[], yearId?: string): Map<string, Teacher[]> {
-  const byCourse = new Map<string, Map<string, { name: string; initials: string; sections: string[] }>>();
+  const byCourse = new Map<string, Map<string, Teacher>>();
   for (const { isActive, academicYearId, course, section, teacher } of assignments) {
     const current = !yearId || academicYearId === yearId || section?.academicYearId === yearId;
     if (isActive === false || !current || !course?.id) continue;
     const name = personName(teacher);
     const people = byCourse.get(course.id) ?? new Map();
-    const person = people.get(teacher.id) ?? { name: fullName(name) || 'Profesor sin nombre', initials: initials(name), sections: [] };
-    person.sections.push(section?.name ?? '');
-    byCourse.set(course.id, people.set(teacher.id, person));
+    byCourse.set(course.id, people.set(teacher.id, { name: fullName(name) || 'Profesor sin nombre', initials: initials(name) }));
   }
-  return new Map([...byCourse].map(([id, people]) => {
-    const several = new Set([...people.values()].flatMap(person => person.sections)).size > 1;
-    return [id, [...people.values()]
-      .map(({ sections, ...person }) => ({
-        ...person,
-        sections: several ? `${sections.length > 1 ? 'Secciones' : 'Sección'} ${joinWords(sections.sort())}` : '',
-      }))
-      .sort((a, b) => a.sections.localeCompare(b.sections, 'es'))];
-  }));
+  return new Map([...byCourse].map(([id, people]) => [id, [...people.values()]]));
 }

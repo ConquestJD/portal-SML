@@ -1,0 +1,159 @@
+/* ── Opciones, siempre al lado de la hoja ────────────────────────── */
+.desk--index {
+  grid-template-columns: 15rem minmax(0, 1fr);
+}
+
+.options {
+  position: sticky;
+  top: 1.5rem;
+}
+
+.options__views {
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--sml-line);
+}
+
+.options__views button {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  background: none;
+  color: var(--sml-ink);
+  font: 500 1rem/1.3 var(--sml-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.options__views button:hover {
+  background: var(--sml-blue-wash);
+}
+
+.options__views [aria-pressed='true'],
+.options__views [aria-pressed='true']:hover {
+  background: var(--sml-blue);
+  color: #fff;
+}
+
+.options__views button:focus-visible {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: -3px;
+}
+
+.options__views [aria-pressed='true']:focus-visible {
+  outline-color: #fff;
+}
+
+.options__fields,
+.options__actions {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem 1.25rem 0;
+}
+
+.options__fields label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.options__fields .sml-input {
+  height: 2.75rem;
+}
+
+.options__actions {
+  gap: 0.625rem;
+  padding-bottom: 1.25rem;
+}
+
+/* Sin datos no hay nada que imprimir ni bajar */
+.options__actions .sml-button:disabled {
+  border-color: transparent;
+  background: var(--sml-blue-wash);
+  color: var(--sml-ink-soft);
+  cursor: default;
+}
+
+@container page (max-width: 64rem) {
+  .desk--index {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .options {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem 1.25rem;
+    padding: 1.25rem 1.75rem;
+  }
+
+  .options__views {
+    flex: 0 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0;
+    border: 0;
+  }
+
+  .options__views button {
+    width: auto;
+    border: 1px solid var(--sml-line-control);
+    border-radius: var(--sml-radius);
+  }
+
+  .options__fields,
+  .options__actions {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 0;
+  }
+
+  .options__fields {
+    flex: 1 1 14rem;
+  }
+
+  .options__fields > div {
+    flex: 1 1 9rem;
+    max-width: 16rem;
+  }
+}
+
+@container page (max-width: 46rem) {
+  .options {
+    padding: 1rem 1.125rem 1.125rem;
+  }
+
+  .options__views button {
+    flex: 1 1 auto;
+    padding-inline: 0.75rem;
+    text-align: center;
+  }
+
+  .options__fields,
+  .options__actions {
+    flex: 0 0 100%;
+    gap: 0.75rem;
+  }
+
+  .options__fields > div {
+    flex: 1 1 6.5rem;
+    max-width: none;
+  }
+
+  .options__fields > :first-child {
+    flex-basis: 10.5rem;
+  }
+
+  .options__fields > :first-child:nth-last-child(3) {
+    flex-basis: 100%;
+  }
+
+  .options__actions .sml-button {
+    flex: 1 1 8.5rem;
+    padding-inline: 0.75rem;
+  }
+}

@@ -1,138 +1,80 @@
-<div class="adm-page plate">
+@if (user(); as me) {
+  <admin-page-head person [heading]="heading()">
+    Administrador del portal
+    <app-profile-photo-picker headPortrait variant="plate" [photoUrl]="me.photo" [initials]="initials()" [alt]="heading()"
+                              (failed)="notice.set({ text: $event, error: true })" (succeeded)="notice.set({ text: $event })" />
+  </admin-page-head>
 
-  @if (!user() && loading()) {
-    <div class="adm-page__body">
-      <p class="feed__empty">Cargando ficha…</p>
-    </div>
-  } @else if (error() && !user()) {
-    <div class="adm-page__body">
-      <p class="adm-alert" role="alert">{{ error() }}</p>
-    </div>
-  } @else if (user(); as u) {
-
-    <header class="plate__mast">
-      <p class="plate__kicker">Dirección · Santa María Laura</p>
-      <div class="plate__who">
-        <app-profile-photo-picker
-          variant="plate"
-          [photoUrl]="photoUrl()"
-          [initials]="initials()"
-          [alt]="fullName()"
-          (failed)="onPhotoFailed($event)"
-          (succeeded)="onPhotoSucceeded($event)"
-        />
-        <div class="plate__id">
-          <p class="plate__role">Administrador del portal</p>
-          <h1 class="plate__name">
-            <span>{{ givenName() }}</span>
-            @if (familyName()) {
-              <span>{{ familyName() }}</span>
-            }
-          </h1>
-          <p class="plate__email">{{ u.email || u.username }}</p>
-          <p class="plate__hint">Clic o arrastra una foto al retrato. JPG, PNG o WebP, máximo 8 MB.</p>
-        </div>
-      </div>
-    </header>
-
-    <div class="adm-page__body">
-
-      @if (photoError()) {
-        <p class="adm-alert" role="alert">{{ photoError() }}</p>
-      }
-      @if (photoSuccess()) {
-        <p class="adm-alert adm-alert--ok" role="status">{{ photoSuccess() }}</p>
-      }
-
-      <div class="plate__split">
-        <section class="sheet" aria-labelledby="ficha-title">
-          <header class="sheet__head">
-            <p class="sheet__kicker">Ficha</p>
-            <h2 id="ficha-title" class="sheet__title">Identidad en el colegio</h2>
-          </header>
-
-          <dl class="ledger">
+  <div class="page">
+    <div class="desk desk--profile">
+      <section class="sheet" aria-labelledby="data-title">
+        <header class="sheet__head"><h2 id="data-title">Tus datos</h2></header>
+        <div class="sheet__body">
+          <dl class="details">
             <div>
-              <dt>Nombre</dt>
-              <dd>{{ u.firstName || '—' }}</dd>
+              <admin-icon name="mail" /><dt>Correo</dt>
+              @if (me.email) { <dd>{{ me.email }}</dd> } @else { <dd class="soft">Sin correo: no podrás recuperar tu contraseña</dd> }
             </div>
-            <div>
-              <dt>Apellidos</dt>
-              <dd>{{ u.lastName || '—' }}</dd>
-            </div>
-            <div>
-              <dt>Correo</dt>
-              <dd>{{ u.email || '—' }}</dd>
-            </div>
-            @if (u.username && u.username !== u.email) {
-              <div>
-                <dt>Usuario</dt>
-                <dd>{{ u.username }}</dd>
-              </div>
-            }
+            <div><admin-icon name="id" /><dt>Usuario</dt><dd>{{ me.username }}</dd></div>
           </dl>
+          <p class="soft lead">Puedes entrar al portal con tu usuario o con tu correo.</p>
+          <a class="sml-button sml-button--quiet" [routerLink]="['/admin/administradores', me.id, 'editar']"><admin-icon name="edit" />Editar mis datos</a>
+        </div>
+      </section>
 
-          <p class="sheet__note">Entras al portal con el correo.</p>
-        </section>
-
-        <aside class="access" aria-labelledby="access-title">
-          <header class="access__head">
-            <p class="access__kicker">Acceso</p>
-            <h2 id="access-title" class="access__title">Contraseña</h2>
-          </header>
-          <p class="access__lead">Solo si quieres cambiarla. Mínimo {{ minPasswordLength }} caracteres.</p>
-
-          @if (passwordError()) {
-            <p class="adm-alert" role="alert">{{ passwordError() }}</p>
-          }
-          @if (passwordSuccess()) {
-            <p class="adm-alert adm-alert--ok" role="status">{{ passwordSuccess() }}</p>
-          }
-
-          <form class="pw-form" (ngSubmit)="changePassword()">
-            <div class="pw-field">
-              <label class="pw-label" for="currentPassword">Actual</label>
-              <input
-                id="currentPassword"
-                type="password"
-                class="pw-input"
-                name="currentPassword"
-                autocomplete="current-password"
-                [ngModel]="passwordForm().currentPassword"
-                (ngModelChange)="updatePassword('currentPassword', $event)"
-              />
+      <section class="sheet" aria-labelledby="password-title">
+        <header class="sheet__head"><h2 id="password-title">Cambiar contraseña</h2></header>
+        <form class="sheet__body password" novalidate (ngSubmit)="changePassword()">
+          <!-- Para que el gestor de contraseñas sepa de qué cuenta es -->
+          <input class="visually-hidden" type="text" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" readonly [value]="me.username" />
+          <div class="sml-field">
+            <label class="sml-field__label" for="password-current">Contraseña actual</label>
+            <div class="sml-field__control">
+              <input id="password-current" class="sml-input" name="current" autocomplete="current-password" [type]="visible() ? 'text' : 'password'"
+                     [attr.aria-invalid]="errors().current ? true : null" aria-describedby="password-current-error"
+                     [ngModel]="current()" (ngModelChange)="edit('current', $event)" />
             </div>
-            <div class="pw-field">
-              <label class="pw-label" for="newPassword">Nueva</label>
-              <input
-                id="newPassword"
-                type="password"
-                class="pw-input"
-                name="newPassword"
-                autocomplete="new-password"
-                [attr.minlength]="minPasswordLength"
-                [ngModel]="passwordForm().newPassword"
-                (ngModelChange)="updatePassword('newPassword', $event)"
-              />
+            <p id="password-current-error" class="sml-field__error" role="alert">{{ errors().current }}</p>
+          </div>
+          <div class="sml-field">
+            <label class="sml-field__label" for="password-next">Contraseña nueva</label>
+            <div class="sml-field__control">
+              <input id="password-next" class="sml-input" name="next" autocomplete="new-password" [type]="visible() ? 'text' : 'password'"
+                     [attr.aria-invalid]="errors().next ? true : null" aria-describedby="password-next-error password-next-hint"
+                     [ngModel]="next()" (ngModelChange)="edit('next', $event)" />
             </div>
-            <div class="pw-field">
-              <label class="pw-label" for="confirmPassword">Confirmar</label>
-              <input
-                id="confirmPassword"
-                type="password"
-                class="pw-input"
-                name="confirmPassword"
-                autocomplete="new-password"
-                [ngModel]="passwordForm().confirmPassword"
-                (ngModelChange)="updatePassword('confirmPassword', $event)"
-              />
+            <p id="password-next-error" class="sml-field__error" role="alert">{{ errors().next }}</p>
+            <p id="password-next-hint" class="hint state" [class.is-met]="accepted()">@if (accepted()) { <admin-icon name="check" /> }{{ minLength }} caracteres o más, con alguna letra</p>
+          </div>
+          <div class="sml-field">
+            <label class="sml-field__label" for="password-again">Repite la nueva</label>
+            <div class="sml-field__control">
+              <input id="password-again" class="sml-input" name="again" autocomplete="new-password" [type]="visible() ? 'text' : 'password'"
+                     [attr.aria-invalid]="errors().again ? true : null" aria-describedby="password-again-error password-again-hint"
+                     [ngModel]="again()" (ngModelChange)="edit('again', $event)" />
             </div>
-            <button type="submit" class="access__btn" [disabled]="savingPassword()">
-              @if (savingPassword()) { Guardando… } @else { Actualizar }
-            </button>
-          </form>
-        </aside>
-      </div>
+            <p id="password-again-error" class="sml-field__error" role="alert">{{ errors().again }}</p>
+            <p id="password-again-hint" class="hint state is-met">@if (matches()) { <admin-icon name="check" />Coinciden }</p>
+          </div>
+          <label class="sml-check"><input type="checkbox" name="visible" [ngModel]="visible()" (ngModelChange)="visible.set($event)" />Mostrar lo que escribo</label>
+          <div class="password__end">
+            <button type="submit" class="sml-button" [disabled]="saving()"><admin-icon name="key" />{{ saving() ? 'Guardando…' : 'Cambiar contraseña' }}</button>
+            <p class="soft">Se cerrará tu sesión en los demás equipos.</p>
+          </div>
+        </form>
+      </section>
     </div>
-  }
-</div>
+  </div>
+} @else {
+  <admin-page-head heading="Mi perfil" bare />
+  <div class="page">
+    <div class="desk desk--single">
+      @if (failed()) {
+        <p class="sheet message alert" role="alert">No se pudo cargar tu perfil. <button type="button" class="sml-link" (click)="load()">Reintentar</button></p>
+      } @else {
+        <div class="sheet waiting" role="status"><span class="visually-hidden">Cargando tu perfil</span></div>
+      }
+    </div>
+  </div>
+}
+<admin-toast [notice]="notice()" (closed)="notice.set(null)" />

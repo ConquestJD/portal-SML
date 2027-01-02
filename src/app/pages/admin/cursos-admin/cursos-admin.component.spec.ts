@@ -17,7 +17,7 @@ const assignment = (courseId: string, academicYearId: string) => ({
 
 describe('Lista de cursos', () => {
   const admin = {
-    getAllCourses: vi.fn(), getAllTeacherAssignments: vi.fn(), getAcademicYears: vi.fn(), deleteCourse: vi.fn(),
+    getAllCourses: vi.fn(), getAllTeacherAssignments: vi.fn(), getAcademicYears: vi.fn(), deleteCourse: vi.fn(), getSettings: vi.fn(),
   };
 
   beforeEach(() => {
@@ -26,6 +26,7 @@ describe('Lista de cursos', () => {
     // El profesor de Inglés es del año pasado: este año el curso no tiene.
     admin.getAllTeacherAssignments.mockReturnValue(of({ data: [assignment('mat', 'y'), assignment('ing', 'anterior')] }));
     admin.getAcademicYears.mockReturnValue(of([{ id: 'y', name: '2026', status: 'ACTIVE', startDate: '2026-03-01', endDate: '2026-12-20' }]));
+    admin.getSettings.mockReturnValue(of({ monthlyTuitionAmount: 250, subjects: [] }));
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AdminService, useValue: admin }] });
   });
 

@@ -30,7 +30,7 @@
       @for (row of rows; track row.label) {
         <tr role="row">
           <th scope="row" role="rowheader">
-            <span class="shares__name">{{ row.label }}</span>
+            <span class="shares__name">{{ row.label | gradeName }}</span>
             @if (columns) { <span class="shares__short" aria-hidden="true">{{ row.label.slice(0, 3) }}</span> }
           </th>
           <td class="shares__bar" role="cell">
@@ -94,7 +94,7 @@
                 <a [routerLink]="['/admin/estudiantes', row.student.id]">
                   <admin-avatar [initials]="initials(row.student)" [photo]="row.student.photoUrl" />
                   <span class="finder__name">{{ row.student.fullName }}</span>
-                  <span>{{ row.student.grade }}</span>
+                  <span>{{ row.student.grade | gradeName }}</span>
                   <span>{{ arrival(row) || row.student.studentCode }}</span>
                 </a>
               </li>
@@ -186,7 +186,7 @@
                     <admin-avatar [initials]="initials(row.student)" [photo]="row.student.photoUrl" />
                     <div>
                       <a class="name quiet-link" [routerLink]="['/admin/estudiantes', row.student.id]">{{ row.student.fullName }}</a>
-                      <span class="note">{{ row.student.grade }}</span>
+                      <span class="note">{{ row.student.grade | gradeName }}</span>
                     </div>
                   </li>
                 }
@@ -277,7 +277,7 @@
                       } @else {
                         <span class="name">{{ person.name }}</span>
                       }
-                      <span class="note">{{ person.grade }}, {{ person.months }} {{ person.months === 1 ? 'mes' : 'meses' }}</span>
+                      <span class="note">{{ person.grade | gradeName }}, {{ person.months }} {{ person.months === 1 ? 'mes' : 'meses' }}</span>
                     </div>
                     <span class="owed">S/ {{ money(person.amount) }}</span>
                   </li>
@@ -360,7 +360,7 @@
                 <admin-icon name="book" />
                 <h3>{{ courses.length }} {{ courses.length === 1 ? 'curso' : 'cursos' }} sin profesor</h3>
                 <p>
-                  @for (course of courses.slice(0, 4); track course.id) {<a [routerLink]="['/admin/cursos', course.id, 'editar']">{{ course.name }}{{ course.grade ? ' de ' + course.grade : '' }}</a>{{ $last ? '' : ', ' }}}
+                  @for (course of courses.slice(0, 4); track course.id) {<a [routerLink]="['/admin/cursos', course.id, 'editar']">{{ course.name }}{{ course.grade ? ' de ' + (course.grade | gradeName) : '' }}</a>{{ $last ? '' : ', ' }}}
                 </p>
                 <a routerLink="/admin/cursos" class="sml-link">Ver cursos</a>
               </li>

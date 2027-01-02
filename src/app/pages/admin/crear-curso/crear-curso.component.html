@@ -22,7 +22,7 @@
                 <h2>Grado y materia</h2>
                 <button type="button" class="sml-button sml-button--quiet" (click)="changingSubject.set(true)">Cambiar</button>
               </div>
-              <div class="sheet__body"><p>{{ formData().name }}, {{ formData().grade || 'sin grado' }}</p></div>
+              <div class="sheet__body"><p>{{ formData().name }}, {{ (formData().grade | gradeName) || 'sin grado' }}</p></div>
             </section>
           }
         } @else {
@@ -36,7 +36,7 @@
         <article class="sheet preview">
           <admin-course-cover [name]="formData().name" [photo]="photo()">
             <h2>{{ formData().name || 'Elige la materia' }}</h2>
-            <p>{{ formData().grade || 'Sin grado elegido' }}</p>
+            <p>{{ (formData().grade | gradeName) || 'Sin grado elegido' }}</p>
           </admin-course-cover>
           <div class="preview__ribbon"><img src="/images/login/escudo-sml-400.webp" alt="" width="400" height="487" /></div>
           <dl class="details">
@@ -60,12 +60,12 @@
   <section class="sheet" aria-label="Grado y materia">
     <div class="sheet__head"><h2>Grado</h2></div>
     <div class="sheet__body grades">
-      @for (row of gradeRows(); track row.level) {
+      @for (row of gradeRows; track row.level) {
         <fieldset>
           <legend>{{ row.level }}</legend>
           @for (option of row.grades; track option.grade) {
             <label class="pick"><input type="radio" name="grade" [value]="option.grade" [checked]="formData().grade === option.grade"
-              [attr.aria-label]="option.grade" (change)="selectGrade(option.grade)" />{{ option.short }}</label>
+              [attr.aria-label]="option.grade | gradeName" (change)="selectGrade(option.grade)" />{{ option.short }}</label>
           }
         </fieldset>
       }
@@ -85,6 +85,8 @@
                 @if (option.taken) { <span>Ya está en este grado</span> }
               </admin-course-cover>
             </label>
+          } @empty {
+            <p class="soft">Todavía no hay materias de {{ formData().level === 'inicial' ? 'Inicial' : 'este nivel' }}. <a class="sml-link" routerLink="/admin/configuracion" [queryParams]="{ vista: 'materias' }">Elegirlas en Configuración</a></p>
           }
         </div>
         @if (isEditMode() && formData().name && !selectedSubject()) {
@@ -104,15 +106,6 @@
       }
     </div>
     <div class="sheet__body">
-      @if (gradeSections().length > 1) {
-        <fieldset class="sections">
-          <legend>Sección</legend>
-          @for (section of gradeSections(); track section.id) {
-            <label class="pick"><input type="radio" name="section" [value]="section.id" [checked]="selectedSectionId() === section.id" (change)="selectSection(section.id)" />{{ section.name }}</label>
-          }
-          <p>Cada sección tiene su propio profesor.</p>
-        </fieldset>
-      }
       @if (teachersState() === 'failed') {
         <p class="alert" role="alert">No se pudo cargar la lista de profesores. <button type="button" class="sml-link" (click)="loadTeachers()">Reintentar</button></p>
       } @else if (teachersState() === 'loading') {
@@ -187,7 +180,7 @@
       @if (shows().busy || shows().away) {
         <ul class="key" aria-label="Qué muestra el horario">
           @if (shows().own) { <li class="key--own">Este curso</li> }
-          @if (shows().busy) { <li class="key--busy">Otros cursos de {{ formData().grade }}</li> }
+          @if (shows().busy) { <li class="key--busy">Otros cursos de {{ formData().grade | gradeName }}</li> }
           @if (shows().away) { <li class="key--away">{{ teacher()?.name }}, en otros grados</li> }
         </ul>
       }

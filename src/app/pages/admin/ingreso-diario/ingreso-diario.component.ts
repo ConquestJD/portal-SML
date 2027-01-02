@@ -1,243 +1,173 @@
-import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
+import { Subject, catchError, filter, interval, map, merge, of, switchMap } from 'rxjs';
+import { AcademicYearItem, AdminService, CampusAttendanceDay, activeAcademicYear } from '../../../services/admin.service';
 import {
-  AdminService,
-  CampusAttendanceDay,
-  CampusAttendanceRow,
-  CampusScanStudent,
-  StudentItem,
-  activeAcademicYear,
-} from '../../../services/admin.service';
-import { ADMIN_SHARED } from '../_shared';
+  Load, PEOPLE_SHARED, dayAndMonth, fullName, gradeName, initials, keepFilters, limaToday, matchesWords, plural,
+} from '../_shared';
+import { Contact, contactsOf } from '../_shared/contacts';
+import { downloadCsv } from '../_shared/csv';
+import { addDays, byGrade, dayKind, entriesOf, tally } from './ingreso-diario.data';
 
-type GateFilter = 'all' | 'in' | 'late' | 'absent';
+const REFRESH_MS = 15_000;
+
+const STATUS = {
+  PRESENT: { label: 'A tiempo', icon: 'check' },
+  LATE: { label: 'Tardanza', icon: 'clock' },
+  ABSENT: { label: 'Sin ingreso', icon: 'alert' },
+} as const;
+
+/** `?filter=absent` llega desde el dashboard. */
+const FILTERS: Record<string, keyof typeof STATUS> = { absent: 'ABSENT', late: 'LATE', present: 'PRESENT' };
 
 @Component({
   selector: 'app-ingreso-diario',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ...ADMIN_SHARED],
+  imports: [FormsModule, RouterLink, ...PEOPLE_SHARED],
   templateUrl: './ingreso-diario.component.html',
   styleUrl: './ingreso-diario.component.css',
 })
-export class IngresoDiarioComponent implements OnInit, OnDestroy {
-  loading = signal(true);
-  error = signal('');
-  date = signal(limaDate());
-  day = signal<CampusAttendanceDay | null>(null);
-  roster = signal<CampusAttendanceRow[]>([]);
-  search = signal('');
-  filter = signal<GateFilter>('all');
-  grade = signal('');
+export class IngresoDiarioComponent implements OnInit {
+  private readonly admin = inject(AdminService);
+  private readonly destroyRef = inject(DestroyRef);
 
-  readonly today = limaDate();
-  readonly cutoff = computed(() => this.day()?.lateCutoff || '08:10');
-  readonly isToday = computed(() => this.date() === this.today);
+  protected readonly plural = plural;
+  protected readonly fullName = fullName;
+  protected readonly initials = initials;
+  protected readonly statuses = STATUS;
 
-  readonly dateLabel = computed(() => formatLongDate(this.date()));
+  // ── El día ──────────────────────────────────────────────────────────────────
+  /** Vacía: el día de hoy, según el servidor. */
+  private readonly chosenDate = signal('');
+  protected readonly state = signal<Load>('loading');
+  protected readonly stale = signal(false);
+  private readonly day = signal<CampusAttendanceDay | null>(null);
+  private readonly contacts = signal<ReadonlyMap<string, Contact> | null>(null);
+  /** Sin esa lista no se puede afirmar que un alumno no tiene apoderado. */
+  protected readonly contactsReady = computed(() => !!this.contacts());
+  private readonly years = signal<AcademicYearItem[]>([]);
+  private readonly wanted = new Subject<void>();
 
-  readonly present = computed(() => this.roster().filter((r) => r.status === 'PRESENT').length);
-  readonly late = computed(() => this.roster().filter((r) => r.status === 'LATE').length);
-  readonly inCount = computed(() => this.present() + this.late());
-  readonly expected = computed(() => this.roster().length);
-  readonly absent = computed(() => this.roster().filter((r) => r.status === 'ABSENT').length);
+  protected readonly today = signal(limaToday());
+  protected readonly date = computed(() => this.chosenDate() || this.today());
+  protected readonly isToday = computed(() => this.date() === this.today());
+  protected readonly dateLabel = computed(() => {
+    const day = dayAndMonth(this.date(), true).replace(',', '');
+    if (this.isToday()) return `Hoy, ${day}`;
+    return `${day.charAt(0).toUpperCase()}${day.slice(1)} de ${this.date().slice(0, 4)}`;
+  });
+  /** El año escolar de ese día; si cae fuera de todos, el año en curso. */
+  private readonly year = computed(() =>
+    this.years().find(year => this.date() >= year.startDate.slice(0, 10) && this.date() <= year.endDate.slice(0, 10))
+    ?? activeAcademicYear(this.years()));
+  protected readonly cutoff = computed(() => this.day()?.lateCutoff ?? '');
 
-  readonly grades = computed(() => {
-    const names = this.roster().map((r) => r.student.grade).filter(Boolean);
-    return Array.from(new Set(names)).sort((a, b) => compareGrades(a, b));
+  // ── Quiénes ─────────────────────────────────────────────────────────────────
+  protected readonly view = signal('');
+  protected readonly grade = signal('');
+  protected readonly query = signal('');
+
+  protected readonly entries = computed(() => entriesOf(this.day(), this.contacts() ?? new Map()));
+  protected readonly kind = computed(() => dayKind(this.date(), this.today(), this.entries(), this.year()));
+  protected readonly grades = computed(() => byGrade(this.entries()));
+  protected readonly school = computed(() => tally(this.entries()));
+  /** Las cifras a la vista: las del grado elegido o las de todo el colegio. */
+  protected readonly total = computed(() => this.grades().find(group => group.grade === this.grade()) ?? this.school());
+
+  protected readonly views = computed(() => {
+    const { total, onTime, late, absent } = this.total();
+    return [
+      { id: '', label: 'Todos', count: total },
+      { id: 'absent', label: 'Sin ingreso', count: absent, alert: true },
+      { id: 'late', label: 'Tardanza', count: late },
+      { id: 'present', label: 'A tiempo', count: onTime },
+    ];
   });
 
-  readonly filtered = computed(() => {
-    const q = this.search().trim().toLowerCase();
-    const filter = this.filter();
-    const grade = this.grade();
-    return this.roster().filter((row) => {
-      if (grade && row.student.grade !== grade) return false;
-      if (filter === 'in' && row.status === 'ABSENT') return false;
-      if (filter === 'late' && row.status !== 'LATE') return false;
-      if (filter === 'absent' && row.status !== 'ABSENT') return false;
-      if (q) {
-        const hay = `${row.student.fullName} ${row.student.studentCode} ${row.student.grade}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+  protected readonly groups = computed(() => {
+    const status = FILTERS[this.view()];
+    return byGrade(this.entries().filter(entry =>
+      (!status || entry.status === status)
+      && (!this.grade() || entry.grade === this.grade())
+      && matchesWords(this.query(), entry.name.firstName, entry.name.lastName, entry.code),
+    ));
   });
 
-  readonly grouped = computed(() => {
-    const groups = new Map<string, CampusAttendanceRow[]>();
-    for (const row of this.filtered()) {
-      const key = (row.student.grade || '').trim() || 'Sin grado';
-      const list = groups.get(key) ?? [];
-      list.push(row);
-      groups.set(key, list);
+  protected readonly showContacts = computed(() => this.view() === 'absent');
+
+  protected readonly whyEmpty = computed(() => {
+    const year = this.year();
+    switch (this.kind()) {
+      case 'nobody': return 'No hay alumnos matriculados este año.';
+      case 'outside': return `Fuera del año escolar. El de ${year!.name} va del ${dayAndMonth(year!.startDate)} al ${dayAndMonth(year!.endDate)}.`;
+      case 'weekend': return 'Fin de semana. Nadie pasó su carnet.';
+      case 'waiting': return `Todavía nadie ha pasado su carnet hoy. El ingreso es tardanza desde las ${this.cutoff()}.`;
+      case 'unused': return 'Nadie pasó su carnet este día. Puede haber sido feriado, o no se usó el lector.';
+      default: return '';
     }
-    return Array.from(groups.entries())
-      .sort(([a], [b]) => compareGrades(a, b))
-      .map(([grade, rows]) => ({
-        grade,
-        level: rows.find((r) => r.student.level)?.student.level ?? '',
-        rows,
-      }));
   });
 
-  private poll?: ReturnType<typeof setInterval>;
-  private students: StudentItem[] = [];
+  constructor() {
+    keepFilters({ filter: this.view, grado: this.grade, buscar: this.query, fecha: this.chosenDate });
+    if (!/^\d{4}-\d\d-\d\d$/.test(this.chosenDate()) || this.chosenDate() >= this.today()) this.chosenDate.set('');
 
-  constructor(private admin: AdminService, private route: ActivatedRoute) {}
+    // Hoy se actualiza solo, mientras la pestaña está a la vista. Al cambiar de día, manda el último pedido.
+    merge(this.wanted, interval(REFRESH_MS).pipe(filter(() => this.isToday() && !document.hidden))).pipe(
+      switchMap(() => this.admin.getCampusAttendance(this.chosenDate() || undefined).pipe(catchError(() => of(null)))),
+      takeUntilDestroyed(),
+    ).subscribe(day => {
+      this.stale.set(!day);
+      if (!day) {
+        if (this.state() === 'loading') this.state.set('failed');
+        return;
+      }
+      if (!this.chosenDate()) this.today.set(day.date);
+      this.day.set(day);
+      this.state.set('ready');
+    });
+  }
 
   ngOnInit() {
-    if (this.route.snapshot.queryParamMap.get('filter') === 'absent') this.filter.set('absent');
-    this.admin.getAcademicYears().subscribe({
-      next: (years) => {
-        const yearId = activeAcademicYear(years)?.id;
-        this.admin.getAllStudents({ academicYearId: yearId }).subscribe({
-          next: ({ data }) => {
-            this.students = (data ?? []).filter(
-              (s) => s.enrollmentKind === 'active' || s.enrollmentKind === 'late',
-            );
-            this.load();
-          },
-          error: () => this.load(),
-        });
-      },
-      error: () => this.load(),
-    });
-    this.poll = setInterval(() => {
-      if (this.isToday()) this.load(true);
-    }, 15000);
+    this.load();
+    // Sin ellos la lista sirve igual: solo faltan los teléfonos y saber si el día cae fuera del año escolar.
+    this.admin.getAllParents().pipe(map(({ data }) => contactsOf(data)), catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
+      .subscribe(contacts => this.contacts.set(contacts));
+    this.admin.getAcademicYears().pipe(catchError(() => of([])), takeUntilDestroyed(this.destroyRef))
+      .subscribe(years => this.years.set(years));
   }
 
-  ngOnDestroy() {
-    clearInterval(this.poll);
+  protected load() {
+    this.state.set('loading');
+    this.refresh();
   }
 
-  load(silent = false) {
-    if (!silent) this.loading.set(true);
-    this.error.set('');
-    this.admin.getCampusAttendance(this.date()).subscribe({
-      next: (day) => {
-        this.day.set(day);
-        this.roster.set(day.roster?.length ? day.roster : this.mergeRoster(day));
-        this.loading.set(false);
-      },
-      error: () => {
-        this.error.set('No se pudo cargar el ingreso del día.');
-        this.loading.set(false);
-      },
-    });
+  protected refresh() {
+    this.wanted.next();
   }
 
-  setDate(value: string) {
-    if (!value || value === this.date()) return;
-    this.date.set(value);
+  protected clearFilters() {
+    this.view.set('');
+    this.grade.set('');
+    this.query.set('');
+  }
+
+  protected chooseDate(date: string) {
+    if (!date || date === this.date() || date > this.today()) return;
+    this.chosenDate.set(date === this.today() ? '' : date);
     this.load();
   }
 
-  shiftDay(delta: number) {
-    const next = addDays(this.date(), delta);
-    if (next > this.today) return;
-    this.setDate(next);
+  protected moveDay(days: number) {
+    this.chooseDate(addDays(this.date(), days));
   }
 
-  setFilter(value: string) {
-    this.filter.set(value as GateFilter);
+  protected download() {
+    const rows = this.groups().flatMap(group => group.entries);
+    downloadCsv(`asistencia-${this.date()}`, ['Alumno', 'Grado', 'Código', 'Asistencia', 'Hora', 'Apoderado', 'Celular'], rows.map(entry => [
+      `${entry.name.lastName}, ${entry.name.firstName}`.replace(/, $/, ''), gradeName(entry.grade), entry.code, STATUS[entry.status].label, entry.time,
+      entry.contact?.name ?? '', entry.contact?.phone ?? '',
+    ]));
   }
-
-  statusLabel(status: string): string {
-    if (status === 'LATE') return 'Tardanza';
-    if (status === 'PRESENT') return 'A tiempo';
-    return 'Sin ingreso';
-  }
-
-  statusKind(status: string): string {
-    if (status === 'LATE') return 'late';
-    if (status === 'PRESENT') return 'ok';
-    return 'none';
-  }
-
-  formatTime(iso: string | null | undefined): string {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '—';
-    return d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
-  }
-
-  photoOf(student: CampusScanStudent): string | null {
-    return student.photoUrl || null;
-  }
-
-  private mergeRoster(day: CampusAttendanceDay): CampusAttendanceRow[] {
-    const byId = new Map(day.records.map((r) => [r.student.id, r]));
-    const seen = new Set<string>();
-    const rows: CampusAttendanceRow[] = [];
-
-    for (const s of this.students) {
-      seen.add(s.id);
-      const rec = byId.get(s.id);
-      rows.push({
-        id: rec?.id ?? `absent-${s.id}`,
-        status: rec?.status ?? 'ABSENT',
-        scannedAt: rec?.scannedAt ?? null,
-        student: {
-          id: s.id,
-          studentCode: s.studentCode || s.code || '',
-          firstName: s.user?.firstName ?? '',
-          lastName: s.user?.lastName ?? '',
-          fullName: (s.name || `${s.user?.firstName ?? ''} ${s.user?.lastName ?? ''}`).trim(),
-          grade: s.grade ?? '',
-          level: s.level ?? '',
-          photoUrl: s.photo || s.user?.avatarUrl || null,
-        },
-      });
-    }
-
-    for (const rec of day.records) {
-      if (seen.has(rec.student.id)) continue;
-      rows.push({
-        id: rec.id,
-        status: rec.status,
-        scannedAt: rec.scannedAt,
-        student: rec.student,
-      });
-    }
-
-    return rows.sort((a, b) => a.student.fullName.localeCompare(b.student.fullName, 'es'));
-  }
-}
-
-function limaDate(d = new Date()): string {
-  return d.toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
-}
-
-function addDays(iso: string, delta: number): string {
-  const [y, m, day] = iso.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, day + delta));
-  return dt.toISOString().slice(0, 10);
-}
-
-function formatLongDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d, 12));
-  const label = dt.toLocaleDateString('es-PE', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-const GRADE_ORDER = [
-  '1ro Primaria', '2do Primaria', '3ro Primaria', '4to Primaria', '5to Primaria', '6to Primaria',
-  '1ro Secundaria', '2do Secundaria', '3ro Secundaria', '4to Secundaria', '5to Secundaria',
-];
-
-function compareGrades(a: string, b: string): number {
-  const ia = GRADE_ORDER.indexOf(a);
-  const ib = GRADE_ORDER.indexOf(b);
-  if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-  return a.localeCompare(b, 'es');
 }

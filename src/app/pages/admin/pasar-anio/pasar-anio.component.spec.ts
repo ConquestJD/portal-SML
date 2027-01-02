@@ -31,6 +31,7 @@ describe('Pasar alumnos de año', () => {
 
   const api = {
     getAcademicYears: () => of(years),
+    getReport: () => of({ groups: [{ label: '', rows: [{ status: 'Pendiente', amount: 'S/ 250.00' }] }] }),
     getAllEnrollments: ({ year }: { year: string }) => of({ data: year === '2026' ? old : current }),
     getSections: () => of({ data: [{ id: 'ya-existe', name: 'A', grade: '6to Primaria' }] }),
     getAllTeacherAssignments: () => of({ data: assignments }),
@@ -90,7 +91,7 @@ describe('Pasar alumnos de año', () => {
       'matricular beto n-4to Primaria y27', 'm-2026-beto COMPLETED',
       'matricular caro ya-existe y27', 'm-2026-caro COMPLETED',
     ]);
-    expect(texto()).toContain('Pasaron: 3');
+    expect(texto()).toMatch(/3 pasaron a 2027/);
   });
 
   it('anula solo las pensiones sin pagar del año viejo, y solo si se marca', async () => {
@@ -155,6 +156,27 @@ describe('Pasar alumnos de año', () => {
     expect(calls.length).toBe(1);
     expect(c.running()).toBe(false);
     expect(texto()).toContain('Se detuvo antes de terminar');
+  });
+
+  it('si falla, lo elegido a mano sigue elegido', async () => {
+    old = [matricula('ana', '3ro Primaria'), matricula('beto', '3ro Primaria')];
+    fail = call => call.startsWith('matricular ana') ? { status: 500 } : null;
+    const { c } = pantalla();
+    c.choose('m-2026-ana', '3ro Primaria');
+    await c.run();
+    expect(destino(c)['ana']).toBe('3ro Primaria');
+  });
+
+  it('agrupa por grado y deja a la vista a quien se acaba de cambiar', () => {
+    old = [matricula('ana', '3ro Primaria'), matricula('beto', '3ro Primaria'), matricula('caro', '3ro')];
+    const { c, texto } = pantalla();
+    c.choose('m-2026-beto', '3ro Primaria');
+    expect(texto()).not.toMatch(/secci[oó]n/i);
+    expect(texto()).toMatch(/3ro Primaria\s*1 pasa a 4to Primaria,\s*1 repite/);
+    [...document.querySelectorAll('.views button')].find(b => b.textContent!.includes('Por decidir'))!.dispatchEvent(new Event('click'));
+    expect(texto()).not.toContain('Ruiz, ana');
+    c.choose('m-2026-caro', '4to Primaria');
+    expect(texto()).toContain('Ruiz, caro');
   });
 
   it('no hace nada sin confirmar ni sin un año nuevo activo', async () => {

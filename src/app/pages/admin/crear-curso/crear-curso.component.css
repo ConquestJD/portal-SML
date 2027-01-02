@@ -75,6 +75,11 @@ legend,
 }
 
 /* ── Materias, con su foto ───────────────────────────────────────── */
+.subjects > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .subjects {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
@@ -136,14 +141,6 @@ legend,
 }
 
 /* ── Profesor ────────────────────────────────────────────────────── */
-.sections {
-  margin-bottom: 1rem;
-}
-
-.sections p {
-  color: var(--sml-ink-soft);
-}
-
 .chosen {
   font-size: 1.125rem;
 }
@@ -389,5 +386,10 @@ admin-week {
     min-width: 0;
     margin: 0;
     padding: 0;
+  }
+
+  /* «3 años» es más largo que «1ro» */
+  .grades fieldset:first-child .pick {
+    grid-column: span 2;
   }
 }

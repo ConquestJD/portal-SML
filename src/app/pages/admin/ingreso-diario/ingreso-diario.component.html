@@ -1,159 +1,146 @@
-<div class="adm-page">
-
-  <header class="adm-page__hero">
-    <img class="adm-page__hero-photo" src="/images/heroes/attendance.webp" alt="" decoding="async" />
-    <div class="adm-page__hero-veil"></div>
-    <div class="adm-page__hero-content">
-      <img src="/only-logo.png" alt="" class="adm-page__crest" />
-      <div>
-        <h1 class="adm-page__title">Ingreso diario</h1>
-        <p class="adm-page__brand">Santa María Laura</p>
-      </div>
-      <div class="adm-page__hero-actions">
-        <a routerLink="/admin/asistencia-ingreso/lector" class="adm-btn adm-btn--primary">Abrir lector</a>
-      </div>
+<admin-page-head heading="Asistencia">
+  Ingreso al colegio con carnet@if (cutoff()) {. Desde las {{ cutoff() }} es tardanza}
+  <a headAction class="sml-button sml-button--light" routerLink="/admin/asistencia-ingreso/lector"><admin-icon name="id" />Abrir lector</a>
+  @if (state() === 'ready' && kind() === 'open') {
+    <div headTabs class="views views--folders" role="group" aria-label="Qué alumnos mostrar">
+      @for (option of views(); track option.id) {
+        <button type="button" [attr.aria-pressed]="view() === option.id" (click)="view.set(option.id)">
+          <span class="views__count" [class.alert]="option.alert && option.count">{{ option.count }}</span>
+          {{ option.label }}
+        </button>
+      }
     </div>
-  </header>
+  }
+</admin-page-head>
 
-  <div class="adm-page__body">
+<div class="page">
+  <div class="desk desk--index">
+    <section class="sheet side" aria-label="Día y grado">
+      <div class="day">
+        <label for="gate-date">Día</label>
+        <div class="day__row">
+          <button type="button" aria-label="Día anterior" (click)="moveDay(-1)"><admin-icon name="back" /></button>
+          <input id="gate-date" class="sml-input" type="date" name="date" [max]="today()" [ngModel]="date()" (ngModelChange)="chooseDate($event)" />
+          <button type="button" class="day__next" aria-label="Día siguiente" [disabled]="isToday()" (click)="moveDay(1)"><admin-icon name="back" /></button>
+        </div>
+        @if (!isToday()) { <button type="button" class="sml-link" (click)="chooseDate(today())">Volver a hoy</button> }
+      </div>
 
-    <section class="metrics" aria-label="Resumen de ingreso">
-      <div class="metric">
-        <span class="metric__n">{{ expected() }}</span>
-        <span class="metric__l">Matriculados</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ inCount() }}</span>
-        <span class="metric__l">Ingresaron</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ present() }}</span>
-        <span class="metric__l">A tiempo</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ late() }}</span>
-        <span class="metric__l">Tardanzas · corte {{ cutoff() }}</span>
-      </div>
-      <div class="metric" [class.metric--alert]="absent() > 0 && isToday()">
-        <span class="metric__n">{{ absent() }}</span>
-        <span class="metric__l">Sin ingreso</span>
-      </div>
+      @if (state() === 'ready' && kind() === 'open') {
+        <div class="grades" role="group" aria-label="Grado: cuántos ingresaron">
+          <button type="button" [attr.aria-pressed]="!grade()" (click)="grade.set('')">
+            <span class="grades__name">Todo el colegio</span>
+            <span class="grades__count">{{ school().total - school().absent }} de {{ school().total }}</span>
+          </button>
+          @for (group of grades(); track group.grade) {
+            <button type="button" [attr.aria-pressed]="grade() === group.grade" (click)="grade.set(group.grade)">
+              <span class="grades__name">{{ group.grade | gradeName }}</span>
+              <span class="grades__count">{{ group.total - group.absent }} de {{ group.total }}</span>
+              <span class="grades__bar" aria-hidden="true">
+                @if (group.onTime) { <i class="is-good" [style.flex-grow]="group.onTime"></i> }
+                @if (group.late) { <i class="is-late" [style.flex-grow]="group.late"></i> }
+                @if (group.absent) { <i [style.flex-grow]="group.absent"></i> }
+              </span>
+            </button>
+          }
+        </div>
+      }
     </section>
 
-    @if (error()) {
-      <p class="adm-alert" role="alert">{{ error() }}</p>
-    }
-
-    <div class="toolbar gate-toolbar">
-      <div class="gate-day">
-        <button type="button" class="adm-link" (click)="shiftDay(-1)" aria-label="Día anterior">Anterior</button>
-        <label class="gate-day__pick">
-          <span class="visually-hidden">Fecha</span>
-          <input
-            type="date"
-            [ngModel]="date()"
-            (ngModelChange)="setDate($event)"
-            [max]="today"
-            name="gateDate"
-          />
-        </label>
-        <button
-          type="button"
-          class="adm-link"
-          (click)="shiftDay(1)"
-          [disabled]="isToday()"
-          aria-label="Día siguiente"
-        >Siguiente</button>
-      </div>
-      <p class="gate-day__label">{{ dateLabel() }}@if (isToday()) { · Hoy }</p>
-      <label class="search">
-        <span class="visually-hidden">Buscar alumno</span>
-        <input
-          type="search"
-          placeholder="Nombre o código…"
-          [ngModel]="search()"
-          (ngModelChange)="search.set($event)"
-          name="gateSearch"
-        />
-      </label>
-      <select [ngModel]="grade()" (ngModelChange)="grade.set($event)" name="gateGrade" aria-label="Grado">
-        <option value="">Todos los grados</option>
-        @for (g of grades(); track g) {
-          <option [value]="g">{{ g }}</option>
-        }
-      </select>
-      <select [ngModel]="filter()" (ngModelChange)="setFilter($event)" name="gateFilter" aria-label="Estado de ingreso">
-        <option value="all">Todos</option>
-        <option value="in">Ingresaron</option>
-        <option value="late">Tardanzas</option>
-        <option value="absent">Sin ingreso</option>
-      </select>
-    </div>
-
-    @if (loading()) {
-      <p class="feed__empty">Cargando el ingreso del día…</p>
-    } @else if (expected() === 0) {
-      <section class="feed">
-        <p class="feed__empty">No hay alumnos matriculados para mostrar el ingreso de este día.</p>
-      </section>
-    } @else if (filtered().length === 0) {
-      <section class="feed">
-        <p class="feed__empty">Nadie coincide con estos filtros.</p>
-      </section>
-    } @else {
-      @for (group of grouped(); track group.grade) {
-        <section class="roster-group" [attr.aria-label]="group.grade">
-          <header class="roster-group__head">
-            <div>
-              @if (group.level) {
-                <p class="roster-group__kicker">{{ group.level | levelLabel }}</p>
-              }
-              <h2 class="roster-group__title">{{ group.grade }}</h2>
+    <section class="sheet" [attr.aria-label]="'Ingreso: ' + dateLabel()">
+      @if (state() === 'loading') {
+        <div class="waiting" role="status"><span class="visually-hidden">Cargando la asistencia</span></div>
+      } @else if (state() === 'failed') {
+        <p class="message alert" role="alert">No se pudo cargar la asistencia de este día. <button type="button" class="sml-link" (click)="load()">Reintentar</button></p>
+      } @else if (kind() !== 'open') {
+        <div class="quiet">
+          <h2>{{ dateLabel() }}</h2>
+          <p>{{ whyEmpty() }}</p>
+        </div>
+      } @else {
+        <div class="summary">
+          <div>
+            <h2>{{ dateLabel() }}</h2>
+            <p class="figure"><strong>{{ total().total - total().absent }}</strong> de {{ total().total }}</p>
+            <p>{{ grade() ? 'de ' + (grade() | gradeName) : 'alumnos' }} {{ isToday() ? 'ya ingresaron' : 'ingresaron' }}</p>
+          </div>
+          <div>
+            <div class="split" aria-hidden="true">
+              @if (total().onTime) { <span class="is-good" [style.flex-grow]="total().onTime"></span> }
+              @if (total().late) { <span class="is-late" [style.flex-grow]="total().late"></span> }
+              @if (total().absent) { <span class="is-soft" [style.flex-grow]="total().absent"></span> }
             </div>
-            <span class="roster-group__n">{{ group.rows.length }}</span>
-          </header>
-          <div class="roster-table-wrap">
-            <table class="roster-table">
-              <thead>
-                <tr>
-                  <th>Alumno</th>
-                  <th>Código</th>
-                  <th>Hora</th>
-                  <th>Estado</th>
-                </tr>
-              </thead>
+            <ul class="split__legend">
+              <li class="is-good">A tiempo</li>
+              <li class="is-late">Tardanza</li>
+              <li class="is-soft">Sin ingreso</li>
+            </ul>
+          </div>
+          @if (stale()) {
+            <p class="stale" role="status"><admin-icon name="alert" />Sin conexión: estas cifras pueden haber cambiado. <button type="button" class="sml-link" (click)="refresh()">Reintentar</button></p>
+          }
+        </div>
+
+        <div class="tools">
+          <div class="tools__search" role="search">
+            <label for="gate-query">Buscar</label>
+            <admin-icon name="search" />
+            <input id="gate-query" class="sml-input" type="search" autocomplete="off" name="query" placeholder="Nombre o código" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+          </div>
+          <button type="button" class="sml-button sml-button--quiet" [disabled]="!groups().length" (click)="download()"><admin-icon name="download" />Bajar a Excel</button>
+        </div>
+
+        @if (groups().length) {
+          <table class="roster roster--faces">
+            <caption class="visually-hidden">Ingreso de cada alumno, por grado</caption>
+            <thead><tr><th scope="col">Alumno</th><th scope="col">Ingreso</th>@if (showContacts()) { <th scope="col">A quién llamar</th> }</tr></thead>
+            @for (group of groups(); track group.grade) {
               <tbody>
-                @for (row of group.rows; track row.id) {
-                  <tr [class.is-absent]="row.status === 'ABSENT'">
-                    <td>
-                      <a [routerLink]="['/admin/estudiantes', row.student.id]" class="roster-person">
-                        @if (photoOf(row.student); as photo) {
-                          <img class="gate-photo" [src]="photo" alt="" />
-                        }
-                        <span class="roster-person__text">
-                          <span class="roster-person__name">{{ row.student.fullName || '—' }}</span>
-                          @if (row.student.level && row.student.grade) {
-                            <span class="roster-person__meta">{{ row.student.grade }}</span>
-                          }
-                        </span>
-                      </a>
-                    </td>
-                    <td>
-                      <span class="roster-code">{{ row.student.studentCode || '—' }}</span>
-                    </td>
-                    <td class="gate-time">{{ formatTime(row.scannedAt) }}</td>
-                    <td>
-                      <span class="enroll-badge" [attr.data-kind]="statusKind(row.status)">
-                        {{ statusLabel(row.status) }}
+                <tr class="group">
+                  <th scope="rowgroup" [attr.colspan]="showContacts() ? 3 : 2"><span>{{ group.grade | gradeName }} <small>{{ plural(group.total, 'alumno', 'alumnos') }}</small></span></th>
+                </tr>
+                @for (entry of group.entries; track entry.id) {
+                  <tr class="row">
+                    <th scope="row">
+                      <div class="person">
+                        <admin-avatar [initials]="initials(entry.name)" [photo]="entry.photo" />
+                        <div>
+                          <a class="name" [routerLink]="['/admin/estudiantes', entry.id]"><b>{{ entry.name.lastName }}</b>{{ entry.name.firstName ? ', ' + entry.name.firstName : '' }}</a>
+                          <span class="note">{{ entry.code }}</span>
+                        </div>
+                      </div>
+                    </th>
+                    <td class="line">
+                      <span class="entry entry--{{ entry.status }}">
+                        <admin-icon [name]="statuses[entry.status].icon" />
+                        <span>@if (entry.time) { <b>{{ entry.time }}</b> }{{ statuses[entry.status].label }}</span>
                       </span>
                     </td>
+                    @if (showContacts()) {
+                      <td class="line">
+                        @if (entry.contact; as contact) {
+                          {{ contact.name }} ({{ contact.relationship.toLowerCase() }})
+                          <span class="phone">
+                            @if (contact.phone) { <a class="quiet-link nowrap" [href]="'tel:' + contact.phone">{{ contact.phone }}</a> } @else { <span class="alert">Sin teléfono</span> }
+                          </span>
+                        } @else if (contactsReady()) { <span class="alert">Sin apoderado registrado</span> }
+                      </td>
+                    }
                   </tr>
                 }
               </tbody>
-            </table>
-          </div>
-        </section>
+            }
+          </table>
+        } @else {
+          <p class="message">
+            @if (query()) { Nadie coincide con «{{ query() }}». }
+            @else if (view() === 'absent') { Todos ingresaron. }
+            @else if (view() === 'late') { Nadie llegó tarde. }
+            @else { Nadie ingresó a tiempo. }
+            @if (query() || view() || grade()) { <button type="button" class="sml-link" (click)="clearFilters()">Ver a todos</button> }
+          </p>
+        }
       }
-    }
+    </section>
   </div>
 </div>

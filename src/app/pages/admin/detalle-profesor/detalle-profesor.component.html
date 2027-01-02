@@ -39,7 +39,7 @@
               <table class="roster" style="--row-actions: 5rem">
                 <thead>
                   <tr>
-                    <th scope="col">Curso</th><th scope="col">Grado y sección</th>
+                    <th scope="col">Curso</th><th scope="col">Grado</th>
                     <th scope="col" class="number">Estudiantes</th><th scope="col"><span class="visually-hidden">Acciones</span></th>
                   </tr>
                 </thead>
@@ -50,9 +50,9 @@
                         <a class="name" [routerLink]="['/admin/cursos', course.courseId, 'editar']"><b>{{ course.name }}</b></a>
                         @if (!course.schedule.length) { <span class="note">Sin horario</span> }
                       </th>
-                      <td>{{ course.place }}</td>
+                      <td>{{ course.grade | gradeName }}</td>
                       <td class="number" data-label="Estudiantes:">{{ course.students }}</td>
-                      <td class="actions"><button type="button" class="sml-link sml-link--danger" [attr.aria-label]="'Quitar ' + course.name + ', ' + course.place" (click)="unassign(course)">Quitar</button></td>
+                      <td class="actions"><button type="button" class="sml-link sml-link--danger" [attr.aria-label]="'Quitar ' + course.name + ', ' + (course.grade | gradeName)" (click)="unassign(course)">Quitar</button></td>
                     </tr>
                   }
                 </tbody>
@@ -69,7 +69,7 @@
                     <h3>{{ day.name }}</h3>
                     <ol>
                       @for (slot of day.slots; track $index) {
-                        <li><time>{{ slot.time }}</time><b>{{ slot.course }}</b><span>{{ slot.place }}</span></li>
+                        <li><time>{{ slot.time }}</time><b>{{ slot.course }}</b><span>{{ slot.place | gradeName }}</span></li>
                       } @empty {
                         <li class="week__free">Sin clases</li>
                       }
@@ -114,12 +114,12 @@
                 </div>
               </div>
               <table class="roster history" style="--row-actions: 1.125rem">
-                <thead><tr><th scope="col">Curso</th><th scope="col">Grado y sección</th><th scope="col">Situación</th></tr></thead>
+                <thead><tr><th scope="col">Curso</th><th scope="col">Grado</th><th scope="col">Situación</th></tr></thead>
                 <tbody>
                   @for (course of group.courses; track course.id) {
                     <tr class="row">
                       <th scope="row"><a class="name" [routerLink]="['/admin/cursos', course.courseId, 'editar']"><b>{{ course.name }}</b></a></th>
-                      <td>{{ course.place }}</td>
+                      <td>{{ course.grade | gradeName }}</td>
                       <td>{{ course.isActive ? 'Vigente' : 'Ya no lo dicta' }}</td>
                     </tr>
                   }
@@ -157,24 +157,13 @@
               <select id="assign-course" class="sml-input" name="courseId" [(ngModel)]="selectedCourseId">
                 <option value="">Elige un curso</option>
                 @for (group of courseGroups(); track group.grade) {
-                  <optgroup [label]="group.grade">
+                  <optgroup [label]="group.grade | gradeName">
                     @for (course of group.courses; track course.id) { <option [value]="course.id">{{ course.name }}</option> }
                   </optgroup>
                 }
               </select>
             </div>
           </div>
-          @if (courseSections().length > 1) {
-            <div class="sml-field fields__wide">
-              <label class="sml-field__label" for="assign-section">Sección</label>
-              <div class="sml-field__control">
-                <select id="assign-section" class="sml-input" name="sectionId" [(ngModel)]="selectedSectionId">
-                  <option value="">Elige una sección</option>
-                  @for (section of courseSections(); track section.id) { <option [value]="section.id">{{ section.name }}</option> }
-                </select>
-              </div>
-            </div>
-          }
         </div>
         @if (assignError()) { <p class="alert" role="alert">{{ assignError() }}</p> }
         <div class="dialog-actions"><button type="submit" class="sml-button sml-button--compact" [disabled]="assignSaving()">Asignar curso</button></div>

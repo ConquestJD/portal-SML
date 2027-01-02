@@ -33,7 +33,7 @@
           <li class="mat-step__rail" aria-hidden="true"></li>
           <li class="mat-step" [class.mat-step--done]="!!formData().sectionId">
             <span class="mat-step__num">2</span>
-            <span class="mat-step__label">Grado / Sección</span>
+            <span class="mat-step__label">Grado</span>
           </li>
         </ol>
 
@@ -64,20 +64,20 @@
           </section>
 
           <section class="mat-panel" [class.mat-panel--active]="!!formData().studentId">
-            <h2 class="mat-panel__title">Grado y sección</h2>
+            <h2 class="mat-panel__title">Grado</h2>
             <p class="mat-panel__hint">Destino académico · año {{ formData().academicYear || 'vigente' }}</p>
-            <label class="mat-label" for="mat-section">Sección *</label>
+            <label class="mat-label" for="mat-grade">Grado *</label>
             <select
-              id="mat-section"
+              id="mat-grade"
               class="mat-input"
               name="sectionId"
               required
               [ngModel]="formData().sectionId"
               (ngModelChange)="update('sectionId', $event)"
             >
-              <option value="">Seleccionar sección</option>
-              @for (sec of yearSections(); track sec.id) {
-                <option [value]="sec.id">{{ sec.grade }} — {{ sec.name }}</option>
+              <option value="">Seleccionar grado</option>
+              @for (sec of yearGrades(); track sec.id) {
+                <option [value]="sec.id">{{ sec.grade | gradeName }}</option>
               }
             </select>
           </section>
@@ -104,11 +104,11 @@
         aria-label="Filtrar por grado"
       >
         <option value="">Todos los grados</option>
-        <option value="1ro">1ro</option>
-        <option value="2do">2do</option>
-        <option value="3ro">3ro</option>
-        <option value="4to">4to</option>
-        <option value="5to">5to</option>
+        @for (group of schoolGrades; track group.level) {
+          <optgroup [label]="group.level">
+            @for (grade of group.grades; track grade) { <option [value]="grade">{{ grade }}</option> }
+          </optgroup>
+        }
       </select>
     </div>
 
@@ -129,7 +129,6 @@
                 <th>Estudiante</th>
                 <th>Código</th>
                 <th>Grado</th>
-                <th>Sección</th>
                 <th>Ingreso</th>
                 <th>Estado</th>
                 <th></th>
@@ -142,8 +141,7 @@
                     {{ e.student?.user?.firstName }} {{ e.student?.user?.lastName }}
                   </td>
                   <td>{{ e.student?.studentCode || '—' }}</td>
-                  <td>{{ e.grade || e.section?.grade || '—' }}</td>
-                  <td>{{ e.section?.name || '—' }}</td>
+                  <td>{{ (e.grade || e.section?.grade | gradeName) || '—' }}</td>
                   <td>{{ e.enrolledAt ? (e.enrolledAt | date:'mediumDate') : '—' }}</td>
                   <td>
                     <span class="mat-pill" [attr.data-status]="e.status">{{ enrollmentStatusLabel(e.status) }}</span>

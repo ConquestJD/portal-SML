@@ -13,11 +13,11 @@
   (drop)="onDrop($event)"
 >
   @if (photoUrl() && !photoBroken()) {
-    <img [src]="photoUrl()!" [alt]="alt()" (error)="onImageError()" />
+    <img [src]="photoUrl()!" alt="" (error)="onImageError()" />
   } @else {
     <span>{{ initials() }}</span>
   }
-  <em>{{ uploading() ? 'Subiendo…' : (variant() === 'plate' ? 'Cambiar retrato' : 'Cambiar foto') }}</em>
+  <em>{{ uploading() ? 'Subiendo…' : photoUrl() && !photoBroken() ? 'Cambiar foto' : 'Subir foto' }}</em>
 </button>
 <input
   #photoInput

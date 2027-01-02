@@ -1,0 +1,65 @@
+<div class="desk desk--single">
+  <section class="sheet" aria-labelledby="fee-title">
+    <header class="summary">
+      <div>
+        <h2 id="fee-title">Pensión mensual</h2>
+        <p class="figure"><strong>{{ money(amount()) }}</strong> por alumno</p>
+      </div>
+      <div class="when">
+        @if (calendar()) { <p>{{ calendar() }}</p> }
+        <p>Cada una vence el día 5 de su mes</p>
+      </div>
+    </header>
+
+    <div class="change">
+      <form novalidate (ngSubmit)="save()">
+        <div class="sml-field">
+          <label class="sml-field__label" for="fee-amount">Monto nuevo</label>
+          <div class="sml-field__control money">
+            <span aria-hidden="true">S/</span>
+            <input id="fee-amount" class="sml-input" name="amount" inputmode="decimal" autocomplete="off" maxlength="9"
+                   [attr.aria-invalid]="error() ? true : null" aria-describedby="fee-error fee-difference"
+                   [ngModel]="draft()" (ngModelChange)="write($event)" />
+          </div>
+          <p id="fee-error" class="sml-field__error" role="alert">{{ error() }}</p>
+          <p id="fee-difference" class="hint" role="status">{{ difference() }}</p>
+        </div>
+        <button type="submit" class="sml-button" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Cambiar pensión' }}</button>
+      </form>
+
+      <div class="effects">
+        <h3>Qué pasa con las cuotas</h3>
+        @if (feesState() === 'failed') {
+          <p>Las cuotas por cobrar cambian al monto nuevo y las pagadas quedan igual. <span class="alert">No se pudo contar cuántas son.</span>
+            <button type="button" class="sml-link" (click)="loadFees()">Reintentar</button></p>
+        } @else {
+          <dl [attr.aria-busy]="feesState() === 'loading'">
+            <div>
+              <dt><admin-icon name="money" />Por cobrar</dt>
+              <dd>
+                @if (feesState() === 'loading') { <span class="soft">Contando…</span> }
+                @else if (!fees().open) { <b>Ninguna</b><span>No hay cuotas pendientes ni en retraso.</span> }
+                @else {
+                  <b>{{ quotas(fees().open) }}</b>
+                  @if (next(); as amount) { <span class="moves">Suman {{ money(fees().openTotal) }} y pasarán a sumar <strong>{{ money(fees().open * amount) }}</strong></span> }
+                  @else { <span>Suman {{ money(fees().openTotal) }}. Pasan al monto nuevo, también las que están en retraso.</span> }
+                }
+              </dd>
+            </div>
+            <div>
+              <dt><admin-icon name="check" />Pagadas</dt>
+              <dd>
+                @if (feesState() === 'loading') { <span class="soft">Contando…</span> }
+                @else { <b>{{ quotas(fees().paid) }}</b><span>No cambian.</span> }
+              </dd>
+            </div>
+            <div>
+              <dt><admin-icon name="users" />Matrículas nuevas</dt>
+              <dd><b>{{ money(next() ?? amount()) }}</b><span>Es lo que se cobra cada mes a quien se matricule desde ahora.</span></dd>
+            </div>
+          </dl>
+        }
+      </div>
+    </div>
+  </section>
+</div>

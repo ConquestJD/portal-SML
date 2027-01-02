@@ -165,17 +165,6 @@
 
 .wl-course { font-weight: 600; color: var(--ink); }
 
-.wl-section-chip {
-  display: inline-block;
-  min-width: 1.75rem;
-  text-align: center;
-  padding: .15rem .45rem;
-  border: 1px solid var(--navy);
-  color: var(--navy);
-  font-weight: 700;
-  font-size: .85rem;
-  font-family: var(--font-display);
-}
 
 .wl-col-num {
   text-align: center;

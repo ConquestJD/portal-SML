@@ -1,109 +1,126 @@
-<div class="adm-page">
-
-  <header class="adm-page__hero">
-    <img class="adm-page__hero-photo" src="/images/heroes/students.webp" alt="" decoding="async" />
-    <div class="adm-page__hero-veil"></div>
-    <div class="adm-page__hero-content">
-      <img src="/only-logo.png" alt="" class="adm-page__crest" />
-      <div>
-        <h1 class="adm-page__title">Carnets</h1>
-        <p class="adm-page__brand">Santa María Laura</p>
-      </div>
-      <div class="adm-page__hero-actions">
-        <button
-          type="button"
-          class="adm-btn adm-btn--primary"
-          [disabled]="!filtered().length"
-          (click)="printVisible()"
-        >
-          Imprimir visibles
+<admin-page-head heading="Carnets">
+  @if (state() === 'ready' && year(); as current) { Alumnos matriculados en {{ current.name }} }
+  @if (views()[0].count) {
+    <div headTabs class="views views--folders" role="group" aria-label="Qué carnets mostrar">
+      @for (option of views(); track option.id) {
+        <button type="button" [attr.aria-pressed]="view() === option.id" (click)="view.set(option.id)">
+          <span class="views__count" [class.alert]="option.alert && option.count">{{ option.count }}</span>
+          {{ option.label }}
         </button>
-      </div>
+      }
     </div>
-  </header>
+  }
+</admin-page-head>
 
-  <div class="adm-page__body">
-    <section class="metrics metrics--2" aria-label="Resumen">
-      <div class="metric">
-        <span class="metric__n">{{ filtered().length }}</span>
-        <span class="metric__l">Carnets</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ availableGrades().length || '—' }}</span>
-        <span class="metric__l">Grados</span>
-      </div>
-    </section>
-
-    @if (error()) {
-      <p class="adm-alert" role="alert">{{ error() }}</p>
-    }
-
-    <div class="toolbar">
-      <label class="search">
-        <span class="visually-hidden">Buscar</span>
-        <input
-          type="search"
-          placeholder="Nombre o código…"
-          [(ngModel)]="searchQuery"
-          name="carnetSearch"
-        />
-      </label>
-      <select [(ngModel)]="filterGrade" name="carnetGrade" aria-label="Grado">
-        <option value="">Todos los grados</option>
-        @for (g of availableGrades(); track g) {
-          <option [value]="g">{{ g }}</option>
-        }
-      </select>
+<div class="page">
+  @if (state() === 'loading') {
+    <div class="desk desk--single"><div class="sheet waiting" role="status"><span class="visually-hidden">Preparando los carnets</span></div></div>
+  } @else if (state() === 'failed') {
+    <div class="desk desk--single">
+      <p class="sheet message alert" role="alert">No se pudieron cargar los carnets. <button type="button" class="sml-link" (click)="load()">Reintentar</button></p>
     </div>
+  } @else {
+    <div class="desk desk--index">
+      <section class="sheet options" aria-label="Imprimir carnets">
+        <div class="options__fields">
+          <div>
+            <label for="carnet-grade">Grado</label>
+            <select id="carnet-grade" class="sml-input" name="grade" [ngModel]="grade()" (ngModelChange)="grade.set($event)">
+              <option value="">Todo el colegio</option>
+              @for (option of grades(); track option) { <option [value]="option">{{ option | gradeName }}</option> }
+            </select>
+          </div>
+          @if (years().length > 1) {
+            <div>
+              <label for="carnet-year">Año</label>
+              <select id="carnet-year" class="sml-input" name="year" [ngModel]="year()?.name" (ngModelChange)="chooseYear($event)">
+                @for (option of years(); track option.id) { <option [value]="option.name">{{ option.name }}</option> }
+              </select>
+            </div>
+          }
+        </div>
 
-    @if (loading()) {
-      <p class="feed__empty">Cargando carnets…</p>
-    } @else if (filtered().length === 0) {
-      <admin-empty-state message="No hay alumnos para mostrar"></admin-empty-state>
-    } @else {
-      <div class="desk">
-        @for (s of filtered(); track s.id) {
-          <article class="tile">
-            <button type="button" class="tile__face" (click)="openPreview(s)" [disabled]="!studentCode(s)">
-              <app-carnet-face
-                [fullName]="fullName(s)"
-                [code]="studentCode(s)"
-                [gradeLine]="gradeLine(s)"
-                [photoUrl]="s.photo"
-              />
-            </button>
-            <footer class="tile__actions">
-              <button type="button" class="adm-link" [disabled]="!studentCode(s)" (click)="openPreview(s)">
-                Previsualizar
-              </button>
-              <button type="button" class="adm-link" [disabled]="!studentCode(s)" (click)="printOne(s)">
-                Imprimir
-              </button>
-            </footer>
-          </article>
+        <fieldset class="paper">
+          <legend>Papel</legend>
+          <label>
+            <input type="radio" name="paper" value="" [ngModel]="paper()" (ngModelChange)="paper.set($event)" />
+            <span>Hoja A4<small>10 por hoja, con marcas para recortar</small></span>
+          </label>
+          <label>
+            <input type="radio" name="paper" value="tarjeta" [ngModel]="paper()" (ngModelChange)="paper.set($event)" />
+            <span>Impresora de carnets<small>Una tarjeta por página</small></span>
+          </label>
+        </fieldset>
+
+        <div class="options__actions">
+          <button type="button" class="sml-button sml-button--compact" [disabled]="!toPrint().length" (click)="print(toPrint())">
+            <admin-icon name="print" />Imprimir {{ toPrint().length || '' }}
+          </button>
+          @if (picked().size) {
+            <button type="button" class="sml-button sml-button--quiet" (click)="clearPicked()">Quitar selección</button>
+          }
+        </div>
+
+        @if (toPrint().length) {
+          <div class="advice">
+            <p role="status">
+              {{ picked().size ? plural(picked().size, 'carnet elegido', 'carnets elegidos') : plural(toPrint().length, 'carnet', 'carnets') }}{{ paper() ? '' : ', ' + plural(sheets(), 'hoja', 'hojas') }}.
+              @if (toPrintWithoutPhoto(); as missing) { <span class="alert">{{ missing === toPrint().length ? (missing === 1 ? 'No tiene foto.' : 'Ninguno tiene foto.') : missing + ' sin foto.' }}</span> }
+            </p>
+            <p>Al imprimir, deja la escala en 100 % para que salgan a su tamaño.</p>
+          </div>
         }
-      </div>
-    }
-  </div>
+      </section>
+
+      <section class="sheet" aria-label="Carnets">
+        @if (!views()[0].count) {
+          <p class="message">{{ year() ? 'Todavía no hay alumnos matriculados en ' + year()!.name + '.' : 'Todavía no hay un año académico creado. Los carnets salen de la matrícula.' }}</p>
+        } @else {
+          <div class="tools" role="search">
+            <div class="tools__search">
+              <label for="carnet-query">Buscar</label>
+              <admin-icon name="search" />
+              <input id="carnet-query" class="sml-input" type="search" autocomplete="off" name="query" placeholder="Nombre o código"
+                     [ngModel]="query()" (ngModelChange)="query.set($event)" />
+            </div>
+          </div>
+          @if (view() === 'sin-foto' && shown().length) {
+            <p class="lead">Cada alumno sube su foto desde su perfil del portal. Aparece aquí en cuanto la guarda.</p>
+          }
+          @for (group of groups(); track group.grade) {
+            <h2 class="grade">{{ group.grade | gradeName }} <small>{{ plural(group.holders.length, 'alumno', 'alumnos') }}</small></h2>
+            <ul class="cards">
+              @for (holder of group.holders; track holder.id) {
+                <li class="holder" [class.holder--picked]="picked().has(holder.id)">
+                  <button type="button" class="holder__open" [attr.aria-label]="'Ver el carnet de ' + fullName(holder)" (click)="opened.set(holder)">
+                    <app-carnet-face [carnet]="holder" />
+                  </button>
+                  <label class="holder__pick">
+                    <input type="checkbox" [attr.aria-label]="'Elegir a ' + fullName(holder)" [checked]="picked().has(holder.id)"
+                           (change)="pick(holder.id, $any($event.target).checked)" />
+                  </label>
+                </li>
+              }
+            </ul>
+          } @empty {
+            <p class="message">Ningún alumno coincide con lo que buscas.</p>
+          }
+        }
+      </section>
+    </div>
+  }
 </div>
 
-@if (preview(); as s) {
-  <div class="preview" (click)="closePreview()">
-    <div class="preview__sheet" (click)="$event.stopPropagation()">
-      <p class="preview__kicker">Previsualización · 85,6 × 54 mm</p>
-      <div class="preview__card">
-        <app-carnet-face
-          [fullName]="fullName(s)"
-          [code]="studentCode(s)"
-          [gradeLine]="gradeLine(s)"
-          [photoUrl]="s.photo"
-        />
-      </div>
-      <p class="preview__name">{{ fullName(s) }}</p>
-      <div class="preview__actions">
-        <button type="button" class="adm-btn adm-btn--solid" (click)="printPreview()">Imprimir este carnet</button>
-        <button type="button" class="adm-link" (click)="closePreview()">Cerrar</button>
-      </div>
+@if (opened(); as holder) {
+  <admin-dialog [heading]="fullName(holder)" [wide]="true" (closed)="opened.set(null)">
+    <div class="holder holder--large"><app-carnet-face [carnet]="holder" /></div>
+    <p class="proof">
+      @if (!holder.photo) { <span class="alert">Falta la foto.</span> El alumno la sube desde su perfil del portal. }
+      Mide 85,6 × 54 mm, como una tarjeta de banco.
+    </p>
+    <div class="dialog-actions">
+      <a class="sml-button sml-button--quiet" [routerLink]="['/admin/estudiantes', holder.id]">Abrir ficha</a>
+      <button type="button" class="sml-button sml-button--compact" (click)="print([holder])"><admin-icon name="print" />Imprimir este carnet</button>
     </div>
-  </div>
+  </admin-dialog>
 }

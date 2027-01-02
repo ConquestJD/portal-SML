@@ -6,7 +6,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { AdminService, ParentItem, StudentItem } from '../../../services/admin.service';
 import {
-  AdminAccountComponent, Load, Notice, PEOPLE_SHARED, byLastName, dayAndMonth, formatMoney, fullName, initials, limaToday,
+  AdminAccountComponent, Load, Notice, PEOPLE_SHARED, byLastName, dayAndMonth, formatMoney, fullName, gradeName, initials, limaToday,
   matchesWords, personName, plural, relationshipLabel, rememberTab, serverMessage, takeNotice,
 } from '../_shared';
 
@@ -221,13 +221,12 @@ export class DetallePadreComponent implements OnInit {
 
 function toChild(link: RawChild): Child {
   const student = link.student;
-  const section = student?.enrollments?.[0]?.section;
   const name = personName(student as Parameters<typeof personName>[0]);
   return {
     id: student?.id ?? link.studentId ?? '',
     name: fullName(name) || student?.studentCode || 'Sin nombre',
     initials: initials(name),
-    place: [section?.grade ?? student?.grade, section?.name].filter(Boolean).join(' '),
+    place: gradeName(student?.enrollments?.[0]?.section?.grade ?? student?.grade),
     code: student?.studentCode ?? '',
     isPrimary: !!link.isPrimary,
   };

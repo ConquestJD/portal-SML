@@ -7,7 +7,7 @@ import { AdminIconComponent } from '../icon/admin-icon.component';
 
 /**
  * Cabecera de las pantallas de administración: de dónde se viene, qué se está viendo y la acción principal.
- * El texto va dentro de la etiqueta; las acciones, con el atributo `headAction`.
+ * El texto va dentro de la etiqueta; las acciones, con el atributo `headAction`. `headPortrait` cambia el retrato de una ficha.
  */
 @Component({
   selector: 'admin-page-head',
@@ -27,7 +27,9 @@ import { AdminIconComponent } from '../icon/admin-icon.component';
         <div class="head__actions"><ng-content select="[headAction]" /></div>
       </div>
       @if (person()) {
-        <div class="head__ribbon"><admin-avatar class="head__portrait" [initials]="initials()" [photo]="photo()" /></div>
+        <div class="head__ribbon">
+          <div class="head__portrait"><ng-content select="[headPortrait]"><admin-avatar [initials]="initials()" [photo]="photo()" /></ng-content></div>
+        </div>
       } @else if (ribbon()) {
         <div class="head__ribbon"></div>
       }
@@ -118,6 +120,7 @@ import { AdminIconComponent } from '../icon/admin-icon.component';
       position: absolute;
       bottom: -1.625rem;
       left: var(--pad, 2.5rem);
+      border-radius: 50%;
       box-shadow: 0 0 0 5px #fff, 0 16px 32px -8px rgb(0 24 47 / 0.55);
     }
     /* El texto de la primera pestaña empieza donde empieza el nombre */

@@ -6,7 +6,7 @@ import { filter, Subscription } from 'rxjs';
 import { isTeacherCourseWorkspaceUrl } from '../../../layouts/teacher-course-workspace';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { SIDEBAR_GLYPHS } from '../sidebar/sidebar-glyphs';
-import type { NavGroup } from './nav-item';
+import type { NavGroup, NavItem } from './nav-item';
 
 // Los iconos son los de sidebar-glyphs.ts
 const NAV_ITEMS_BY_ROLE: Record<UserRole, NavGroup[]> = {
@@ -29,13 +29,6 @@ const NAV_ITEMS_BY_ROLE: Record<UserRole, NavGroup[]> = {
       items: [
         { label: 'Comunicados', icon: 'megaphone', path: '/comunicados', exact: false }
       ]
-    },
-    {
-      label: 'Cuenta',
-      items: [
-        { label: 'Perfil', icon: 'circle-user', path: '/perfil', exact: false },
-        { label: 'Configuración', icon: 'settings', path: '/configuracion', exact: false }
-      ]
     }
   ],
   profesor: [
@@ -57,13 +50,6 @@ const NAV_ITEMS_BY_ROLE: Record<UserRole, NavGroup[]> = {
       items: [
         { label: 'Comunicados', icon: 'megaphone', path: '/profesor/comunicados', exact: false },
         { label: 'Mensajería', icon: 'mail', path: '/profesor/mensajeria', exact: false }
-      ]
-    },
-    {
-      label: 'Cuenta',
-      items: [
-        { label: 'Perfil', icon: 'circle-user', path: '/profesor/perfil', exact: false },
-        { label: 'Configuración', icon: 'settings', path: '/profesor/configuracion', exact: false }
       ]
     }
   ],
@@ -95,13 +81,6 @@ const NAV_ITEMS_BY_ROLE: Record<UserRole, NavGroup[]> = {
       items: [
         { label: 'Carnets', icon: 'id-card', path: '/admin/carnets', exact: false },
         { label: 'Asistencia', icon: 'door-open', path: '/admin/asistencia-ingreso', exact: false }
-      ]
-    },
-    {
-      label: 'Cuenta',
-      items: [
-        { label: 'Perfil', icon: 'circle-user', path: '/admin/perfil', exact: false },
-        { label: 'Configuración', icon: 'settings', path: '/admin/configuracion', exact: false }
       ]
     }
   ],
@@ -136,16 +115,24 @@ const NAV_ITEMS_BY_ROLE: Record<UserRole, NavGroup[]> = {
       items: [
         { label: 'Pagos', icon: 'receipt-text', path: '/padre/pagos', exact: false }
       ]
-    },
-    {
-      label: 'Cuenta',
-      items: [
-        { label: 'Mi perfil', icon: 'circle-user', path: '/padre/perfil', exact: false },
-        { label: 'Configuración', icon: 'settings', path: '/padre/configuracion', exact: false }
-      ]
     }
   ]
 };
+
+/** Lo personal se abre desde el botón del usuario, no desde la navegación. */
+const ACCOUNT_ITEMS_BY_ROLE: Record<UserRole, NavItem[]> = {
+  estudiante: accountItems(''),
+  profesor: accountItems('/profesor'),
+  admin: accountItems('/admin'),
+  padre: accountItems('/padre'),
+};
+
+function accountItems(base: string): NavItem[] {
+  return [
+    { label: 'Perfil', icon: 'circle-user', path: `${base}/perfil` },
+    { label: 'Configuración', icon: 'settings', path: `${base}/configuracion` },
+  ];
+}
 
 @Component({
   selector: 'app-navbar',
@@ -177,6 +164,11 @@ export class NavbarComponent implements OnInit, OnDestroy {
     const role = this.userRole();
     if (!role) return [];
     return NAV_ITEMS_BY_ROLE[role] || [];
+  });
+
+  accountItems = computed(() => {
+    const role = this.userRole();
+    return role ? ACCOUNT_ITEMS_BY_ROLE[role] : [];
   });
   
   // Labels de rol para mostrar

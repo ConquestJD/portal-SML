@@ -1,132 +1,158 @@
-<div class="adm-page">
-
-  <header class="adm-page__hero">
-    <img class="adm-page__hero-photo" src="/images/heroes/calendar.webp" alt="" decoding="async" />
-    <div class="adm-page__hero-veil"></div>
-    <div class="adm-page__hero-content">
-      <img src="/only-logo.png" alt="" class="adm-page__crest" />
-      <div>
-        <h1 class="adm-page__title">Año académico</h1>
-        <p class="adm-page__brand">Santa María Laura</p>
-      </div>
-      <div class="adm-page__hero-actions">
-        <a routerLink="/admin/configuracion" class="adm-btn adm-btn--ghost">Volver</a>
-        <a routerLink="/admin/pasar-anio" class="adm-btn adm-btn--ghost">Pasar alumnos de año</a>
-        <button type="button" class="adm-btn adm-btn--primary" (click)="createNewYear()">Nuevo año</button>
-      </div>
-    </div>
-  </header>
-
-  <div class="adm-page__body">
-
-    @if (error()) {
-      <p class="adm-alert" role="alert">{{ error() }}</p>
-    }
-
-    <section class="metrics metrics--2" aria-label="Resumen">
-      <div class="metric">
-        <span class="metric__n">{{ academicYears().length }}</span>
-        <span class="metric__l">Años registrados</span>
-      </div>
-      <div class="metric" [class.metric--alert]="activeYearsCount() === 0">
-        <span class="metric__n">{{ activeYearsCount() }}</span>
-        <span class="metric__l">Activos</span>
-      </div>
-    </section>
-
-    @if (showForm()) {
-      <section class="feed">
-        <form (ngSubmit)="save()">
-          <div class="feed__head">
-            <h2>{{ editId() ? 'Editar año' : 'Nuevo año académico' }}</h2>
+<div class="desk" [class.desk--single]="!active()">
+  <div class="desk__column">
+    <section class="sheet" aria-labelledby="active-year">
+      @if (active(); as year) {
+        <header class="summary year">
+          <div>
+            <h2 id="active-year">Año activo</h2>
+            <p class="figure"><strong>{{ year.name }}</strong></p>
           </div>
-          <div class="form-grid">
-            <div class="form-field">
-              <label class="form-label">Nombre *</label>
-              <input class="form-input" type="text" required
-                     [ngModel]="formData().name" (ngModelChange)="update('name', $event)"
-                     name="name" placeholder="Ej: 2026">
-            </div>
-            <div class="form-field">
-              <label class="form-label">Estado</label>
-              <select class="form-input"
-                      [ngModel]="formData().status" (ngModelChange)="update('status', $event)"
-                      name="status">
-                <option value="UPCOMING">Próximo</option>
-                <option value="ACTIVE">Activo</option>
-                <option value="CLOSED">Cerrado</option>
-              </select>
-            </div>
-            <div class="form-field">
-              <label class="form-label">Inicio *</label>
-              <input class="form-input" type="date" required
-                     [ngModel]="formData().startDate" (ngModelChange)="update('startDate', $event)"
-                     name="startDate">
-            </div>
-            <div class="form-field">
-              <label class="form-label">Fin *</label>
-              <input class="form-input" type="date" required
-                     [ngModel]="formData().endDate" (ngModelChange)="update('endDate', $event)"
-                     name="endDate">
-            </div>
+          <div class="year__facts">
+            <p>{{ shortDates(year) }}</p>
+            <p>{{ progress() }}</p>
+            <p>{{ enrolled() }}</p>
           </div>
-          <div class="form-actions">
-            <button type="button" class="adm-link" (click)="cancelForm()">Cancelar</button>
-            <button type="submit" class="adm-btn adm-btn--solid" [disabled]="saving()">Guardar</button>
-          </div>
-        </form>
-      </section>
-    }
+          <button type="button" class="sml-button sml-button--light" (click)="editYear(year)"><admin-icon name="edit" />Editar</button>
+        </header>
 
-    <section class="feed" aria-label="Años académicos">
-      <div class="feed__head">
-        <h2>Calendario institucional</h2>
-      </div>
-
-      @if (loading()) {
-        <p class="feed__empty">Cargando…</p>
-      } @else if (academicYears().length === 0) {
-        <p class="feed__empty">Aún no hay años académicos registrados.</p>
-      } @else {
-        <ul class="feed__list">
-          @for (year of academicYears(); track year.id) {
-            <li>
-              <div class="feed-row feed-row--stack">
-                <span class="feed-row__body">
-                  <span class="feed-row__kicker">{{ statusLabel(year.status) }}</span>
-                  <span class="feed-row__title">{{ year.name || year.year }}</span>
-                  <span class="feed-row__meta">{{ year.startDate | date:'dd/MM/yyyy':'UTC' }} → {{ year.endDate | date:'dd/MM/yyyy':'UTC' }}</span>
-                </span>
-                <span class="feed-row__actions">
-                  <button type="button" class="adm-link" (click)="editYear(year)">Editar</button>
-                  <button type="button" class="adm-link" (click)="togglePeriods(year.id)">
-                    {{ expandedYearId() === year.id ? 'Ocultar periodos' : 'Ver periodos' }}
-                  </button>
-                </span>
-              </div>
-
-              @if (expandedYearId() === year.id) {
-                <div class="periods-panel">
-                  @if (periodsLoadingId() === year.id) {
-                    <p class="feed__empty">Cargando periodos…</p>
-                  } @else if (periodsFor(year.id).length === 0) {
-                    <p class="feed__empty">Sin periodos registrados para este año.</p>
-                  } @else {
-                    <ul class="periods-list">
-                      @for (period of periodsFor(year.id); track period.id) {
-                        <li class="periods-list__item">
-                          <span class="periods-list__name">{{ period.name }}</span>
-                          <span class="periods-list__range">{{ period.startDate | date:'dd/MM/yyyy':'UTC' }} — {{ period.endDate | date:'dd/MM/yyyy':'UTC' }}</span>
-                        </li>
-                      }
-                    </ul>
+        @if (calendar(); as calendar) {
+          @if (calendar.stray) {
+            <p class="stray" role="alert"><strong class="alert">Los bimestres guardados tienen fechas de {{ calendar.stray }}, no de {{ year.name }}.</strong> Las notas están bien, pero los profesores no ven cuál es el bimestre en curso. Se corrige en la base de datos.</p>
+          } @else {
+            <div class="calendar">
+              <div class="track" aria-hidden="true">
+                <div class="track__bar">
+                  @for (part of calendar.parts; track part.id) {
+                    <span [class]="'is-' + part.state" [style.left.%]="part.from" [style.width.%]="part.width"></span>
                   }
+                  @if (calendar.today !== null) { <i class="track__today" [style.left.%]="calendar.today"><b>Hoy</b></i> }
                 </div>
+                <ol class="track__months">
+                  @for (month of calendar.months; track $index) { <li [style.left.%]="month.from">{{ month.name }}</li> }
+                </ol>
+              </div>
+              @if (calendar.parts.length) {
+                <ol class="parts">
+                  @for (part of calendar.parts; track part.id) {
+                    <li [class]="'is-' + part.state">
+                      <h3>{{ part.name }}</h3>
+                      <p>{{ part.dates }}</p>
+                      @if (part.note) { <p class="parts__note">{{ part.note }}</p> }
+                    </li>
+                  }
+                </ol>
+                <p class="soft calendar__note">El sistema pone los bimestres al activar el año. Sus fechas todavía no se pueden cambiar desde el portal.</p>
               }
-            </li>
+            </div>
           }
-        </ul>
+        }
+      } @else {
+        <div class="none">
+          <h2 id="active-year">No hay un año activo</h2>
+          <p class="soft">Mientras tanto no se puede matricular ni registrar alumnos.</p>
+          @if (ready(); as year) {
+            <button type="button" class="sml-button" [disabled]="saving()" (click)="activate(year)">Activar {{ year.name }}</button>
+          } @else {
+            <button type="button" class="sml-button" (click)="createNewYear(suggested())"><admin-icon name="plus" />Crear {{ suggested().name }}</button>
+          }
+          @if (error() && !showForm()) { <p class="alert" role="alert">{{ error() }}</p> }
+        </div>
       }
     </section>
+
+    @if (others().length) {
+      <section class="sheet" aria-labelledby="other-years">
+        <header class="sheet__head">
+          <h2 id="other-years">Otros años</h2>
+          <button type="button" class="sml-link" (click)="createNewYear()">Agregar un año</button>
+        </header>
+        <table class="roster">
+          <thead><tr><th scope="col">Año</th><th scope="col">Fechas</th><th scope="col">Matrículas</th><th scope="col">Estado</th><th scope="col" colspan="2"><span class="visually-hidden">Acciones</span></th></tr></thead>
+          <tbody>
+            @for (year of others(); track year.id) {
+              <tr class="row">
+                <th scope="row" class="name"><b>{{ year.name }}</b></th>
+                <td>{{ dates(year) }}</td>
+                <td data-label="Matrículas:">{{ year._count?.enrollments ?? 0 }}</td>
+                <td>{{ statusLabel(year) }}</td>
+                <td class="line move">@if (year === around().previous && !justOpened() && running()) {<a class="sml-link" routerLink="/admin/pasar-anio">Pasar alumnos a {{ active()!.name }}</a>}</td>
+                <td class="actions">
+                  <button type="button" class="pencil" [attr.aria-label]="'Editar ' + year.name" (click)="editYear(year)"><admin-icon name="edit" /></button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
   </div>
+
+  @if (active()) {
+    @let step = change();
+    <section class="sheet steps" aria-labelledby="steps-title">
+      <header class="sheet__head"><h2 id="steps-title">Abrir {{ step.name }}</h2></header>
+      <ol>
+        <li [class.is-done]="step.to">
+          <h3>Crear el año</h3>
+          @if (step.to; as year) {
+            <p>{{ dates(year) }}</p>
+          } @else {
+            <p>Con sus fechas de inicio y fin. {{ step.from!.name }} sigue activo.</p>
+            <button type="button" class="sml-button" (click)="createNewYear(suggested())"><admin-icon name="plus" />Crear {{ step.name }}</button>
+          }
+        </li>
+        <li [class.is-done]="justOpened()" [class.is-locked]="!step.to">
+          <h3>Activarlo</h3>
+          <p>
+            @if (justOpened()) { Las matrículas nuevas ya van a {{ step.name }}. }
+            @else { {{ step.from!.name }} se cierra y las matrículas nuevas van a {{ step.name }}. @if (running()) { Espera a que termine {{ step.from!.name }}, el {{ dayAndMonth(step.from!.endDate) }}. } }
+          </p>
+          @if (step.to && !justOpened()) {
+            <button type="button" class="sml-button" [class.sml-button--quiet]="running()" [disabled]="saving()" (click)="activate(step.to)">Activar {{ step.name }}</button>
+          }
+        </li>
+        <li [class.is-locked]="!justOpened()">
+          <h3>Pasar a los alumnos</h3>
+          <p>Revisas a qué grado pasa cada uno. Las notas y pagos de {{ step.from!.name }} se conservan.</p>
+          @if (justOpened()) { <a class="sml-button" routerLink="/admin/pasar-anio">Pasar alumnos</a> }
+        </li>
+      </ol>
+      @if (error() && !showForm()) { <p class="alert steps__error" role="alert">{{ error() }}</p> }
+    </section>
+  }
 </div>
+
+@if (showForm()) {
+  <admin-dialog [heading]="editId() ? 'Editar año' : 'Nuevo año'" (closed)="cancelForm()">
+    <form novalidate (ngSubmit)="save()">
+      <div class="fields">
+        <div class="sml-field fields__wide">
+          <label class="sml-field__label" for="year-name">Año</label>
+          <div class="sml-field__control"><input id="year-name" class="sml-input" name="name" autocomplete="off" placeholder="Ej. 2027" [ngModel]="formData().name" (ngModelChange)="update('name', $event)" /></div>
+        </div>
+        <div class="sml-field">
+          <label class="sml-field__label" for="year-start">Inicio</label>
+          <div class="sml-field__control"><input id="year-start" class="sml-input" type="date" name="startDate" [ngModel]="formData().startDate" (ngModelChange)="update('startDate', $event)" /></div>
+        </div>
+        <div class="sml-field">
+          <label class="sml-field__label" for="year-end">Fin</label>
+          <div class="sml-field__control"><input id="year-end" class="sml-input" type="date" name="endDate" [ngModel]="formData().endDate" (ngModelChange)="update('endDate', $event)" /></div>
+        </div>
+        <fieldset class="fields__wide status">
+          <legend>Estado</legend>
+          @for (option of options(); track option.id) {
+            <label class="choice">
+              <input type="radio" name="status" [value]="option.id" [ngModel]="formData().status" (ngModelChange)="update('status', $event)" />
+              <span><b>{{ option.label }}</b><span class="note">{{ option.text }}</span></span>
+            </label>
+          }
+        </fieldset>
+      </div>
+      <p class="alert form-error" role="alert">{{ error() }}</p>
+      <div class="dialog-actions">
+        <button type="button" class="sml-link" (click)="cancelForm()">Cancelar</button>
+        <button type="submit" class="sml-button" [disabled]="saving()">{{ saving() ? 'Guardando…' : editId() ? 'Guardar' : 'Crear año' }}</button>
+      </div>
+    </form>
+  </admin-dialog>
+}

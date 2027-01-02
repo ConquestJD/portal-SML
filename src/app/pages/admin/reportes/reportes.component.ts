@@ -8,14 +8,15 @@ import {
   AcademicPeriod, AcademicYearItem, AdminService, AssignmentItem, ReportResult, TeacherItem, activeAcademicYear,
 } from '../../../services/admin.service';
 import {
-  IconName, Load, PEOPLE_SHARED, ShareRow, compareGrades, duration, feesByMonth, formatMoney, fullName, joinWords,
-  keepFilters, limaToday, longDate, plain, plural,
+  IconName, Load, PEOPLE_SHARED, ShareRow, compareGrades, duration, feesByMonth, formatMoney, fullName, gradeName, joinWords,
+  keepFilters, levelOf, limaToday, longDate, plain, plural,
 } from '../_shared';
 import {
   Account, FeeState, PASSING, Pupil, attendanceRows, byGrade, feeAccounts, gradeSheets, inGrade, missingData, monthsText,
-  mostAbsent, notEnrolled, onlyGrade, periodsWithScores, pupilsOf, sectionCounts, teacherLoads,
+  mostAbsent, notEnrolled, onlyGrade, periodsWithScores, pupilsOf, gradeCounts, teacherLoads,
 } from './reportes.data';
-import { CsvCell, downloadCsv } from './csv';
+import { CsvCell, downloadCsv } from '../_shared/csv';
+import { SCHOOL_GRADES } from '../../../shared/utils/grade-progression';
 
 type Kind = 'payments' | 'attendance' | 'grades' | 'students' | 'teachers';
 
@@ -260,8 +261,8 @@ export class ReportesComponent implements OnInit {
   });
   protected readonly gradeOptions = computed(() => {
     const grades = this.gradesWithData();
-    const levels = ['Inicial', 'Primaria', 'Secundaria'].map(level => ({ level, grades: grades.filter(grade => grade.endsWith(` ${level}`)) }));
-    const others = grades.filter(grade => !levels.some(({ level }) => grade.endsWith(` ${level}`)));
+    const levels = SCHOOL_GRADES.map(({ level }) => ({ level, grades: grades.filter(grade => levelOf(grade) === level) }));
+    const others = grades.filter(grade => !levelOf(grade));
     // El grado elegido en otro reporte sigue puesto, aunque aquí no tenga datos.
     const chosen = this.grade();
     if (chosen && !grades.some(grade => inGrade(grade, chosen))) others.push(chosen);
@@ -360,21 +361,16 @@ export class ReportesComponent implements OnInit {
   protected readonly left = computed(() => this.pupils().filter(pupil => pupil.left));
   protected readonly lists = computed(() => {
     const groups = new Map<string, { title: string; rows: Pupil[] }>();
-    const sections = sectionCounts(this.pupils());
     for (const pupil of this.enrolled()) {
-      const several = sections.filter(count => count.grade === pupil.grade).length > 1;
-      const title = `${pupil.grade || 'Sin grado'}${several ? `, sección ${pupil.section}` : ''}`;
+      const title = gradeName(pupil.grade) || 'Sin grado';
       groups.set(title, { title, rows: [...(groups.get(title)?.rows ?? []), pupil] });
     }
     return [...groups.values()];
   });
   protected readonly counts = computed(() => {
-    const rows = sectionCounts(this.pupils());
+    const rows = gradeCounts(this.pupils());
     const full = Math.max(1, ...rows.map(row => row.enrolled));
-    return rows.map(row => ({
-      ...row, share: row.enrolled / full,
-      label: rows.filter(other => other.grade === row.grade).length > 1 ? `${row.grade} ${row.section}` : row.grade,
-    }));
+    return rows.map(row => ({ ...row, share: row.enrolled / full }));
   });
   protected readonly unenrolled = computed(() => {
     const report = this.of('students')?.report;
@@ -446,7 +442,7 @@ export class ReportesComponent implements OnInit {
             ],
           };
         }
-        const levels = ['Primaria', 'Secundaria'].map(level => ({ level, count: all.filter(pupil => inGrade(pupil.grade, level)).length }));
+        const levels = SCHOOL_GRADES.map(({ level }) => ({ level, count: all.filter(pupil => inGrade(pupil.grade, level)).length }));
         return {
           figure: String(all.length), text: all.length === 1 ? 'alumno matriculado' : 'alumnos matriculados',
           parts: levels.filter(({ count }) => count && count < all.length)
@@ -472,7 +468,7 @@ export class ReportesComponent implements OnInit {
   protected readonly subtitle = computed(() => {
     const year = this.year()?.name ?? '';
     const parts = [
-      this.grade() && (['Inicial', 'Primaria', 'Secundaria'].includes(this.grade()) ? `Toda ${this.grade()}` : this.grade()),
+      this.grade() && (SCHOOL_GRADES.some(({ level }) => level === this.grade()) ? `Toda ${this.grade()}` : gradeName(this.grade())),
       this.kind().id === 'grades' ? this.period() : this.kind().id === 'attendance' ? this.range()?.label : '',
     ].filter(Boolean);
     return parts.length ? [...parts, year].join(', ') : `Año ${year}`;
@@ -486,12 +482,12 @@ export class ReportesComponent implements OnInit {
     switch (this.shown()) {
       case 'payments': return {
         columns: ['Grado', 'Alumno', 'Meses que debe', 'Debe (S/)', 'Apoderado', 'Teléfono'],
-        rows: this.debtors().map(row => [row.grade, fullName(row.name), monthsText(row.late), row.owed, ...contact(row.pupil)]),
+        rows: this.debtors().map(row => [gradeName(row.grade), fullName(row.name), monthsText(row.late), row.owed, ...contact(row.pupil)]),
       };
       case 'payments-alumnos': return {
         columns: ['Grado', 'Alumno', ...this.fees().months, 'Debe (S/)'],
         rows: this.fees().accounts.map(row => [
-          row.grade, fullName(row.name), ...this.fees().months.map(month => FEE_LABEL[row.fees.get(month)!] ?? ''), row.owed,
+          gradeName(row.grade), fullName(row.name), ...this.fees().months.map(month => FEE_LABEL[row.fees.get(month)!] ?? ''), row.owed,
         ]),
       };
       case 'payments-meses': return {
@@ -502,13 +498,13 @@ export class ReportesComponent implements OnInit {
       case 'attendance-grados': return {
         columns: ['Grado', 'Alumno', 'Faltas sin justificar', 'Faltas justificadas', 'Tardanzas', 'Clases', 'Asistencia (%)', 'Apoderado', 'Teléfono'],
         rows: (this.view().id ? this.attendance() : this.absentees()).map(row => [
-          row.grade, fullName(row.name), row.absent, row.justified, row.late, row.total, percent(row.rate), ...contact(row.pupil),
+          gradeName(row.grade), fullName(row.name), row.absent, row.justified, row.late, row.total, percent(row.rate), ...contact(row.pupil),
         ]),
       };
       case 'grades': return {
         columns: ['Grado', 'Alumno', 'Desaprobados', 'Cursos y notas', 'Apoderado', 'Teléfono'],
         rows: this.failingGroups().flatMap(group => group.rows).map(row => [
-          row.grade, fullName(row.name), row.failed.length, row.failed.map(({ course, score }) => `${course} ${score}`).join(', '), ...contact(row.pupil),
+          gradeName(row.grade), fullName(row.name), row.failed.length, row.failed.map(({ course, score }) => `${course} ${score}`).join(', '), ...contact(row.pupil),
         ]),
       };
       case 'grades-consolidado': {
@@ -516,23 +512,23 @@ export class ReportesComponent implements OnInit {
         return {
           columns: ['Grado', 'Alumno', ...courses, 'Promedio', 'Desaprobados'],
           rows: this.sheets().flatMap(sheet => sheet.rows.map(row => [
-            row.grade, fullName(row.name),
+            gradeName(row.grade), fullName(row.name),
             ...courses.map(name => row.scores[sheet.courses.findIndex(course => course.name === name)] ?? ''),
             round(row.average), row.failed.length,
           ])),
         };
       }
       case 'students': return {
-        columns: ['Grado', 'Sección', 'Alumno', 'Código', 'DNI', 'Apoderado', 'Teléfono'],
-        rows: this.enrolled().map(row => [row.grade, row.section, fullName(row.name), row.code, row.dni, ...contact(row)]),
+        columns: ['Grado', 'Alumno', 'Código', 'DNI', 'Apoderado', 'Teléfono'],
+        rows: this.enrolled().map(row => [gradeName(row.grade), fullName(row.name), row.code, row.dni, ...contact(row)]),
       };
       case 'students-cuadro': return {
-        columns: ['Grado', 'Sección', 'Matriculados', 'Retirados'],
-        rows: this.counts().map(row => [row.grade, row.section, row.enrolled, row.left]),
+        columns: ['Grado', 'Matriculados', 'Retirados'],
+        rows: this.counts().map(row => [gradeName(row.grade), row.enrolled, row.left]),
       };
       case 'students-faltan': return {
         columns: ['Grado', 'Alumno', 'Falta registrar'],
-        rows: this.incomplete().map(row => [row.grade, fullName(row.name), missingData(row).join(', ')]),
+        rows: this.incomplete().map(row => [gradeName(row.grade), fullName(row.name), missingData(row).join(', ')]),
       };
       default: return {
         columns: ['Profesor', 'Cursos', 'Qué dicta', 'Horas por semana', 'Cursos sin horario', 'Cruces de horario'],

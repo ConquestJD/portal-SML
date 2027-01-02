@@ -1,23 +1,17 @@
 import type {
   AssignmentItem, EnrollmentItem, ParentItem, ReportCell, ReportResult, TeacherItem,
 } from '../../../services/admin.service';
-import { PersonName, byLastName, compareGrades, fullName, listGrades, personName } from '../_shared/format';
+import { Contact, contactsOf } from '../_shared/contacts';
+import { PersonName, byLastName, compareGrades, fullName, gradeName, levelOf, listGrades, personName } from '../_shared/format';
 import { amountOf, cellText, monthPosition, reportRows } from '../_shared/report';
 import { hoursLabel, joinWords, slotsOverlap, sortSlots, weekMinutes } from '../_shared/schedule';
 
 // ── Alumnos del año, con quien responde por ellos ─────────────────────────────
 
-export interface Contact {
-  name: string;
-  relationship: string;
-  phone: string;
-}
-
 export interface Pupil {
   id: string;
   name: PersonName;
   grade: string;
-  section: string;
   code: string;
   dni: string;
   enrolled: boolean;
@@ -27,35 +21,19 @@ export interface Pupil {
   contact: Contact | null;
 }
 
-type Child = { studentId?: string; student?: { id?: string } };
-
 export function pupilsOf(enrollments: readonly EnrollmentItem[], parents: readonly ParentItem[]): Pupil[] {
-  const contacts = new Map<string, Contact>();
-  for (const parent of parents) {
-    const linked = (parent as { children?: unknown }).children;
-    const contact = {
-      name: fullName(personName(parent)),
-      relationship: parent.relationship?.trim() || 'Apoderado',
-      phone: (parent.phone ?? parent.user?.phone ?? '').trim(),
-    };
-    for (const child of (Array.isArray(linked) ? linked : []) as Child[]) {
-      const id = child.studentId ?? child.student?.id ?? '';
-      // Con dos apoderados se muestra al que se puede llamar.
-      if (!contacts.has(id) || (!contacts.get(id)!.phone && contact.phone)) contacts.set(id, contact);
-    }
-  }
+  const contacts = contactsOf(parents);
   return enrollments.map(({ student, section, status, withdrawnAt }) => ({
     id: student.id,
     name: personName(student),
     grade: section?.grade ?? '',
-    section: section?.name ?? '',
     code: student.studentCode ?? '',
     dni: student.dni?.trim() ?? '',
     enrolled: status === 'ACTIVE' || status === 'COMPLETED',
     leftAt: withdrawnAt ?? '',
     left: status === 'WITHDRAWN' || status === 'TRANSFERRED',
     contact: contacts.get(student.id) ?? null,
-  })).sort((a, b) => compareGrades(a.grade, b.grade) || a.section.localeCompare(b.section, 'es') || byLastName(a.name, b.name));
+  })).sort((a, b) => compareGrades(a.grade, b.grade) || byLastName(a.name, b.name));
 }
 
 export interface Person {
@@ -88,7 +66,7 @@ function finder(pupils: readonly Pupil[]) {
 const byGradeAndName = (a: Person, b: Person) => compareGrades(a.grade, b.grade) || byLastName(a.name, b.name);
 
 /** `filter`: un grado, un nivel ("Primaria") o vacío para todo el colegio. */
-export const inGrade = (grade: string, filter: string) => !filter || grade === filter || grade.endsWith(` ${filter}`);
+export const inGrade = (grade: string, filter: string) => !filter || grade === filter || levelOf(grade) === filter;
 
 export interface Group<T> {
   grade: string;
@@ -257,24 +235,21 @@ export function gradeSheets(
 
 // ── Matrícula ─────────────────────────────────────────────────────────────────
 
-export interface SectionCount {
-  key: string;
+export interface GradeCount {
   grade: string;
-  section: string;
   enrolled: number;
   left: number;
 }
 
-export function sectionCounts(pupils: readonly Pupil[]): SectionCount[] {
-  const counts = new Map<string, SectionCount>();
-  for (const { grade, section, enrolled, left } of pupils) {
-    const key = `${grade} ${section}`;
-    const count = counts.get(key) ?? { key, grade: grade || 'Sin grado', section, enrolled: 0, left: 0 };
+export function gradeCounts(pupils: readonly Pupil[]): GradeCount[] {
+  const counts = new Map<string, GradeCount>();
+  for (const { grade, enrolled, left } of pupils) {
+    const count = counts.get(grade) ?? { grade: grade || 'Sin grado', enrolled: 0, left: 0 };
     if (enrolled) count.enrolled += 1;
     if (left) count.left += 1;
-    counts.set(key, count);
+    counts.set(grade, count);
   }
-  return [...counts.values()].sort((a, b) => compareGrades(a.grade, b.grade) || a.section.localeCompare(b.section, 'es'));
+  return [...counts.values()].sort((a, b) => compareGrades(a.grade, b.grade));
 }
 
 /** Lo que el colegio necesita para identificar al alumno o llamar a su casa y no está registrado. */
@@ -320,7 +295,7 @@ export function teacherLoads(teachers: readonly TeacherItem[], yearId: string): 
     const classes = sortSlots(taught.flatMap(course => course.schedule.map(slot => ({ ...slot, course }))));
     const clashes = classes.flatMap((a, i) => classes.slice(i + 1)
       .filter(b => b.course !== a.course && slotsOverlap(a, b))
-      .map(b => `${a.day} de ${hoursLabel(a)}: ${a.course.name} en ${a.course.grade} y ${b.course.name} en ${b.course.grade}`));
+      .map(b => `${a.day} de ${hoursLabel(a)}: ${a.course.name} en ${gradeName(a.course.grade)} y ${b.course.name} en ${gradeName(b.course.grade)}`));
     return {
       id: teacher.id,
       name: personName(teacher),

@@ -17,8 +17,6 @@ const ROUTES: Record<UserRole, string[]> = {
     '/admin/reportes',
     '/admin/carnets',
     '/admin/asistencia-ingreso',
-    '/admin/perfil',
-    '/admin/configuracion',
   ],
   profesor: [
     '/profesor/dashboard',
@@ -26,10 +24,8 @@ const ROUTES: Record<UserRole, string[]> = {
     '/profesor/cursos',
     '/profesor/comunicados',
     '/profesor/mensajeria',
-    '/profesor/perfil',
-    '/profesor/configuracion',
   ],
-  estudiante: ['/dashboard', '/actividad', '/cursos', '/comunicados', '/perfil', '/configuracion'],
+  estudiante: ['/dashboard', '/actividad', '/cursos', '/comunicados'],
   padre: [
     '/padre/dashboard',
     '/padre/perfil-hijo',
@@ -37,8 +33,6 @@ const ROUTES: Record<UserRole, string[]> = {
     '/padre/comunicados',
     '/padre/mensajeria',
     '/padre/pagos',
-    '/padre/perfil',
-    '/padre/configuracion',
   ],
 };
 
@@ -103,8 +97,38 @@ describe('Menú lateral', () => {
 
     expect(side.querySelector('.account')?.textContent).toContain('Admin Prueba');
     expect(side.querySelector('.account')?.textContent).toContain('Administrador');
-    click(side.querySelector<HTMLElement>('.account button')!);
+    click(side.querySelector<HTMLElement>('.account button.row')!);
     expect(logout).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['admin', '/admin'],
+    ['profesor', '/profesor'],
+    ['padre', '/padre'],
+    ['estudiante', ''],
+  ] as [UserRole, string][])('abre perfil y configuración de %s desde el botón del usuario', (who, base) => {
+    role.set(who);
+    const { fixture, side, click } = render();
+    const user = side.querySelector<HTMLButtonElement>('.account__who')!;
+    const menu = side.querySelector<HTMLElement>('#menu-cuenta')!;
+    expect(menu.hidden).toBe(true);
+
+    click(user);
+    expect(user.getAttribute('aria-expanded')).toBe('true');
+    expect(menu.hidden).toBe(false);
+    expect([...menu.querySelectorAll('a')].map(link => link.getAttribute('href'))).toEqual([
+      `${base}/perfil`,
+      `${base}/configuracion`,
+    ]);
+
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(menu.hidden).toBe(true);
+
+    click(user);
+    document.body.click();
+    fixture.detectChanges();
+    expect(menu.hidden).toBe(true);
   });
 
   it('se contrae y muestra el nombre de la opción señalada', () => {

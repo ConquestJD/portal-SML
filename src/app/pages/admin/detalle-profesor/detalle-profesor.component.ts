@@ -7,7 +7,7 @@ import {
   AcademicYearItem, AdminService, CourseItem, SectionItem, TeacherItem, activeAcademicYear,
 } from '../../../services/admin.service';
 import {
-  AdminAccountComponent, Load, Notice, PEOPLE_SHARED, compareGrades, fullName, initials, personName, plural, rememberTab,
+  AdminAccountComponent, Load, Notice, PEOPLE_SHARED, compareGrades, fullName, gradeName, initials, onePerGrade, personName, plural, rememberTab,
   serverMessage, takeNotice,
 } from '../_shared';
 
@@ -17,8 +17,6 @@ interface CourseRow {
   courseId: string;
   name: string;
   grade: string;
-  /** "1ro Secundaria A" */
-  place: string;
   year: string;
   students: number;
   isActive: boolean;
@@ -82,7 +80,7 @@ export class DetalleProfesorComponent implements OnInit {
   /** Sus clases de lunes a viernes, en orden de hora. El sábado u otro día solo aparece si tiene clases. */
   protected readonly week = computed(() => {
     const slots = this.courses().flatMap(course =>
-      course.schedule.map(slot => ({ ...slot, course: course.name, place: course.place })));
+      course.schedule.map(slot => ({ ...slot, course: course.name, place: course.grade })));
     if (!slots.length) return [];
     return [...new Set([...WEEKDAYS, ...slots.map(slot => slot.day)])].map(name => ({
       name,
@@ -145,7 +143,7 @@ export class DetalleProfesorComponent implements OnInit {
   }
 
   protected unassign(course: CourseRow) {
-    if (!confirm(`¿Quitar ${course.name}, ${course.place}, a ${this.fullName()}? El curso quedará sin este profesor.`)) return;
+    if (!confirm(`¿Quitar ${course.name}, ${gradeName(course.grade)}, a ${this.fullName()}? El curso quedará sin este profesor.`)) return;
     this.notice.set(null);
     this.admin.unassignCourseFromTeacher(this.teacherId, course.id).subscribe({
       next: () => this.loadCourses(),
@@ -184,26 +182,15 @@ export class DetalleProfesorComponent implements OnInit {
   });
   private readonly selectedCourse = computed(() => this.available().find(course => course.id === this.courseId()) ?? null);
 
-  /** Secciones del grado del curso elegido en el año vigente. */
-  protected readonly courseSections = computed(() => {
+  /** El servidor pide una sección al asignar; el colegio solo tiene grados, así que se usa la del grado. */
+  private readonly sectionId = computed(() => {
     const grade = (this.selectedCourse()?.grade ?? '').trim().toLowerCase();
-    if (!grade) return [];
-    return this.sections().filter(section =>
-      (section.grade ?? '').trim().toLowerCase() === grade && section.academicYear?.id === this.year()?.id);
+    return onePerGrade(this.sections().filter(section =>
+      !!grade && (section.grade ?? '').trim().toLowerCase() === grade && section.academicYear?.id === this.year()?.id))[0]?.id ?? '';
   });
-
-  private readonly sectionId = signal('');
-  set selectedSectionId(id: string) { this.sectionId.set(id); }
-  /** La sección elegida o, si el grado tiene una sola, esa. Vacía cuando hay que elegir. */
-  get selectedSectionId(): string {
-    const options = this.courseSections();
-    if (options.some(section => section.id === this.sectionId())) return this.sectionId();
-    return options.length === 1 ? options[0].id : '';
-  }
 
   openAssignCourseModal() {
     this.courseId.set('');
-    this.sectionId.set('');
     this.assignError.set('');
     this.assignSaving.set(false);
     this.assignState.set('loading');
@@ -227,11 +214,9 @@ export class DetalleProfesorComponent implements OnInit {
     const year = this.year();
     if (this.assignSaving() || !year) return;
     if (!this.selectedCourse()) return this.assignError.set('Elige un curso.');
-    const sectionId = this.selectedSectionId;
+    const sectionId = this.sectionId();
     if (!sectionId) {
-      return this.assignError.set(this.courseSections().length
-        ? 'Este grado tiene varias secciones. Elige una.'
-        : 'El grado de este curso no tiene secciones en el año lectivo vigente.');
+      return this.assignError.set(`Ese grado aún no tiene alumnos en ${year.name}. Elige al profesor desde el curso, en Cursos.`);
     }
     this.assignSaving.set(true);
     this.assignError.set('');
@@ -245,7 +230,10 @@ export class DetalleProfesorComponent implements OnInit {
       },
       error: err => {
         this.assignSaving.set(false);
-        this.assignError.set(serverMessage(err) || 'No se pudo asignar el curso. Vuelve a intentarlo.');
+        // El aviso del servidor habla de secciones, que el colegio no tiene.
+        this.assignError.set(err?.status === 409
+          ? 'Este profesor ya tiene ese curso.'
+          : serverMessage(err) || 'No se pudo asignar el curso. Vuelve a intentarlo.');
       },
     });
   }
@@ -261,7 +249,6 @@ function toCourse(raw: RawCourse): CourseRow {
     courseId: course?.id ?? raw.courseId ?? '',
     name: course?.name ?? 'Curso',
     grade,
-    place: [grade, section?.name].filter(Boolean).join(' '),
     year: raw.academicYear?.name ?? section?.academicYear?.name ?? '',
     students: section?._count?.enrollments ?? 0,
     isActive: raw.isActive !== false,
@@ -271,5 +258,5 @@ function toCourse(raw: RawCourse): CourseRow {
 
 function sortCourses(courses: CourseRow[]): CourseRow[] {
   return [...courses].sort((a, b) =>
-    compareGrades(a.grade, b.grade) || a.place.localeCompare(b.place, 'es') || a.name.localeCompare(b.name, 'es'));
+    compareGrades(a.grade, b.grade) || a.name.localeCompare(b.name, 'es'));
 }

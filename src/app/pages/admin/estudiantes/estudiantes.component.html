@@ -74,7 +74,7 @@
                 <tr class="group">
                   <th scope="rowgroup" colspan="3">
                     <span>
-                      {{ group.grade }} <small>{{ plural(group.rows.length, 'estudiante', 'estudiantes') }}</small>
+                      {{ group.grade | gradeName }} <small>{{ plural(group.rows.length, 'estudiante', 'estudiantes') }}</small>
                       @if (group.late) { <small>{{ group.late }} con retraso</small> }
                     </span>
                   </th>
@@ -91,7 +91,7 @@
                             <span class="note alert">Cuenta suspendida{{ row.item.suspendReason ? ': ' + row.item.suspendReason : '' }}</span>
                           }
                           @if (row.withdrawn) { <span class="note">Retirado</span> }
-                          @if (!row.enrolled && !row.withdrawn && row.item.grade) { <span class="note">Grado registrado: {{ row.item.grade }}</span> }
+                          @if (!row.enrolled && !row.withdrawn && row.item.grade) { <span class="note">Grado registrado: {{ row.item.grade | gradeName }}</span> }
                         </div>
                       </div>
                     </th>
@@ -133,7 +133,7 @@
     @if (picked.row(); as row) {
       <aside class="desk__card" aria-label="Estudiante elegido">
         <admin-record-card [heading]="fullName(row.name)" [initials]="initials(row.name)" [photo]="row.item.photo"
-                           [line]="row.enrolled ? row.grade + (row.item.section ? ' ' + row.item.section : '') : row.withdrawn ? 'Retirado de ' + row.grade : 'Sin matrícula este año'">
+                           [line]="row.enrolled ? (row.grade | gradeName) : row.withdrawn ? 'Retirado de ' + (row.grade | gradeName) : 'Sin matrícula este año'">
           <div class="card-actions">
             <a class="sml-button sml-button--compact" [routerLink]="['/admin/estudiantes', row.id]">Abrir ficha<admin-icon name="open" /></a>
             <a class="sml-button sml-button--quiet" [routerLink]="['/admin/estudiantes', row.id, 'editar']">Editar</a>

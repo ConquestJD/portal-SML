@@ -1,72 +1,39 @@
-import { Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { encodeCode128B } from '../../utils/code128';
 
+/**
+ * Código de barras Code 128. Dibuja solo las barras: quien lo usa da el tamaño y deja en blanco,
+ * a cada lado, al menos diez veces el ancho de la barra más fina (`--modules` dice cuántas entran).
+ */
 @Component({
   selector: 'app-barcode128',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (viewBox()) {
-      <svg
-        class="barcode128"
-        [attr.viewBox]="viewBox()"
-        [attr.width]="svgWidth()"
-        [attr.height]="height()"
-        role="img"
-        [attr.aria-label]="value()"
-      >
-        @for (bar of bars(); track $index) {
-          <rect [attr.x]="bar.x" y="0" [attr.width]="bar.w" [attr.height]="height()" />
-        }
-      </svg>
+    @if (bars(); as code) {
+      <svg [attr.viewBox]="'0 0 ' + code.modules + ' 1'" [style.--modules]="code.modules" preserveAspectRatio="none"
+           shape-rendering="crispEdges" role="img" [attr.aria-label]="'Código de barras ' + value()"><path [attr.d]="code.path" /></svg>
     }
   `,
-  styles: [`
-    :host { display: block; line-height: 0; }
-    .barcode128 { display: block; width: 100%; height: auto; fill: #111; }
-  `],
 })
 export class Barcode128Component {
-  value = input.required<string>();
-  height = input(44);
-  moduleWidth = input(2);
+  readonly value = input.required<string>();
 
-  private encoded = computed(() => {
-    const text = (this.value() ?? '').trim();
-    if (!text) return [];
+  protected readonly bars = computed(() => {
     try {
-      return encodeCode128B(text);
-    } catch {
-      return [];
-    }
-  });
-
-  bars = computed(() => {
-    const modules = this.encoded();
-    const mw = this.moduleWidth();
-    const quiet = 10;
-    const rects: { x: number; w: number }[] = [];
-    let x = quiet * mw;
-    let run = 0;
-    for (let i = 0; i <= modules.length; i++) {
-      if (modules[i] === 1) {
-        run += 1;
-      } else if (run) {
-        rects.push({ x: x - run * mw, w: run * mw });
-        run = 0;
+      const modules = encodeCode128B(this.value().trim());
+      if (!modules.length) return null;
+      let path = '';
+      for (let start = 0; start < modules.length; start++) {
+        if (!modules[start]) continue;
+        let end = start;
+        while (modules[end]) end++;
+        path += `M${start} 0H${end}V1H${start}z`;
+        start = end;
       }
-      x += mw;
+      return { modules: modules.length, path };
+    } catch {
+      return null;
     }
-    return rects;
-  });
-
-  svgWidth = computed(() => {
-    const n = this.encoded().length;
-    if (!n) return 0;
-    return (n + 20) * this.moduleWidth();
-  });
-
-  viewBox = computed(() => {
-    const w = this.svgWidth();
-    return w ? `0 0 ${w} ${this.height()}` : '';
   });
 }

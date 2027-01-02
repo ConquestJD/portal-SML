@@ -6,12 +6,13 @@ import { AnioAcademicoComponent } from './anio-academico.component';
 
 describe('Abrir un año académico', () => {
   const actual = { id: 'y26', name: '2026', startDate: '2026-03-01T00:00:00.000Z', endDate: '2026-12-20T00:00:00.000Z', status: 'ACTIVE' };
-  const api = { getAcademicYears: () => of([actual]), createAcademicYear: vi.fn(), updateAcademicYear: vi.fn() };
+  const api = { getAcademicYearPeriods: () => of([]), createAcademicYear: vi.fn(), updateAcademicYear: vi.fn() };
 
   function pantalla() {
     vi.clearAllMocks();
     TestBed.configureTestingModule({ imports: [AnioAcademicoComponent], providers: [provideRouter([]), { provide: AdminService, useValue: api }] });
     const fixture = TestBed.createComponent(AnioAcademicoComponent);
+    fixture.componentRef.setInput('years', [actual]);
     fixture.detectChanges();
     return fixture;
   }
@@ -25,6 +26,10 @@ describe('Abrir un año académico', () => {
     c.createNewYear();
     c.save();
     expect(c.error()).toContain('Completa');
+
+    c.formData.set({ name: '2027', startDate: '2027-03-01', endDate: '2027-02-01', status: 'UPCOMING' });
+    c.save();
+    expect(c.error()).toContain('después del inicio');
 
     c.formData.set({ name: '2027', startDate: '2027-03-01', endDate: '2027-12-20', status: 'ACTIVE' });
     c.save();
@@ -53,6 +58,6 @@ describe('Abrir un año académico', () => {
     c.update('status', 'CLOSED');
     c.save();
     expect(ask).toHaveBeenCalledWith(expect.stringContaining('sin año activo'));
-    expect(fixture.nativeElement.textContent).toContain('01/03/2026');
+    expect(fixture.nativeElement.textContent).toContain('1 de marzo al 20 de diciembre');
   });
 });

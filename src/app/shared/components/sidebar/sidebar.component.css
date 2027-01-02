@@ -10,7 +10,7 @@
   --side-text: 4rem;
   --side-move: 0.3s cubic-bezier(0.4, 0, 0.2, 1); /* igual que main-layout: página y menú van juntos */
 
-  /* Se ajustan al alto de la ventana: desde 620px caben las once opciones sin deslizar */
+  /* Se ajustan al alto de la ventana: desde 620px caben todas las opciones sin deslizar */
   --head: clamp(5.25rem, 23dvh - 3.7rem, 9.25rem);
   --row: clamp(1.8125rem, 4.5dvh, 2.5rem);
   --crest: max(2.75rem, var(--head) * 0.446);
@@ -150,11 +150,6 @@
   clip-path: inset(50%);
 }
 
-/* Lo personal se queda abajo, junto a la cuenta */
-.menu__group:last-child {
-  margin-top: auto;
-}
-
 .menu__list {
   margin: 0;
   padding: 0;
@@ -279,14 +274,102 @@
   padding: 0.625rem 0;
 }
 
+.account {
+  position: relative;
+}
+
 .account__who {
+  box-sizing: border-box;
+  width: 100%;
+  height: 3.25rem;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  height: 2.5rem;
-  margin-bottom: 0.1875rem;
-  padding-left: calc(var(--side-axis) - 1.125rem);
+  padding: 0 1rem 0 calc(var(--side-axis) - 1.125rem);
+  overflow: hidden;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.account__who:hover,
+.account__who--open {
+  background: rgb(255 255 255 / 0.07);
+}
+
+.account__who:hover .account__more,
+.account__who--open .account__more {
+  color: #fff;
+}
+
+.account__more {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-left: auto;
+  color: var(--sml-on-blue-soft);
+}
+
+.side--rail .account__more {
+  opacity: 0;
+}
+
+/* Perfil y configuración: una hoja blanca, como las del resto del portal */
+.account__menu {
+  position: absolute;
+  right: 0.625rem;
+  bottom: calc(100% - 0.375rem);
+  left: 0.625rem;
+  margin: 0;
+  padding: 0.375rem 0;
+  border-radius: var(--sml-radius);
+  background: #fff;
+  box-shadow: 0 0.75rem 2rem rgb(0 12 26 / 0.45);
+  list-style: none;
+}
+
+.account__menu[hidden] {
+  display: none;
+}
+
+/* Contraído, la hoja sale a la derecha de la columna de iconos */
+.side--rail .account__menu {
+  position: fixed;
+  right: auto;
+  bottom: 0.625rem;
+  left: calc(var(--side-rail) + 0.5rem);
+  width: 13.5rem;
+}
+
+.account__link {
+  height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 1rem;
+  color: var(--sml-blue);
+  font-size: 1rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.account__link:hover {
+  background: var(--sml-paper);
+}
+
+.account__link--here {
+  font-weight: 700;
+}
+
+.account__link--here .glyph {
+  stroke-width: 2.25;
+}
+
+.account__link:focus-visible {
+  outline: 2px solid var(--sml-blue);
+  outline-offset: -3px;
 }
 
 .account__face {
@@ -486,6 +569,7 @@
 }
 
 /* ── Teclado y movimiento ───────────────────────────────────────── */
+.account__who:focus-visible,
 .row:focus-visible {
   border-radius: 0.5rem;
   color: #fff;
