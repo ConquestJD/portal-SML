@@ -1,10 +1,11 @@
 import { Component, signal, computed, OnInit, viewChild, ElementRef, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink, ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { MessagingService } from '../../../services/messaging.service';
 import { ParentService, Child } from '../../../services/parent.service';
 import { AuthService } from '../../../services/auth.service';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 export interface PadreConvoSummary {
   id: string;
@@ -37,7 +38,7 @@ type ThreadBlock =
 @Component({
   selector: 'app-mensajeria-padre',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule],
   templateUrl: './mensajeria-padre.component.html',
   styleUrl: './mensajeria-padre.component.css',
 })
@@ -69,10 +70,6 @@ export class MensajeriaPadreComponent implements OnInit {
         c.lastMessage.toLowerCase().includes(q),
     );
   });
-
-  totalUnreadCount = computed(() =>
-    this.summaries().reduce((a, s) => a + (Number(s.unreadCount) || 0), 0),
-  );
 
   threadBlocks = computed((): ThreadBlock[] => {
     const msgs = this.activeDetail()?.messages ?? [];
@@ -229,8 +226,8 @@ export class MensajeriaPadreComponent implements OnInit {
     return d.toLocaleTimeString('es-PE', { hour: 'numeric', minute: '2-digit' });
   }
 
-  formatTimestamp(iso: string | undefined | null): string {
-    return this.formatTime(iso);
+  getInitials(name: string): string {
+    return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
   }
 
   getChildName(c: Child): string {
@@ -240,7 +237,7 @@ export class MensajeriaPadreComponent implements OnInit {
   getChildGrade(c: Child): string {
     const grade = c.grade ?? c.enrollments?.[0]?.section?.grade ?? '';
     const level = c.level ?? c.enrollments?.[0]?.section?.level ?? '';
-    return [grade, level].filter(Boolean).join(' · ');
+    return gradeWithLevel(grade, level);
   }
 
   childPhoto(c: Child): string | null {

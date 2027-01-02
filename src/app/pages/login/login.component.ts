@@ -1,16 +1,15 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../services/auth.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
-export class LoginComponent implements OnInit {
+export class LoginComponent {
   private readonly _username = signal('');
   private readonly _password = signal('');
   private readonly _rememberMe = signal(false);
@@ -31,7 +30,6 @@ export class LoginComponent implements OnInit {
 
   usernameTouched = signal(false);
   passwordTouched = signal(false);
-  isVisible = signal(false);
 
   currentYear = new Date().getFullYear();
 
@@ -58,10 +56,6 @@ export class LoginComponent implements OnInit {
   );
 
   constructor(private authService: AuthService) {}
-
-  ngOnInit() {
-    requestAnimationFrame(() => this.isVisible.set(true));
-  }
 
   togglePasswordVisibility() { this.showPassword.update(v => !v); }
   onUsernameBlur() { this.usernameTouched.set(true); }

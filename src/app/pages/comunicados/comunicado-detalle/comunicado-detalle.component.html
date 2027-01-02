@@ -1,74 +1,63 @@
-<div class="cdet">
-
-  @if (isLoading()) {
-    <div class="cdet__loading" aria-busy="true">
-      <div class="skel skel--hero"></div>
-      <div class="skel-body"><div class="skel skel--block"></div></div>
+@if (isLoading()) {
+  <div class="skel" aria-busy="true" aria-label="Cargando comunicado"></div>
+} @else if (error()) {
+  <header class="head">
+    <div class="head__text">
+      <button type="button" class="head__back" (click)="goBack()">← Comunicados</button>
+      <h1>Comunicado</h1>
     </div>
-  } @else if (error()) {
-    <div class="cdet__error" role="alert">
-      <p>{{ error() }}</p>
-      <button type="button" class="cdet__btn" (click)="goBack()">Volver</button>
+  </header>
+  <div class="prof-page__body">
+    <p class="prof-alert" role="alert">{{ error() }}</p>
+  </div>
+} @else if (comunicado(); as c) {
+  <header class="head">
+    <div class="head__text">
+      <button type="button" class="head__back" (click)="goBack()">← Comunicados</button>
+      <h1>{{ c.title }}</h1>
+      <p class="head__lead">
+        @if (isUrgent(c)) { <span class="is-urgent">Urgente</span> · }
+        {{ getAuthorName() }}, {{ c.publishedAt | date: 'd/MM/yyyy' }}
+        @if (c.recipients?.grade) { · {{ c.recipients.grade }} }
+      </p>
     </div>
-  } @else if (comunicado(); as c) {
-
-    <header class="cdet__hero">
-      <img class="cdet__hero-photo" src="/images/heroes/announcements.webp" alt="" decoding="async" />
-      <div class="cdet__hero-veil"></div>
-      <div class="cdet__hero-top">
-        <button type="button" class="cdet__back" (click)="goBack()">← Comunicados</button>
-        <span class="cdet__badge" [attr.data-urgent]="isUrgent(c) || null">
-          {{ isUrgent(c) ? 'Urgente' : typeLabel(c.type) }}
-        </span>
+    @if (!c.isRead) {
+      <div class="head__actions">
+        <button type="button" class="prof-btn prof-btn--solid" (click)="markAsRead()" [disabled]="markSubmitting()">
+          {{ markSubmitting() ? 'Guardando…' : 'Marcar leído' }}
+        </button>
       </div>
-      <div class="cdet__hero-content">
-        <p class="cdet__kicker">{{ getAuthorName() }} · {{ c.publishedAt | date: 'mediumDate' }}</p>
-        <h1 class="cdet__title">{{ c.title }}</h1>
-        <p class="cdet__brand">
-          {{ c.isRead ? 'Leído' : 'No leído' }}
-          @if (c.recipients?.grade) { · {{ c.recipients.grade }} }
-          @if (c.recipients?.section) { {{ c.recipients.section }} }
-        </p>
-      </div>
-    </header>
+    }
+  </header>
 
-    <div class="cdet__body">
-      <section class="panel">
-        <div class="panel__head">
-          <h2>Contenido</h2>
-          @if (!c.isRead) {
-            <button type="button" class="cdet__btn cdet__btn--primary" (click)="markAsRead()" [disabled]="markSubmitting()">
-              {{ markSubmitting() ? 'Guardando…' : 'Marcar leído' }}
-            </button>
+  <div class="prof-page__body">
+    <article class="letter-body" [innerHTML]="c.fullContent ?? c.content"></article>
+
+    @if (c.attachments?.length) {
+      <section class="attached" aria-labelledby="attached-title">
+        <div class="feed__head">
+          <h2 id="attached-title">Adjuntos</h2>
+          @if (c.attachments!.length > 1) {
+            <button type="button" class="prof-link" (click)="downloadAllAttachments()">Descargar todos</button>
           }
         </div>
-        <div class="panel__html" [innerHTML]="c.fullContent ?? c.content"></div>
-      </section>
-
-      @if (c.attachments?.length) {
-        <section class="panel">
-          <div class="panel__head">
-            <h2>Adjuntos</h2>
-            <button type="button" class="cdet__btn" (click)="downloadAllAttachments()">Descargar todos</button>
-          </div>
-          @if (downloadError()) {
-            <p class="file-error" role="alert">{{ downloadError() }}</p>
+        @if (downloadError()) {
+          <p class="prof-alert" role="alert">{{ downloadError() }}</p>
+        }
+        <ul class="feed__list">
+          @for (attachment of c.attachments; track attachment.id) {
+            <li class="feed-row">
+              <span class="feed-row__body">
+                <span>{{ attachment.name }}</span>
+                @if (formatAttachmentSize(attachment.size); as size) {
+                  <span class="feed-row__meta">{{ size }}</span>
+                }
+              </span>
+              <button type="button" class="prof-link" (click)="downloadAttachmentFile(attachment)">Descargar</button>
+            </li>
           }
-          <ul class="file-list">
-            @for (attachment of c.attachments; track attachment.id) {
-              <li>
-                <span class="file-list__name">
-                  {{ attachment.name }}
-                  @if (formatAttachmentSize(attachment.size); as sz) {
-                    <em>{{ sz }}</em>
-                  }
-                </span>
-                <button type="button" class="file-list__btn" (click)="downloadAttachmentFile(attachment)">Descargar</button>
-              </li>
-            }
-          </ul>
-        </section>
-      }
-    </div>
-  }
-</div>
+        </ul>
+      </section>
+    }
+  </div>
+}

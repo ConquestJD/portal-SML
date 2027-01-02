@@ -9,6 +9,7 @@ import {
   TeacherService,
   filterTeacherRosterByCourseGrade,
 } from '../../../services/teacher.service';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 interface ExamStudent {
   id: string;
@@ -121,10 +122,6 @@ export class CalificarExamenComponent implements OnInit {
     return this.parseScore(raw, exam.maxScore) == null;
   }
 
-  isGraded(studentId: string): boolean {
-    return this.scoreOf(studentId) != null;
-  }
-
   studentInitials(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return '·';
@@ -214,7 +211,7 @@ export class CalificarExamenComponent implements OnInit {
         const name = course.course?.name ?? '';
         const grade = (course.course?.grade ?? '').trim();
         const level = (course.course?.level ?? '').trim();
-        this.courseLabel.set([name, [grade, level].filter(Boolean).join(' · ')].filter(Boolean).join(' · '));
+        this.courseLabel.set([name, gradeWithLevel(grade, level)].filter(Boolean).join(' · '));
         this.teacherService.getStudentsInCourse(cId, {
           ...(grade ? { grade } : {}),
           ...(level ? { level } : {}),

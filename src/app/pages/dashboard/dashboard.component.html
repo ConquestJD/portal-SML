@@ -1,152 +1,136 @@
-<div class="stu-dash">
-
-  @if (loading()) {
-    <div class="stu-dash__loading" aria-busy="true">
-      <div class="skel skel--hero"></div>
-      <div class="skel-row">
-        <div class="skel skel--tile"></div>
-        <div class="skel skel--tile"></div>
-        <div class="skel skel--tile"></div>
-        <div class="skel skel--tile"></div>
-      </div>
-    </div>
-  } @else if (error()) {
-    <div class="stu-dash__error" role="alert">
+@if (loading()) {
+  <div class="skel" aria-busy="true" aria-label="Cargando tu inicio"></div>
+} @else if (error()) {
+  <div class="prof-page__body">
+    <div class="prof-alert" role="alert">
       <p>{{ error() }}</p>
-      <button type="button" class="stu-dash__retry" (click)="reload()">Reintentar</button>
+      <button type="button" class="prof-btn prof-btn--solid" (click)="reload()">Reintentar</button>
     </div>
-  } @else {
+  </div>
+} @else {
+  <header class="head head--photo">
+    <div class="head__text">
+      <h1>{{ greeting() }}, {{ firstName() }}</h1>
+      @if (grade()) {
+        <p class="head__lead">{{ grade() }}@if (currentPeriod()) {, año {{ currentPeriod() }}}</p>
+      }
+    </div>
+    <div class="head__photo"><img src="/images/fondo.webp" alt="Fachada del colegio" decoding="async" /></div>
+  </header>
 
-    <header class="stu-dash__hero">
-      <img class="stu-dash__hero-photo" src="/images/fondo.webp" alt="" decoding="async" />
-      <div class="stu-dash__hero-veil"></div>
-      <div class="stu-dash__hero-content">
-        <img src="/only-logo.png" alt="" class="stu-dash__crest" />
-        <div>
-          <h1 class="stu-dash__title">{{ greeting() }}, {{ firstName() }}</h1>
-          <p class="stu-dash__brand">
-            @if (grade()) {
-              {{ grade() }}@if (currentPeriod()) { · {{ currentPeriod() }} }
-            } @else {
-              Santa María Laura
-            }
-          </p>
-        </div>
+  <div class="prof-page__body">
+    @if (hasAttention()) {
+      <section class="pulse" aria-label="Avisos sin leer">
+        @if (heroBanner(); as banner) {
+          <a [routerLink]="banner.link" class="pulse__item">
+            <span class="pulse__n">Urgente</span>
+            <span class="pulse__l">{{ banner.title }}</span>
+          </a>
+        }
+        @if (newCommunications() > 0) {
+          <a routerLink="/comunicados" class="pulse__item pulse__item--calm">
+            <span class="pulse__n">{{ newCommunications() }}</span>
+            <span class="pulse__l">{{ newCommunications() === 1 ? 'comunicado sin leer' : 'comunicados sin leer' }}</span>
+          </a>
+        }
+        @for (alert of alerts(); track $index) {
+          <a [routerLink]="alert.link" class="pulse__item">
+            <span class="pulse__l">{{ alert.message }}</span>
+          </a>
+        }
+      </section>
+    }
+
+    <section class="metrics" aria-label="Cómo vas">
+      <div class="metric" [class.metric--alert]="pendingTasks() > 0">
+        <span class="metric__n">{{ pendingTasks() }}</span>
+        <span class="metric__l">{{ pendingTasks() === 1 ? 'Tarea por entregar' : 'Tareas por entregar' }}</span>
       </div>
-    </header>
+      <div class="metric">
+        <span class="metric__n">{{ averageGrade() }}</span>
+        <span class="metric__l">Promedio</span>
+      </div>
+      <div class="metric">
+        <span class="metric__n">{{ attendancePercentage === null ? '—' : attendancePercentage + '%' }}</span>
+        <span class="metric__l">Asistencia</span>
+      </div>
+    </section>
 
-    <div class="stu-dash__body">
+    <div class="home">
+      <section class="feed" aria-labelledby="courses-title">
+        <div class="feed__head">
+          <h2 id="courses-title">Tus cursos</h2>
+        </div>
 
-      <section class="metrics" aria-label="Resumen académico">
-        <a routerLink="/cursos" class="metric">
-          <span class="metric__n">{{ averageGrade() }}</span>
-          <span class="metric__l">Promedio</span>
-        </a>
-        <a routerLink="/cursos" class="metric">
-          <span class="metric__n">{{ pendingTasks() }}</span>
-          <span class="metric__l">Tareas</span>
-        </a>
-        <a routerLink="/cursos" class="metric">
-          <span class="metric__n">{{ attendancePercentage }}%</span>
-          <span class="metric__l">Asistencia</span>
-        </a>
-        <a routerLink="/cursos" class="metric">
-          <span class="metric__n">{{ upcomingEvaluationsCount() }}</span>
-          <span class="metric__l">Evaluaciones</span>
-        </a>
+        @if (enrolledCourses().length === 0) {
+          <p class="feed__empty">Aún no tienes cursos. Cuando te matriculen aparecerán aquí.</p>
+        } @else {
+          <ul class="feed__list">
+            @for (c of enrolledCourses(); track c.id) {
+              <li>
+                <a [routerLink]="['/cursos', c.id]" class="feed-row">
+                  <img class="thumb" [src]="coverUrl(c)" alt="" loading="lazy" />
+                  <span class="feed-row__body">
+                    <span class="feed-row__title">{{ courseName(c) }}</span>
+                    @if (c.teacherName) {
+                      <span class="feed-row__meta">{{ c.teacherName }}</span>
+                    }
+                  </span>
+                  <span class="feed-row__side">
+                    @if (c.averageScore != null) {
+                      <strong>{{ c.averageScore }}</strong>
+                    }
+                    @if ((c.pendingTasksCount ?? 0) > 0) {
+                      <span class="is-alert">{{ c.pendingTasksCount }} {{ c.pendingTasksCount === 1 ? 'tarea' : 'tareas' }}</span>
+                    }
+                  </span>
+                </a>
+              </li>
+            }
+          </ul>
+        }
       </section>
 
-      @if (hasAttention()) {
-        <section class="pulse" aria-label="Pendientes">
-          @if (heroBanner(); as banner) {
-            <a [routerLink]="banner.link" class="pulse__item pulse__item--wide">
-              <span class="pulse__n">!</span>
-              <span class="pulse__l">{{ banner.title }}</span>
-            </a>
-          }
-          @if (pendingTasks() > 0 && !heroBanner()) {
-            <a routerLink="/cursos" class="pulse__item">
-              <span class="pulse__n">{{ pendingTasks() }}</span>
-              <span class="pulse__l">Tareas pendientes</span>
-            </a>
-          }
-          @if (newCommunications() > 0) {
-            <a routerLink="/comunicados" class="pulse__item">
-              <span class="pulse__n">{{ newCommunications() }}</span>
-              <span class="pulse__l">Comunicados nuevos</span>
-            </a>
-          }
-          @for (alert of alerts(); track $index) {
-            <a [routerLink]="alert.link" class="pulse__item">
-              <span class="pulse__n">!</span>
-              <span class="pulse__l">{{ alert.message }}</span>
-            </a>
-          }
-        </section>
-      }
-
-      <div class="stu-dash__split">
-        <section class="feed" aria-labelledby="courses-title">
+      <div class="home__side">
+        <section class="feed" aria-labelledby="eval-title">
           <div class="feed__head">
-            <h2 id="courses-title">Tus cursos</h2>
-            @if (enrolledCourses().length > 0) {
-              <a routerLink="/cursos">Ver todos</a>
-            }
+            <h2 id="eval-title">Próximas entregas</h2>
           </div>
-
-          @if (enrolledCourses().length === 0) {
-            <p class="feed__empty">Sin cursos activos aún</p>
+          @if (upcomingEvaluationsList().length === 0) {
+            <p class="feed__empty">No tienes entregas próximas.</p>
           } @else {
-            <ul class="course-list">
-              @for (c of enrolledCourses(); track c.id) {
-                <li>
-                  <a [routerLink]="['/cursos', c.id]" class="course-row">
-                    <span class="course-row__mark">{{ courseInitial(c) }}</span>
-                    <span class="course-row__body">
-                      <span class="course-row__name">{{ c.name ?? c.course?.name ?? 'Curso' }}</span>
-                      @if (c.teacherName) {
-                        <span class="course-row__meta">{{ c.teacherName }}</span>
-                      }
-                    </span>
-                    <span class="course-row__side">
-                      @if (c.pendingTasksCount != null && c.pendingTasksCount > 0) {
-                        <span class="course-row__badge">{{ c.pendingTasksCount }} pend.</span>
-                      }
-                      @if (c.averageScore != null) {
-                        <span class="course-row__score">{{ c.averageScore }}</span>
-                      }
-                    </span>
-                  </a>
+            <ul class="feed__list">
+              @for (ev of upcomingEvaluationsList().slice(0, 5); track $index) {
+                <li class="feed-row">
+                  <span class="feed-row__body">
+                    <span class="feed-row__title">{{ ev.title }}</span>
+                    <span class="feed-row__meta">{{ ev.course }}</span>
+                  </span>
+                  <time>{{ ev.date }}</time>
                 </li>
               }
             </ul>
           }
         </section>
 
-        <nav class="shortcuts" aria-label="Accesos">
-          @for (s of shortcuts; track s.link) {
-            <a [routerLink]="s.link">{{ s.label }}</a>
-          }
-        </nav>
-      </div>
-
-      <div class="stu-dash__split stu-dash__split--lower">
         <section class="feed" aria-labelledby="ann-title">
           <div class="feed__head">
             <h2 id="ann-title">Comunicados</h2>
-            <a routerLink="/comunicados">Ver todos</a>
+            <a routerLink="/comunicados" class="prof-link">Ver todos</a>
           </div>
           @if (recentAnnouncements().length === 0) {
-            <p class="feed__empty">Sin comunicados aún</p>
+            <p class="feed__empty">No hay comunicados.</p>
           } @else {
             <ul class="feed__list">
               @for (item of recentAnnouncements().slice(0, 5); track $index) {
                 @if (previewAnnouncement(item); as ann) {
                   <li>
-                    <a [routerLink]="['/comunicados', ann.id]" class="feed__link">
-                      <span class="feed__title">{{ ann.title }}</span>
+                    <a [routerLink]="['/comunicados', ann.id]" class="feed-row">
+                      <span class="feed-row__body">
+                        <span class="feed-row__title">{{ ann.title }}</span>
+                      </span>
                       @if (ann.dateIso) {
-                        <time>{{ formatDate(ann.dateIso) }}</time>
+                        <time [attr.datetime]="ann.dateIso">{{ formatDate(ann.dateIso) }}</time>
                       }
                     </a>
                   </li>
@@ -155,26 +139,7 @@
             </ul>
           }
         </section>
-
-        <section class="feed feed--side" aria-labelledby="eval-title">
-          <div class="feed__head">
-            <h2 id="eval-title">Próximas entregas</h2>
-            <a routerLink="/cursos">Ver todas</a>
-          </div>
-          @if (upcomingEvaluationsList().length === 0) {
-            <p class="feed__empty">Sin entregas próximas</p>
-          } @else {
-            <ul class="feed__list">
-              @for (ev of upcomingEvaluationsList().slice(0, 5); track $index) {
-                <li>
-                  <span class="feed__title">{{ ev.title }}</span>
-                  <time>{{ ev.date }}</time>
-                </li>
-              }
-            </ul>
-          }
-        </section>
       </div>
     </div>
-  }
-</div>
+  </div>
+}

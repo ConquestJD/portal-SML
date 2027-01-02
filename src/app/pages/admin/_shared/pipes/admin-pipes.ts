@@ -4,6 +4,15 @@ import {
   userStatusBadgeClass, paymentStatusBadgeClass,
   roleLabel, relationshipLabel, levelLabel, RoleKind,
 } from '../models/role.model';
+import { gradeName } from '../format';
+
+/** "Inicial 3 años", "1ro Primaria" */
+@Pipe({ name: 'gradeName', standalone: true })
+export class GradeNamePipe implements PipeTransform {
+  transform(grade: string | null | undefined): string {
+    return gradeName(grade);
+  }
+}
 
 type StatusKind = 'user' | 'payment' | 'enrollment';
 

@@ -1,205 +1,135 @@
-<div class="padre-page">
+<header class="head">
+  <div class="head__text">
+    <h1>Mensajería</h1>
+    <p class="head__lead">Escríbete con los profesores de tus hijos.</p>
+  </div>
+</header>
 
-  <header class="padre-page__hero">
-    <img class="padre-page__hero-photo" src="/images/heroes/messages.webp" alt="" decoding="async" />
-    <div class="padre-page__hero-veil"></div>
-    <div class="padre-page__hero-content">
-      <img src="/only-logo.png" alt="" class="padre-page__crest" />
-      <div>
-        <h1 class="padre-page__title">Mensajería</h1>
-        <p class="padre-page__brand">Santa María Laura</p>
-      </div>
-    </div>
-  </header>
+<div class="padre-page__body">
+  @if (error()) {
+    <p class="padre-alert" role="alert">{{ error() }}</p>
+  }
 
-  <div class="padre-page__body">
-
-    <p class="body-nav">
-      <a routerLink="/padre/dashboard" class="padre-link">← Inicio</a>
-    </p>
-
-    @if (error()) {
-      <p class="padre-alert" role="alert">{{ error() }}</p>
-    }
-
-    @if (children().length > 1) {
-      <nav class="child-picker" aria-label="Seleccionar hijo">
-        @for (child of children(); track child.id) {
-          <button
-            type="button"
-            class="child-picker__btn"
-            [class.active]="selectedChildId() === child.id"
-            (click)="selectChild(child.id)"
-          >
-            @if (childPhoto(child); as photo) {
-              <img [src]="photo" [alt]="getChildName(child)" class="child-picker__photo" />
-            }
-            <span>
-              <span class="child-picker__name">{{ getChildName(child) }}</span>
-              <span class="child-picker__meta">{{ getChildGrade(child) }}</span>
-            </span>
-          </button>
-        }
-      </nav>
-    }
-
-    @if (children().length === 0 && !isLoading()) {
-      <p class="feed__empty">No hay estudiantes vinculados a tu cuenta.</p>
-    } @else if (children().length) {
-
-      <section class="metrics metrics--3" aria-label="Resumen de correspondencia">
-        <div class="metric">
-          <span class="metric__n">{{ isLoading() ? '…' : summaries().length }}</span>
-          <span class="metric__l">Conversaciones</span>
-        </div>
-        <div class="metric" [class.metric--alert]="totalUnreadCount() > 0">
-          <span class="metric__n">{{ isLoading() ? '…' : totalUnreadCount() }}</span>
-          <span class="metric__l">Sin leer</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n metric__n--sm">
-            @if (selectedChild(); as ch) {
-              {{ getChildGrade(ch) || '—' }}
-            } @else {
-              —
-            }
+  @if (children().length > 1) {
+    <nav class="child-picker" aria-label="Elegir hijo">
+      @for (child of children(); track child.id) {
+        <button type="button" class="child-picker__btn" [class.active]="selectedChildId() === child.id" [attr.aria-pressed]="selectedChildId() === child.id" (click)="selectChild(child.id)">
+          @if (childPhoto(child); as photo) {
+            <img [src]="photo" alt="" class="child-picker__avatar" />
+          } @else {
+            <span class="child-picker__avatar" aria-hidden="true">{{ getInitials(getChildName(child)) }}</span>
+          }
+          <span>
+            <span class="child-picker__name">{{ getChildName(child) }}</span>
+            <span class="child-picker__meta">{{ getChildGrade(child) }}</span>
           </span>
-          <span class="metric__l">Grado</span>
-        </div>
+        </button>
+      }
+    </nav>
+  }
+
+  @if (isLoading()) {
+    <p class="feed__empty" role="status">Cargando mensajes…</p>
+  } @else if (children().length === 0) {
+    <p class="feed__empty">No hay estudiantes vinculados a tu cuenta.</p>
+  } @else {
+    <div class="desk" [class.is-open]="!!activeDetail()">
+      <section class="inbox" aria-label="Conversaciones">
+        <label class="inbox__search">
+          <span class="visually-hidden">Buscar conversación</span>
+          <input type="search" [ngModel]="convoQuery()" (ngModelChange)="convoQuery.set($event)" placeholder="Profesor, curso o mensaje" />
+        </label>
+        @if (filteredConversations().length === 0) {
+          <p class="inbox__empty">{{ convoQuery() ? 'No hay conversaciones con esa búsqueda.' : 'Aún no hay mensajes. Para escribir a un profesor, abre el curso y pulsa “Enviar mensaje”.' }}</p>
+        } @else {
+          <ul class="inbox__list">
+            @for (conv of filteredConversations(); track conv.id) {
+              <li>
+                <button
+                  type="button"
+                  class="letter"
+                  [class.is-on]="activeDetail()?.id === conv.id"
+                  [class.is-new]="conv.unreadCount > 0"
+                  [attr.aria-current]="activeDetail()?.id === conv.id || null"
+                  (click)="selectConversation(conv)"
+                >
+                  @if (conv.participantAvatar) {
+                    <img [src]="conv.participantAvatar" alt="" class="face" />
+                  } @else {
+                    <span class="face" aria-hidden="true">{{ getInitials(conv.participantName) }}</span>
+                  }
+                  <span class="letter__body">
+                    <span class="letter__row">
+                      <span class="letter__name">{{ conv.participantName }}</span>
+                      <time class="letter__when">{{ formatTime(conv.lastMessageTime) }}</time>
+                    </span>
+                    @if (conv.participantTitle) {
+                      <span class="letter__about">{{ conv.participantTitle }}</span>
+                    }
+                    <span class="letter__row">
+                      <span class="letter__text">{{ conv.lastMessage || 'Sin mensajes' }}</span>
+                      @if (conv.unreadCount > 0) {
+                        <span class="letter__new">{{ conv.unreadCount }} sin leer</span>
+                      }
+                    </span>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
       </section>
 
-      @if (isLoading()) {
-        <p class="feed__empty">Cargando correspondencia…</p>
-      } @else {
-        <div class="desk" [class.is-open]="!!activeDetail()">
-          <aside class="inbox">
-            <header class="inbox__head">
-              <div>
-                <p class="inbox__kicker">Correspondencia</p>
-                <h2>Docentes</h2>
-              </div>
-              <span>{{ filteredConversations().length }}</span>
-            </header>
-            <label class="inbox__search">
-              <span class="visually-hidden">Buscar conversación</span>
-              <input
-                type="search"
-                [ngModel]="convoQuery()"
-                (ngModelChange)="convoQuery.set($event)"
-                placeholder="Buscar por docente, curso o mensaje…"
-              />
-            </label>
-            @if (filteredConversations().length === 0) {
-              <p class="inbox__empty">
-                @if (convoQuery()) {
-                  No hay coincidencias.
-                } @else if (selectedChild(); as ch) {
-                  Aún no hay mensajes con docentes para {{ getChildName(ch) }}. Puedes escribir desde el curso del hijo.
-                } @else {
-                  No hay conversaciones.
-                }
-              </p>
+      <section class="thread" aria-label="Conversación abierta">
+        @if (activeDetail(); as d) {
+          <header class="thread__head">
+            <button type="button" class="thread__back" aria-label="Volver a las conversaciones" (click)="closeConversation()">←</button>
+            @if (d.participantAvatar) {
+              <img [src]="d.participantAvatar" alt="" class="face" />
             } @else {
-              <ul class="inbox__list">
-                @for (conv of filteredConversations(); track conv.id) {
-                  <li>
-                    <button
-                      type="button"
-                      class="letter"
-                      [class.has-photo]="!!conv.participantAvatar"
-                      [class.is-on]="activeDetail()?.id === conv.id"
-                      [class.is-new]="conv.unreadCount > 0"
-                      (click)="selectConversation(conv)"
-                    >
-                      @if (conv.participantAvatar) {
-                        <img [src]="conv.participantAvatar" [alt]="conv.participantName" class="letter__photo" />
-                      }
-                      <span class="letter__body">
-                        <span class="letter__row">
-                          <span class="letter__name">{{ conv.participantName }}</span>
-                          <time class="letter__when">{{ formatTime(conv.lastMessageTime) }}</time>
-                        </span>
-                        @if (conv.participantTitle) {
-                          <span class="letter__course">{{ conv.participantTitle }}</span>
-                        }
-                        <span class="letter__preview">
-                          <span class="letter__text">{{ conv.lastMessage || 'Sin mensajes aún' }}</span>
-                          @if (conv.unreadCount > 0) {
-                            <span class="letter__badge">{{ conv.unreadCount }}</span>
-                          }
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                }
-              </ul>
+              <span class="face" aria-hidden="true">{{ getInitials(d.participantName) }}</span>
             }
-          </aside>
+            <div class="thread__who">
+              <h2>{{ d.participantName }}</h2>
+              @if (d.participantTitle) {
+                <p>{{ d.participantTitle }}</p>
+              }
+            </div>
+          </header>
 
-          <section class="thread">
-            @if (activeDetail(); as d) {
-              <header class="thread__head">
-                <button type="button" class="thread__back" (click)="closeConversation()">← Correspondencia</button>
-                @if (d.participantAvatar) {
-                  <img [src]="d.participantAvatar" [alt]="d.participantName" class="thread__photo" />
-                }
-                <div class="thread__who">
-                  <h2>{{ d.participantName }}</h2>
-                  @if (d.participantTitle) {
-                    <p>{{ d.participantTitle }}</p>
-                  }
-                </div>
-              </header>
-
-              <div class="thread__scroll" #threadEl>
-                @for (block of threadBlocks(); track block.id) {
-                  @if (block.type === 'day') {
-                    <p class="thread__day">{{ block.label }}</p>
-                  } @else {
-                    <article class="bubble" [class.is-mine]="block.message.mine">
-                      <div class="bubble__card">
-                        <div class="bubble__meta">
-                          <span>{{ block.message.mine ? 'Tú' : d.participantName }}</span>
-                          <time [attr.datetime]="block.message.timestamp">{{ formatMessageDate(block.message.timestamp) }}</time>
-                        </div>
-                        <p class="bubble__text">{{ block.message.content }}</p>
-                      </div>
-                    </article>
-                  }
-                }
-              </div>
-
-              <form (ngSubmit)="sendMessage()" class="composer">
-                <label class="visually-hidden" for="padre-msg">Mensaje</label>
-                <textarea
-                  id="padre-msg"
-                  class="composer__input"
-                  name="padreDraft"
-                  [(ngModel)]="draftMessage"
-                  placeholder="Escribe un mensaje…"
-                  rows="2"
-                  (keydown)="onEnterKey($event)"
-                ></textarea>
-                <button
-                  type="submit"
-                  class="padre-btn padre-btn--solid"
-                  [disabled]="isSending() || draftMessage.trim() === ''"
-                >
-                  @if (isSending()) { Enviando… } @else { Enviar }
-                </button>
-              </form>
-            } @else {
-              <div class="thread__idle">
-                <p class="thread__idle-kicker">Correspondencia</p>
-                <p class="thread__idle-title">Elige una conversación</p>
-                <p class="thread__idle-copy">
-                  Los mensajes con los docentes del hijo se leen aquí, como un boletín de ida y vuelta.
-                </p>
-              </div>
+          <div class="thread__scroll" #threadEl tabindex="0" role="log" aria-label="Mensajes">
+            @for (block of threadBlocks(); track block.id) {
+              @if (block.type === 'day') {
+                <p class="thread__day">{{ block.label }}</p>
+              } @else {
+                <article class="bubble" [class.is-mine]="block.message.mine">
+                  <span class="visually-hidden">{{ block.message.mine ? 'Tú' : d.participantName }}:</span>
+                  <p class="bubble__text">{{ block.message.content }}</p>
+                  <time [attr.datetime]="block.message.timestamp">{{ formatMessageDate(block.message.timestamp) }}</time>
+                </article>
+              }
             }
-          </section>
-        </div>
-      }
-    }
-  </div>
+          </div>
+
+          <form (ngSubmit)="sendMessage()" class="composer">
+            <label class="visually-hidden" for="padre-msg">Mensaje</label>
+            <textarea
+              id="padre-msg"
+              class="composer__input"
+              name="padreDraft"
+              [(ngModel)]="draftMessage"
+              placeholder="Escribe un mensaje"
+              rows="1"
+              (keydown)="onEnterKey($event)"
+            ></textarea>
+            <button type="submit" class="padre-btn padre-btn--solid" [disabled]="isSending() || draftMessage.trim() === ''">
+              {{ isSending() ? 'Enviando…' : 'Enviar' }}
+            </button>
+          </form>
+        } @else {
+          <p class="thread__idle">Elige una conversación para leerla.</p>
+        }
+      </section>
+    </div>
+  }
 </div>

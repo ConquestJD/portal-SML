@@ -1,4 +1,4 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
+import { Component, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { StudentService } from '../../services/student.service';
@@ -23,9 +23,6 @@ export class ConfiguracionComponent implements OnInit {
   changePasswordForm = signal({ currentPassword: '', newPassword: '', confirmPassword: '' });
   passwordError = signal('');
   passwordSuccess = signal('');
-
-  accountEmail = computed(() => this.authService.user()?.email ?? '—');
-  accountName = computed(() => this.authService.user()?.name ?? '—');
 
   constructor(
     private studentService: StudentService,

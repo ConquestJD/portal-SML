@@ -8,6 +8,7 @@ import {
   StudentCourse,
   StudentService,
 } from '../../services/student.service';
+import { gradeWithLevel } from '../../shared/utils/grade-label';
 
 type StreamFilter = 'todos' | 'calificaciones' | 'aula';
 
@@ -109,7 +110,7 @@ export class ActividadComponent implements OnInit {
     const name = c.course?.name ?? c.name ?? 'Curso';
     const grade = (c.course?.grade ?? '').trim();
     const level = (c.course?.level ?? '').trim();
-    const meta = [grade, level].filter(Boolean).join(' · ');
+    const meta = gradeWithLevel(grade, level);
     return meta ? `${name} · ${meta}` : name;
   }
 

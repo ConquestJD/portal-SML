@@ -1,0 +1,24 @@
+@import './people-parts.css';
+
+:host {
+  --pad: var(--sml-gutter);
+
+  display: block;
+  min-height: 100dvh;
+  margin: calc(-1 * var(--spacing-xl, 2rem));
+  background: var(--sml-paper);
+  color: var(--sml-ink);
+  font: 400 1rem/1.5 var(--sml-font);
+}
+
+@media (max-width: 1023px) {
+  :host {
+    margin-inline: calc(-1 * var(--spacing-lg, 1.5rem));
+  }
+}
+
+@media (max-width: 767px) {
+  :host {
+    margin-inline: calc(-1 * var(--spacing-md, 1rem));
+  }
+}

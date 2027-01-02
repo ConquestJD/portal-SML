@@ -1,0 +1,123 @@
+@import '../_shared/people-parts.css';
+
+:host {
+  display: block;
+}
+
+.when {
+  color: var(--sml-ink);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+/* A la izquierda se escribe; a la derecha se ve qué cambia */
+.change {
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+  gap: 2rem 3.5rem;
+  padding: 1.75rem;
+}
+
+.change form {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.change .sml-button {
+  justify-self: start;
+}
+
+.money > span {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  translate: 0 -50%;
+  color: var(--sml-ink-soft);
+  font-size: 1.375rem;
+}
+
+.money .sml-input {
+  height: 3.75rem;
+  padding-left: 3.25rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* El sitio de la diferencia está siempre: el botón no salta al escribir */
+.hint {
+  min-height: 1.5em;
+}
+
+.effects h3 {
+  margin-bottom: 0.25rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.effects dl > div {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: 0.25rem 1.5rem;
+  padding: 1rem 0;
+}
+
+.effects dl > div + div {
+  border-top: 1px solid var(--sml-line);
+}
+
+.effects dl > div:last-child {
+  padding-bottom: 0;
+}
+
+.effects dt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.effects dt admin-icon {
+  margin-top: 0.125rem;
+  color: var(--sml-blue-crest);
+}
+
+.effects dd b {
+  display: block;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.effects dd > span {
+  color: var(--sml-ink-soft);
+}
+
+.effects .moves strong {
+  color: var(--sml-blue);
+  font-weight: 600;
+}
+
+@container page (max-width: 58rem) {
+  .change {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .change form {
+    max-width: 24rem;
+  }
+}
+
+@container page (max-width: 46rem) {
+  .change {
+    padding: 1.375rem 1.125rem 1.5rem;
+  }
+
+  .effects dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .effects dd {
+    padding-left: 2rem;
+  }
+}

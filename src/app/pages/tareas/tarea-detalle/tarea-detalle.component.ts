@@ -5,13 +5,14 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { StudentService, StudentTask } from '../../../services/student.service';
 import { pickLocalFiles } from '../../profesor/_utils/pick-local-files';
+import { DialogFocusDirective } from '../../../shared/directives/dialog-focus.directive';
 
 type TaskUiStatus = 'pendiente' | 'vencida' | 'en-revision' | 'calificada';
 
 @Component({
   selector: 'app-tarea-detalle',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DialogFocusDirective],
   templateUrl: './tarea-detalle.component.html',
   styleUrl: './tarea-detalle.component.css',
 })
@@ -78,44 +79,18 @@ export class TareaDetalleComponent implements OnInit {
     void this.router.navigate(['/cursos']);
   }
 
-  formatDue(d?: string): string {
-    if (!d) return '—';
-    const x = new Date(d);
-    return Number.isNaN(x.getTime()) ? d : x.toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
-  }
-
-  formatDueShort(d?: string): string {
-    if (!d) return '—';
-    const x = new Date(d);
-    return Number.isNaN(x.getTime())
-      ? d
-      : x.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
-  }
-
   formatDueFull(d?: string): string {
     if (!d) return 'Sin fecha límite';
     const x = new Date(d);
     if (Number.isNaN(x.getTime())) return d;
-    return x.toLocaleString('es-PE', {
+    const text = x.toLocaleString('es-PE', {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
       hour: 'numeric',
       minute: '2-digit',
     });
-  }
-
-  dueDay(d?: string): string {
-    if (!d) return '—';
-    const x = new Date(d);
-    return Number.isNaN(x.getTime()) ? '—' : String(x.getDate());
-  }
-
-  dueMonth(d?: string): string {
-    if (!d) return '';
-    const x = new Date(d);
-    if (Number.isNaN(x.getTime())) return '';
-    return x.toLocaleDateString('es-PE', { month: 'short' }).replace('.', '');
+    return text.charAt(0).toUpperCase() + text.slice(1);
   }
 
   dueRelative(): string {
@@ -143,14 +118,6 @@ export class TareaDetalleComponent implements OnInit {
     if (d === 'ambos') return 'Archivo y texto';
     if (d === 'clase') return 'En clase';
     return 'Archivo';
-  }
-
-  scorePct(): string {
-    const t = this.task();
-    const sc = t?.submission?.score;
-    const max = t?.maxScore ?? 20;
-    if (sc == null || !Number.isFinite(Number(sc)) || max <= 0) return '';
-    return `${Math.round((Number(sc) / max) * 1000) / 10}%`;
   }
 
   scoreTone(): 'high' | 'mid' | 'low' | '' {
@@ -191,14 +158,6 @@ export class TareaDetalleComponent implements OnInit {
     if (this.submitted(t)) return 'en-revision';
     if (this.isOverdue(t)) return 'vencida';
     return 'pendiente';
-  }
-
-  taskUiStatusLabel(): string {
-    const u = this.taskUiStatus();
-    if (u === 'calificada') return 'Calificada';
-    if (u === 'en-revision') return 'Entregada';
-    if (u === 'vencida') return 'Vencida';
-    return 'Pendiente';
   }
 
   deliveryType(): 'archivo' | 'texto' | 'ambos' | 'clase' {

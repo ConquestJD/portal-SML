@@ -1,31 +1,28 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
+import { Component, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { ParentService, Child } from '../../../services/parent.service';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 export interface ChildProfileVm {
   name: string;
+  initials: string;
   gradeLine: string;
   code: string;
   status: string;
   academicYear: string;
-  enrollmentDate: string | Date | null;
   photo?: string;
-  email?: string;
   birthDate?: string;
-  gender?: string;
   address?: string;
   bloodType?: string;
   medicalNotes?: string;
   academicSummary: {
     overallAverage: number | null;
-    completedTasks: number;
-    totalTasks: number;
     pendingTasks: number;
-    attendancePercentage: number;
-    totalCourses: number;
+    /** Sin clases registradas todavía no hay porcentaje: no es lo mismo que 0 %. */
+    attendancePercentage: number | null;
     totalAbsences: number;
     totalLates: number;
   };
@@ -44,11 +41,7 @@ export class PerfilHijoComponent implements OnInit {
   error = signal('');
   selectedChildId = signal('');
   children = signal<Child[]>([]);
-  childDetail = signal<Child | null>(null);
   childProfile = signal<ChildProfileVm | null>(null);
-  activeTab = signal<'resumen' | 'academico'>('resumen');
-
-  selectedChild = computed(() => this.children().find((c) => c.id === this.selectedChildId()) ?? null);
 
   constructor(private parentService: ParentService) {}
 
@@ -70,10 +63,6 @@ export class PerfilHijoComponent implements OnInit {
     });
   }
 
-  setTab(tab: 'resumen' | 'academico') {
-    this.activeTab.set(tab);
-  }
-
   selectChild(childId: string) {
     this.selectedChildId.set(childId);
     this.loadChild(childId);
@@ -90,7 +79,6 @@ export class PerfilHijoComponent implements OnInit {
       courses: this.parentService.getChildCourses(childId).pipe(catchError(() => of([]))),
     }).subscribe({
       next: ({ detail, tasks, grades, attendance, courses }) => {
-        this.childDetail.set(detail);
         const taskArr = Array.isArray(tasks) ? tasks : [];
         const gradeArr = Array.isArray(grades) ? grades : [];
         const attArr = Array.isArray(attendance) ? attendance : [];
@@ -131,7 +119,7 @@ export class PerfilHijoComponent implements OnInit {
     const totalLates = att.filter((a) => String(a.status ?? '').toUpperCase() === 'LATE').length;
     const totalRecords = att.length;
     const attended = att.filter((a) => String(a.status ?? '').toUpperCase() !== 'ABSENT').length;
-    const attendancePercentage = totalRecords > 0 ? Math.round((attended / totalRecords) * 100) : 0;
+    const attendancePercentage = totalRecords > 0 ? Math.round((attended / totalRecords) * 100) : null;
 
     const courseRows = (Array.isArray(courses) ? courses : []).map((row) => {
       const a = row as Record<string, unknown>;
@@ -145,7 +133,6 @@ export class PerfilHijoComponent implements OnInit {
         teacher: teacherName || '—',
       };
     }).filter((row) => row.id);
-    const totalCourses = courseRows.length;
 
     const statusMap: Record<string, string> = {
       ACTIVE: 'Activo',
@@ -158,26 +145,21 @@ export class PerfilHijoComponent implements OnInit {
     const level = (detail.level ?? en?.section?.level ?? '').trim();
 
     return {
+      initials: this.getChildInitial(detail),
       name: detail.name ?? `${detail.user.firstName} ${detail.user.lastName}`,
-      gradeLine: [grade, level].filter(Boolean).join(' · ') || '—',
+      gradeLine: gradeWithLevel(grade, level) || '—',
       code: detail.code ?? detail.studentCode,
       status: statusMap[st] ?? st,
       academicYear: en?.academicYear?.name ?? '—',
-      enrollmentDate: en?.enrolledAt ?? null,
-      photo: detail.photo,
-      email: detail.user?.email,
+      photo: detail.photo || detail.user?.avatarUrl,
       birthDate: detail.birthDate,
-      gender: detail.gender,
       address: detail.address,
       bloodType: detail.bloodType,
       medicalNotes: detail.medicalNotes,
       academicSummary: {
         overallAverage,
-        completedTasks,
-        totalTasks,
         pendingTasks,
         attendancePercentage,
-        totalCourses,
         totalAbsences,
         totalLates,
       },
@@ -192,11 +174,11 @@ export class PerfilHijoComponent implements OnInit {
   getChildGrade(child: Child): string {
     const grade = (child.grade ?? child.enrollments?.[0]?.section?.grade ?? '').trim();
     const level = (child.level ?? child.enrollments?.[0]?.section?.level ?? '').trim();
-    return [grade, level].filter(Boolean).join(' · ');
+    return gradeWithLevel(grade, level);
   }
 
-  getChildCode(child: Child): string {
-    return child.code ?? child.studentCode ?? '';
+  childPhoto(c: Child): string | null {
+    return c.photo || c.user?.avatarUrl || null;
   }
 
   getChildInitial(child: Child): string {
@@ -205,30 +187,12 @@ export class PerfilHijoComponent implements OnInit {
     return (fn + ln).toUpperCase() || '?';
   }
 
-  profileInitials(profile: ChildProfileVm): string {
-    const parts = profile.name.split(/\s+/).filter(Boolean);
-    if (!parts.length) return '?';
-    return parts.slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  }
-
   formatDate(raw?: string | Date | null): string {
-    if (!raw) return '—';
-    const d = new Date(raw);
+    if (!raw) return 'Sin registrar';
+    // La fecha de nacimiento llega como medianoche en Londres: se lee el día tal cual
+    const d = new Date(typeof raw === 'string' ? `${raw.slice(0, 10)}T00:00:00` : raw);
     return Number.isNaN(d.getTime())
       ? String(raw)
       : d.toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' });
-  }
-
-  formatGender(raw?: string): string {
-    const v = (raw ?? '').trim().toUpperCase();
-    if (!v) return '—';
-    if (['M', 'MALE', 'MASCULINO', 'HOMBRE'].includes(v)) return 'Masculino';
-    if (['F', 'FEMALE', 'FEMENINO', 'MUJER'].includes(v)) return 'Femenino';
-    return raw!.trim();
-  }
-
-  averageBarWidth(avg: number | null): number {
-    if (avg == null || Number.isNaN(avg)) return 0;
-    return Math.min(100, Math.max(0, (avg / 20) * 100));
   }
 }

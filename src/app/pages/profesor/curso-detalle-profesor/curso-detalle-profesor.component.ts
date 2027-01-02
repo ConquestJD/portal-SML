@@ -22,13 +22,17 @@ import {
 import { confirmScoreRemoval } from '../_utils/score-removal.util';
 import { AnnouncementService } from '../../../services/announcement.service';
 import { FileDownloadService } from '../../../services/file-download.service';
-import { courseCoverAlt, resolveCourseCoverUrl } from '../../../shared/utils/course-cover';
+import { resolveCourseCoverUrl } from '../../../shared/utils/course-cover';
+import { scheduleLabel } from '../../../shared/utils/schedule-label';
+import { tileDay, tileMonth } from '../../../shared/utils/date-tile';
 import {
   buildFolderContents,
   folderContentCountLabel,
   isSafeHttpUrl,
   parseMaterialNotes,
 } from '../../../shared/utils/material-notes';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
+import { ActiveTabInViewDirective } from '../../../shared/directives/active-tab-in-view.directive';
 
 type TabType = 'estudiantes' | 'tareas' | 'notas' | 'examenes' | 'asistencia' | 'material' | 'comunicados';
 type TaskFilter = 'all' | 'pending';
@@ -95,7 +99,7 @@ interface MaterialBin {
 @Component({
   selector: 'app-curso-detalle-profesor',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, ActiveTabInViewDirective],
   templateUrl: './curso-detalle-profesor.component.html',
   styleUrl: './curso-detalle-profesor.component.css'
 })
@@ -132,8 +136,18 @@ export class CursoDetalleProfesorComponent implements OnInit {
 
   gradeSaving = signal(false);
 
-  readonly weekDays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-  readonly weekDayShort = ['L', 'M', 'X', 'J', 'V', 'S'];
+  readonly tabs: { id: TabType; label: string }[] = [
+    { id: 'estudiantes', label: 'Estudiantes' },
+    { id: 'tareas', label: 'Tareas' },
+    { id: 'notas', label: 'Notas' },
+    { id: 'examenes', label: 'Exámenes' },
+    { id: 'asistencia', label: 'Asistencia' },
+    { id: 'material', label: 'Material' },
+    { id: 'comunicados', label: 'Comunicados' },
+  ];
+
+  readonly tileDay = tileDay;
+  readonly tileMonth = tileMonth;
 
   private readonly destroyRef = inject(DestroyRef);
 
@@ -174,7 +188,7 @@ export class CursoDetalleProfesorComponent implements OnInit {
     return this.course()?.pendingGrading ?? 0;
   });
 
-  scheduleCount = computed(() => this.course()?.course?.schedule?.length ?? 0);
+  scheduleLine = computed(() => scheduleLabel(this.course()?.course?.schedule));
 
   attendanceSessions = computed((): AttendanceSession[] => {
     const byDate = new Map<string, AttendanceSession>();
@@ -280,10 +294,6 @@ export class CursoDetalleProfesorComponent implements OnInit {
       return { student, average: avg };
     });
   });
-
-  currentPeriod = computed(() =>
-    this.periods().find(p => this.isCurrentPeriod(p)) ?? null,
-  );
 
   gradebookDirty = computed(() => {
     const drafts = this.draftScores();
@@ -586,10 +596,6 @@ export class CursoDetalleProfesorComponent implements OnInit {
     return !!this.materialExpanded()[materialId];
   }
 
-  materialFileLabel(f: { name?: string; filename?: string }): string {
-    return (f.filename ?? f.name ?? '').trim() || 'Archivo';
-  }
-
   formatMaterialFileSize(bytes: number | undefined): string {
     if (bytes == null || !Number.isFinite(bytes) || bytes <= 0) return '—';
     if (bytes < 1024) return `${bytes} B`;
@@ -613,22 +619,14 @@ export class CursoDetalleProfesorComponent implements OnInit {
     return resolveCourseCoverUrl({ name: this.getCourseName() });
   }
 
-  coverAlt(): string {
-    return courseCoverAlt(this.getCourseName());
-  }
-
   getCourseName(): string { return this.course()?.course?.name ?? ''; }
-
-  courseCode(): string {
-    return (this.course()?.code ?? this.course()?.course?.code ?? '').trim();
-  }
 
   getGradeLabel(): string {
     const c = this.course();
     if (!c) return '';
     const grade = (c.course?.grade ?? '').trim();
     const level = this.levelLabel((c.course?.level ?? '').trim());
-    return [grade, level].filter(Boolean).join(' · ');
+    return gradeWithLevel(grade, level);
   }
 
   yearName(): string {
@@ -636,11 +634,7 @@ export class CursoDetalleProfesorComponent implements OnInit {
   }
 
   heroMeta(): string {
-    return [this.getGradeLabel(), this.yearName()].filter(Boolean).join(' · ') || 'Santa María Laura';
-  }
-
-  dayHasClass(day: string): boolean {
-    return (this.course()?.course?.schedule ?? []).some(s => s.day === day);
+    return [this.getGradeLabel(), this.yearName()].filter(Boolean).join(' · ');
   }
 
   studentInitials(name: string): string {
@@ -673,22 +667,6 @@ export class CursoDetalleProfesorComponent implements OnInit {
     if (!t.dueDate) return false;
     const end = new Date(t.dueDate).getTime();
     return Number.isFinite(end) && end < Date.now();
-  }
-
-  taskStatusLabel(t: TeacherTask): string {
-    if (this.isClosedTask(t)) {
-      const s = (t.status || '').toUpperCase();
-      if (s === 'CLOSED' || s === 'ARCHIVED' || s === 'ENDED') return 'Cerrada';
-      return 'Vencida';
-    }
-    return 'Publicada';
-  }
-
-  formatDueDate(d?: string): string {
-    if (!d) return 'Sin fecha';
-    const x = new Date(d);
-    if (Number.isNaN(x.getTime())) return d;
-    return x.toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
   }
 
   findGrade(grades: GradeEntry[], studentId: string, periodId: string): GradeEntry | undefined {
@@ -743,10 +721,6 @@ export class CursoDetalleProfesorComponent implements OnInit {
     const start = period.startDate ? new Date(period.startDate).getTime() : NaN;
     const end = period.endDate ? new Date(period.endDate).getTime() : NaN;
     return Number.isFinite(start) && Number.isFinite(end) && now >= start && now <= end;
-  }
-
-  shortPeriodName(period: AcademicPeriod): string {
-    return period.name.replace(/\s*bimestre\s*/i, '').trim() || period.name;
   }
 
   onScoreKeydown(event: KeyboardEvent, studentId: string, periodId: string) {
@@ -875,13 +849,6 @@ export class CursoDetalleProfesorComponent implements OnInit {
     });
   }
 
-  formatExamDate(iso?: string | null): string {
-    if (!iso) return 'Sin fecha';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
-  }
-
   deleteExam(exam: TeacherExam) {
     if (!confirm(`¿Eliminar el examen «${exam.title}»? Se perderán las notas registradas.`)) return;
     this.examsError.set('');
@@ -923,20 +890,6 @@ export class CursoDetalleProfesorComponent implements OnInit {
       replaceUrl: true,
     });
     this.loadTabData(tab);
-  }
-
-  announcementPriorityLabel(priority: string): string {
-    const u = (priority ?? '').toUpperCase();
-    if (u === 'HIGH') return 'Urgente';
-    if (u === 'LOW') return 'Normal';
-    return 'Importante';
-  }
-
-  formatAnnouncementDate(iso: string | null | undefined): string {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
   }
 
   deleteAnnouncement(a: TeacherCourseAnnouncement) {

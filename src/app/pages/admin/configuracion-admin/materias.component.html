@@ -1,0 +1,128 @@
+<div class="desk desk--single">
+  <section class="sheet" aria-label="Materias">
+    <table class="roster roster--faces">
+      <thead>
+        <tr>
+          <th scope="col">Materia</th>
+          @for (level of levels; track level.id) { <th scope="col">{{ level.label }}</th> }
+          <th scope="col"><span class="visually-hidden">Acciones</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.subject.id) {
+          <tr class="row">
+            <th scope="row">
+              <div class="person">
+                <img class="photo" [src]="row.photo" alt="" loading="lazy" decoding="async" [style.--color]="row.color" />
+                <div>
+                  <button type="button" class="name open" (click)="edit(row.subject)"><b>{{ row.subject.name }}</b></button>
+                  <span class="note">{{ row.subject.codePrefix }}</span>
+                </div>
+              </div>
+            </th>
+            @for (level of row.levels; track level.id) {
+              <td class="line" [attr.data-label]="level.label + ':'">
+                @if (!level.taught) { <span class="off">{{ level.text }}</span> }
+                @else if (!counted()) { <span>{{ failed() ? 'Sí' : '…' }}</span> }
+                @else { <span class="on">{{ level.text }}</span> }
+                @if (counted() && level.note) { <span class="note">{{ level.note }}</span> }
+              </td>
+            }
+            <td class="actions">
+              <admin-row-menu [label]="'Acciones para ' + row.subject.name" [disabled]="saving()">
+                <button type="button" class="sml-menu-item" (click)="edit(row.subject)">Editar</button>
+                <!-- Sin ninguna, el servidor vuelve a poner la lista original -->
+                @if (rows().length > 1) { <button type="button" class="sml-menu-item sml-menu-item--danger" (click)="remove(row.subject)">Quitar</button> }
+              </admin-row-menu>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+
+  @if (failed()) {
+    <p class="sheet message alert" role="alert">No se pudo revisar en qué grados se dicta cada materia. <button type="button" class="sml-link" (click)="loadCourses()">Reintentar</button></p>
+  }
+  @if (unlisted().length) {
+    <section class="sheet" aria-labelledby="unlisted-title">
+      <header class="sheet__head"><h2 id="unlisted-title">Hay cursos sin su materia en la lista</h2></header>
+      <div class="sheet__body">
+        <p class="soft">Los cursos funcionan, pero no podrás crear otro igual hasta agregarla.</p>
+        <ul class="unlisted">
+          @for (name of unlisted(); track name) {
+            <li><button type="button" class="sml-button sml-button--quiet" (click)="add(name)"><admin-icon name="plus" />Agregar {{ name }}</button></li>
+          }
+        </ul>
+      </div>
+    </section>
+  }
+</div>
+
+@if (draft(); as form) {
+  <admin-dialog [wide]="true" [heading]="form.id ? 'Editar materia' : 'Nueva materia'" (closed)="close()">
+    <form novalidate (ngSubmit)="save()">
+      <!-- Tal como se verá: la tarjeta en Cursos y la clase en el horario -->
+      <div class="preview" aria-hidden="true">
+        <admin-course-cover [name]="form.name" [photo]="photo()"><b>{{ form.name || 'Nombre de la materia' }}</b><span>{{ sample() || 'Código' }}</span></admin-course-cover>
+        <p [style.--color]="color()"><b>{{ form.name || 'Materia' }}</b><span>08:00 a 09:30</span></p>
+      </div>
+
+      <div class="fields">
+        <div class="sml-field fields__name">
+          <label class="sml-field__label" for="subject-name">Nombre</label>
+          <div class="sml-field__control"><input id="subject-name" class="sml-input" name="name" autocomplete="off" maxlength="60" [attr.aria-invalid]="errors().name ? true : null"
+                 aria-describedby="subject-name-error subject-name-hint" [ngModel]="form.name" (ngModelChange)="rename($event)" /></div>
+          <p id="subject-name-error" class="sml-field__error" role="alert">{{ errors().name }}</p>
+          <p id="subject-name-hint" class="hint" role="status">{{ renamed() }}</p>
+        </div>
+        <div class="sml-field">
+          <label class="sml-field__label" for="subject-code">Código</label>
+          <div class="sml-field__control"><input id="subject-code" class="sml-input" name="code" autocomplete="off" maxlength="4" [attr.aria-invalid]="errors().codePrefix ? true : null"
+                 aria-describedby="subject-code-error subject-code-hint" [ngModel]="form.codePrefix" (ngModelChange)="setCode($event)" /></div>
+          <p id="subject-code-error" class="sml-field__error" role="alert">{{ errors().codePrefix }}</p>
+          <p id="subject-code-hint" class="hint">@if (sample()) { Un curso nuevo será <span class="code">{{ sample() }}</span> } @else { De 2 a 4 letras }</p>
+        </div>
+
+        <fieldset class="fields__wide">
+          <legend>Se dicta en</legend>
+          <div class="checks">
+            @for (level of levels; track level.id) {
+              <label class="sml-check"><input type="checkbox" [name]="level.id" [ngModel]="form.levels.includes(level.id)" (ngModelChange)="toggleLevel(level.id, $event)" />{{ level.label }}</label>
+            }
+          </div>
+          <p class="alert" role="alert">{{ errors().levels }}</p>
+        </fieldset>
+
+        <fieldset class="fields__wide">
+          <legend>Color <span class="optional">de los cursos nuevos</span></legend>
+          <div class="colors">
+            @for (color of colors(); track color.hex) {
+              <label class="color" [style.--color]="color.shown" [title]="color.label">
+                <input class="visually-hidden" type="radio" name="color" [value]="color.hex" [ngModel]="form.color" (ngModelChange)="setColor($event)" /><span class="visually-hidden">{{ color.label }}</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+
+        <fieldset class="fields__wide">
+          <legend>Foto</legend>
+          <div class="photos">
+            @for (cover of covers; track cover.key) {
+              <label class="cover">
+                <input class="visually-hidden" type="radio" name="cover" [value]="cover.key" [ngModel]="form.coverKey" (ngModelChange)="setPhoto($event)" />
+                <img [src]="cover.src" alt="" loading="lazy" decoding="async" /><span>{{ cover.label }}</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+      </div>
+
+      <p class="alert form-error" role="alert">{{ errors().save }}</p>
+      <div class="dialog-actions">
+        <button type="button" class="sml-link" (click)="close()">Cancelar</button>
+        <button type="submit" class="sml-button" [disabled]="saving()">{{ saving() ? 'Guardando…' : form.id ? 'Guardar' : 'Agregar materia' }}</button>
+      </div>
+    </form>
+  </admin-dialog>
+}

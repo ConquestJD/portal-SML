@@ -1,301 +1,114 @@
-<div class="padre-page">
-
-  @if (loading()) {
-    <header class="padre-page__hero">
-      <img class="padre-page__hero-photo" src="/images/heroes/students.webp" alt="" decoding="async" />
-      <div class="padre-page__hero-veil"></div>
-      <div class="padre-page__hero-content">
-        <img src="/only-logo.png" alt="" class="padre-page__crest" />
-        <div>
-          <h1 class="padre-page__title">Perfil del hijo</h1>
-          <p class="padre-page__brand">Santa María Laura</p>
-        </div>
-      </div>
-    </header>
-    <div class="padre-page__body">
-      <p class="feed__empty">Cargando perfil…</p>
+@if (childProfile(); as profile) {
+  <header class="head head--person">
+    <span class="portrait">
+      @if (profile.photo) {
+        <img [src]="profile.photo" alt="" />
+      } @else {
+        <span aria-hidden="true">{{ profile.initials }}</span>
+      }
+    </span>
+    <div class="head__text">
+      <h1>{{ profile.name }}</h1>
+      <p class="head__lead">{{ profile.gradeLine }}@if (profile.academicYear !== '—') {, {{ profile.academicYear }}}, código {{ profile.code }}@if (profile.status !== 'Activo') {. {{ profile.status }}}</p>
     </div>
-  } @else if (error()) {
-    <header class="padre-page__hero">
-      <img class="padre-page__hero-photo" src="/images/heroes/students.webp" alt="" decoding="async" />
-      <div class="padre-page__hero-veil"></div>
-      <div class="padre-page__hero-content">
-        <img src="/only-logo.png" alt="" class="padre-page__crest" />
-        <div>
-          <h1 class="padre-page__title">Perfil del hijo</h1>
-          <p class="padre-page__brand">Santa María Laura</p>
-        </div>
-      </div>
-    </header>
-    <div class="padre-page__body">
-      <p class="padre-alert" role="alert">{{ error() }}</p>
-    </div>
-  } @else if (children().length === 0) {
-    <header class="padre-page__hero">
-      <img class="padre-page__hero-photo" src="/images/heroes/students.webp" alt="" decoding="async" />
-      <div class="padre-page__hero-veil"></div>
-      <div class="padre-page__hero-content">
-        <img src="/only-logo.png" alt="" class="padre-page__crest" />
-        <div>
-          <h1 class="padre-page__title">Perfil del hijo</h1>
-          <p class="padre-page__brand">Santa María Laura</p>
-        </div>
-      </div>
-    </header>
-    <div class="padre-page__body">
-      <p class="feed__empty">No hay estudiantes vinculados a tu cuenta.</p>
-    </div>
-  } @else {
+  </header>
+} @else {
+  <header class="head"><div class="head__text"><h1>Perfil del hijo</h1></div></header>
+}
 
-    <header class="padre-page__hero">
-      <img class="padre-page__hero-photo" src="/images/heroes/students.webp" alt="" decoding="async" />
-      <div class="padre-page__hero-veil"></div>
-      <div class="padre-page__hero-content">
-        <img src="/only-logo.png" alt="" class="padre-page__crest" />
-        <div>
-          <h1 class="padre-page__title">Perfil del hijo</h1>
-          <p class="padre-page__brand">Santa María Laura</p>
-        </div>
-      </div>
-    </header>
-
-    <div class="padre-page__body">
-
-      <p class="body-nav">
-        <a routerLink="/padre/dashboard" class="padre-link">← Inicio</a>
-      </p>
-
-      @if (children().length > 1) {
-        <nav class="child-picker" aria-label="Seleccionar hijo">
-          @for (child of children(); track child.id) {
-            <button
-              type="button"
-              class="child-picker__btn"
-              [class.active]="selectedChildId() === child.id"
-              (click)="selectChild(child.id)"
-            >
-              @if (child.photo) {
-                <img [src]="child.photo" [alt]="getChildName(child)" class="child-picker__avatar" />
-              } @else {
-                <span class="child-picker__avatar">{{ getChildInitial(child) }}</span>
-              }
-              <span>
-                <span class="child-picker__name">{{ getChildName(child) }}</span>
-                <span class="child-picker__meta">{{ getChildGrade(child) }} · {{ getChildCode(child) }}</span>
-              </span>
-            </button>
+<div class="padre-page__body">
+  @if (children().length > 1) {
+    <nav class="child-picker" aria-label="Elegir hijo">
+      @for (child of children(); track child.id) {
+        <button type="button" class="child-picker__btn" [class.active]="selectedChildId() === child.id" [attr.aria-pressed]="selectedChildId() === child.id" (click)="selectChild(child.id)">
+          @if (childPhoto(child); as photo) {
+            <img [src]="photo" alt="" class="child-picker__avatar" />
+          } @else {
+            <span class="child-picker__avatar" aria-hidden="true">{{ getChildInitial(child) }}</span>
           }
-        </nav>
+          <span>
+            <span class="child-picker__name">{{ getChildName(child) }}</span>
+            <span class="child-picker__meta">{{ getChildGrade(child) }}</span>
+          </span>
+        </button>
       }
+    </nav>
+  }
 
-      @if (childProfile(); as profile) {
-        <section class="ficha" aria-label="Identidad">
-          <div class="ficha__portrait">
-            @if (profile.photo) {
-              <img [src]="profile.photo" [alt]="profile.name" />
-            } @else {
-              <span>{{ profileInitials(profile) }}</span>
+  @if (error()) {
+    <p class="padre-alert" role="alert">{{ error() }}</p>
+  } @else if (loading() && !childProfile()) {
+    <p class="feed__empty" role="status">Cargando perfil…</p>
+  } @else if (children().length === 0) {
+    <p class="feed__empty">Tu cuenta aún no tiene hijos registrados. Avisa al colegio para que los agregue.</p>
+  } @else if (childProfile()) {
+    @let profile = childProfile()!;
+    @let sum = profile.academicSummary;
+    <section class="metrics" aria-label="Cómo va este año">
+      <div class="metric">
+        <span class="metric__n">{{ sum.overallAverage ?? '—' }}</span>
+        <span class="metric__l">{{ sum.overallAverage === null ? 'Aún sin notas' : 'Promedio de sus notas' }}</span>
+      </div>
+      <div class="metric" [class.metric--alert]="sum.pendingTasks > 0">
+        <span class="metric__n">{{ sum.pendingTasks }}</span>
+        <span class="metric__l">{{ sum.pendingTasks === 1 ? 'Tarea sin entregar' : 'Tareas sin entregar' }}</span>
+      </div>
+      <div class="metric">
+        <span class="metric__n">{{ sum.attendancePercentage === null ? '—' : sum.attendancePercentage + '%' }}</span>
+        <span class="metric__l">{{ sum.attendancePercentage === null ? 'Aún sin asistencia' : 'Asistencia' }}</span>
+      </div>
+      <div class="metric" [class.metric--alert]="sum.totalAbsences > 0">
+        <span class="metric__n">{{ sum.totalAbsences }}</span>
+        <span class="metric__l">{{ sum.totalAbsences === 1 ? 'Falta' : 'Faltas' }}</span>
+      </div>
+      <div class="metric">
+        <span class="metric__n">{{ sum.totalLates }}</span>
+        <span class="metric__l">{{ sum.totalLates === 1 ? 'Tardanza' : 'Tardanzas' }}</span>
+      </div>
+    </section>
+
+    <div class="split">
+      <section class="sheet" aria-labelledby="child-courses">
+        <header class="mod-head"><h2 id="child-courses" class="mod-head__title">Cursos y docentes</h2></header>
+        @if (profile.courses.length === 0) {
+          <p class="feed__empty">Aún no tiene cursos.</p>
+        } @else {
+          <ul class="feed__list">
+            @for (course of profile.courses; track course.id) {
+              <li>
+                <a class="feed-row" [routerLink]="['/padre/cursos', course.id]" [queryParams]="{ childId: selectedChildId() }">
+                  <span class="feed-row__title">{{ course.name }}</span>
+                  <span class="feed-row__side">{{ course.teacher }}</span>
+                </a>
+              </li>
             }
-          </div>
-          <div class="ficha__who">
-            <h2 class="ficha__name">{{ profile.name }}</h2>
-            <p class="ficha__code">{{ profile.code }}</p>
-            <p class="ficha__meta">{{ profile.gradeLine }}</p>
-            <p class="ficha__status">{{ profile.status }} · {{ profile.academicYear }}</p>
-          </div>
-        </section>
-
-        <section class="metrics" aria-label="Resumen">
-          <div class="metric">
-            <span class="metric__n">{{ profile.academicSummary.overallAverage ?? '—' }}</span>
-            <span class="metric__l">Promedio</span>
-          </div>
-          <div class="metric" [class.metric--alert]="profile.academicSummary.pendingTasks > 0">
-            <span class="metric__n">{{ profile.academicSummary.pendingTasks }}</span>
-            <span class="metric__l">Tareas pendientes</span>
-          </div>
-          <div class="metric">
-            <span class="metric__n">{{ profile.academicSummary.attendancePercentage }}%</span>
-            <span class="metric__l">Asistencia</span>
-          </div>
-          <div class="metric">
-            <span class="metric__n">{{ profile.academicSummary.totalCourses }}</span>
-            <span class="metric__l">Cursos</span>
-          </div>
-        </section>
-
-        <nav class="padre-tabs" aria-label="Secciones del perfil">
-          <button type="button" class="padre-tabs__btn" [class.active]="activeTab() === 'resumen'" (click)="setTab('resumen')">Resumen</button>
-          <button type="button" class="padre-tabs__btn" [class.active]="activeTab() === 'academico'" (click)="setTab('academico')">Académico</button>
-        </nav>
-
-        @if (activeTab() === 'resumen') {
-          <div class="perfil-split">
-            <section class="sheet">
-              <header class="mod-head">
-                <div>
-                  <p class="mod-head__kicker">Ficha</p>
-                  <h2 class="mod-head__title">Datos del estudiante</h2>
-                </div>
-              </header>
-              <dl class="facts">
-                <div>
-                  <dt>Nombre</dt>
-                  <dd>{{ profile.name }}</dd>
-                </div>
-                <div>
-                  <dt>Código</dt>
-                  <dd>{{ profile.code }}</dd>
-                </div>
-                <div>
-                  <dt>Grado</dt>
-                  <dd>{{ profile.gradeLine }}</dd>
-                </div>
-                <div>
-                  <dt>Año lectivo</dt>
-                  <dd>{{ profile.academicYear }}</dd>
-                </div>
-                <div>
-                  <dt>Matrícula</dt>
-                  <dd>{{ formatDate(profile.enrollmentDate) }}</dd>
-                </div>
-                <div>
-                  <dt>Nacimiento</dt>
-                  <dd>{{ formatDate(profile.birthDate) }}</dd>
-                </div>
-                <div>
-                  <dt>Género</dt>
-                  <dd>{{ formatGender(profile.gender) }}</dd>
-                </div>
-                @if (profile.bloodType) {
-                  <div>
-                    <dt>Grupo sanguíneo</dt>
-                    <dd>{{ profile.bloodType }}</dd>
-                  </div>
-                }
-              </dl>
-              @if (profile.medicalNotes?.trim()) {
-                <h3 class="sheet__sub">Notas médicas</h3>
-                <p class="sheet__note">{{ profile.medicalNotes }}</p>
-              }
-            </section>
-
-            <aside class="side">
-              <section class="side__block">
-                <h2>Accesos</h2>
-                <ul class="side__list">
-                  <li>
-                    <a [routerLink]="['/padre/cursos']" [queryParams]="{childId: selectedChildId()}">Cursos</a>
-                  </li>
-                  <li>
-                    <a [routerLink]="['/padre/comunicados']">Comunicados</a>
-                  </li>
-                  <li>
-                    <a [routerLink]="['/padre/mensajeria']">Mensajería</a>
-                  </li>
-                </ul>
-              </section>
-              <section class="side__block">
-                <h2>Estado</h2>
-                <p class="side__hint">{{ profile.status }} · {{ profile.academicYear }}</p>
-              </section>
-            </aside>
-          </div>
+          </ul>
         }
+      </section>
 
-        @if (activeTab() === 'academico') {
-          <div class="perfil-split">
-            <section class="sheet">
-              <header class="mod-head">
-                <div>
-                  <p class="mod-head__kicker">Año lectivo</p>
-                  <h2 class="mod-head__title">Rendimiento</h2>
-                </div>
-              </header>
-              <div class="perf">
-                <p class="perf__score">
-                  {{ profile.academicSummary.overallAverage ?? '—' }}
-                  <span>/ 20</span>
-                </p>
-                <div class="perf__track" aria-hidden="true">
-                  <div class="perf__fill" [style.width.%]="averageBarWidth(profile.academicSummary.overallAverage)"></div>
-                </div>
-                <p class="perf__hint">Promedio de las notas publicadas.</p>
-              </div>
-              <dl class="facts">
-                <div>
-                  <dt>Entregadas</dt>
-                  <dd>{{ profile.academicSummary.completedTasks }}</dd>
-                </div>
-                <div [class.is-alert]="profile.academicSummary.pendingTasks > 0">
-                  <dt>Pendientes</dt>
-                  <dd>{{ profile.academicSummary.pendingTasks }}</dd>
-                </div>
-                <div>
-                  <dt>Tareas en total</dt>
-                  <dd>{{ profile.academicSummary.totalTasks }}</dd>
-                </div>
-              </dl>
-            </section>
-
-            <aside class="side">
-              <section class="side__block">
-                <h2>Asistencia</h2>
-                <p class="side__stat">{{ profile.academicSummary.attendancePercentage }}%</p>
-                <dl class="facts facts--stack">
-                  <div>
-                    <dt>Faltas</dt>
-                    <dd>{{ profile.academicSummary.totalAbsences }}</dd>
-                  </div>
-                  <div>
-                    <dt>Tardanzas</dt>
-                    <dd>{{ profile.academicSummary.totalLates }}</dd>
-                  </div>
-                </dl>
-              </section>
-            </aside>
-          </div>
-
-          <section class="sheet sheet--courses">
-            <header class="mod-head">
-              <div>
-                <p class="mod-head__kicker">Aula</p>
-                <h2 class="mod-head__title">Cursos</h2>
-              </div>
-              <a [routerLink]="['/padre/cursos']" [queryParams]="{childId: selectedChildId()}" class="padre-link">Ver todos</a>
-            </header>
-            @if (profile.courses.length === 0) {
-              <p class="feed__empty">
-                Aún no hay cursos.
-                <a [routerLink]="['/padre/cursos']" [queryParams]="{childId: selectedChildId()}" class="padre-link">Ver cursos</a>
-              </p>
-            } @else {
-              <table class="acta">
-                <thead>
-                  <tr>
-                    <th>Curso</th>
-                    <th>Docente</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (course of profile.courses; track course.id) {
-                    <tr>
-                      <td>
-                        <a
-                          [routerLink]="['/padre/cursos', course.id]"
-                          [queryParams]="{childId: selectedChildId()}"
-                          class="acta__link"
-                        >{{ course.name }}</a>
-                      </td>
-                      <td>{{ course.teacher }}</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            }
-          </section>
-        }
-      }
+      <aside class="side" aria-labelledby="child-data">
+        <section class="side__block">
+          <h2 id="child-data">Sus datos en el colegio</h2>
+          <dl class="facts">
+            <div>
+              <dt>Nacimiento</dt>
+              <dd>{{ formatDate(profile.birthDate) }}</dd>
+            </div>
+            <div>
+              <dt>Dirección</dt>
+              <dd>{{ profile.address || 'Sin registrar' }}</dd>
+            </div>
+            <div>
+              <dt>Grupo sanguíneo</dt>
+              <dd>{{ profile.bloodType || 'Sin registrar' }}</dd>
+            </div>
+            <div>
+              <dt>Notas médicas</dt>
+              <dd>{{ profile.medicalNotes?.trim() || 'Ninguna' }}</dd>
+            </div>
+          </dl>
+        </section>
+      </aside>
     </div>
   }
 </div>

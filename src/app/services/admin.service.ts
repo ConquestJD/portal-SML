@@ -101,6 +101,12 @@ export interface TeacherItem {
   name?: string; email?: string; phone?: string; status?: string;
   username?: string; dni?: string; address?: string;
   department?: string; courses?: number; students?: number; grades?: string[];
+  /** Cursos vigentes que dicta. Los trae la lista de profesores. */
+  assignments?: {
+    academicYearId?: string | null;
+    course?: { id?: string; name?: string; grade?: string; schedule?: ScheduleSlot[] | null };
+    section?: { name?: string; grade?: string; academicYearId?: string } | null;
+  }[];
 }
 /** Cuerpo esperado por `POST /teachers`. Usuario = correo; la contraseña temporal la genera el servidor. */
 export interface CreateTeacherDto {
@@ -177,6 +183,7 @@ export interface AcademicYearItem {
   endDate: string;
   status: string;
   periods?: AcademicPeriod[];
+  _count?: { enrollments?: number; periods?: number };
 }
 
 export function isActiveAcademicYear(status?: string | null): boolean {
@@ -226,7 +233,7 @@ export interface EnrollmentItem {
   id: string; status: string;
   enrolledAt?: string;
   withdrawnAt?: string | null;
-  student: { id: string; studentCode: string; status?: string; user: { firstName: string; lastName: string } };
+  student: { id: string; studentCode: string; status?: string; dni?: string | null; user: { firstName: string; lastName: string } };
   section: { id: string; name: string; grade: string };
   academicYear: { id: string; name: string };
   grade?: string; // flat alias from section.grade

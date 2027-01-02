@@ -1,140 +1,167 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import {
-  AdminService,
-  AcademicYearItem,
-  AcademicPeriod,
-  CreateAcademicYearDto,
-} from '../../../services/admin.service';
+import { AcademicPeriod, AcademicYearItem, AdminService, CreateAcademicYearDto, isActiveAcademicYear } from '../../../services/admin.service';
+import { AdminDialogComponent, AdminIconComponent, dayAndMonth, limaToday, longDate, plural, serverMessage } from '../_shared';
+import { calendarOf, daysBetween, followingYear, yearsAround } from '../configuracion-admin/configuracion.data';
 
+const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Activo', UPCOMING: 'Próximo', CLOSED: 'Cerrado' };
+
+/** Años escolares: el activo con sus bimestres, los pasos para abrir el siguiente y los demás. */
 @Component({
   selector: 'app-anio-academico',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AdminDialogComponent, AdminIconComponent],
   templateUrl: './anio-academico.component.html',
-  styleUrl: './anio-academico.component.css'
+  styleUrl: './anio-academico.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AnioAcademicoComponent implements OnInit {
-  loading = signal(true);
-  error = signal('');
-  saving = signal(false);
-  showForm = signal(false);
-  editId = signal('');
+export class AnioAcademicoComponent {
+  private readonly admin = inject(AdminService);
 
-  academicYears = signal<AcademicYearItem[]>([]);
-  expandedYearId = signal('');
-  periodsLoadingId = signal('');
-  periodsByYearId = signal<Record<string, AcademicPeriod[]>>({});
+  readonly years = input.required<AcademicYearItem[]>();
+  /** Se guardó un año: hay que volver a pedirlos, porque activar uno cierra los demás. */
+  readonly changed = output<string>();
 
-  formData = signal<CreateAcademicYearDto>({
-    name: '', startDate: '', endDate: '', status: 'UPCOMING'
+  protected readonly today = limaToday();
+  protected readonly around = computed(() => yearsAround(this.years()));
+  protected readonly active = computed(() => this.around().active);
+  protected readonly enrolled = computed(() => plural(this.active()?._count?.enrollments ?? 0, 'matrícula', 'matrículas'));
+
+  /** Cuánto falta, o cuándo terminó. */
+  protected readonly progress = computed(() => {
+    const year = this.active();
+    if (!year) return '';
+    const toStart = daysBetween(this.today, year.startDate);
+    const toEnd = daysBetween(this.today, year.endDate);
+    if (toStart > 0) return `Empieza en ${plural(toStart, 'día', 'días')}`;
+    if (toEnd < 0) return `Terminó el ${dayAndMonth(year.endDate)}`;
+    return toEnd ? `Quedan ${plural(toEnd, 'día', 'días')}` : 'Termina hoy';
+  });
+  protected readonly running = computed(() => !!this.active() && daysBetween(this.today, this.active()!.endDate) >= 0);
+
+  // ── Bimestres ───────────────────────────────────────────────────────────────
+
+  private readonly periods = signal<AcademicPeriod[]>([]);
+  protected readonly calendar = computed(() => {
+    const year = this.active();
+    return year ? calendarOf(year, this.periods(), this.today) : null;
   });
 
-  activeYearsCount = computed(() =>
-    this.academicYears().filter(y => this.statusKey(y.status) === 'active').length
-  );
+  // ── Abrir el año siguiente ──────────────────────────────────────────────────
 
-  constructor(private adminService: AdminService) {}
+  protected readonly suggested = computed(() => followingYear(this.active() ?? this.others()[0] ?? null, this.today));
+  /** Sin año activo: uno ya creado que todavía no termina. */
+  protected readonly ready = computed(() => this.others().filter(year => daysBetween(this.today, year.endDate) >= 0).pop() ?? null);
+  /** Hasta dos meses después de empezar un año, lo que queda es pasar a los alumnos. */
+  protected readonly justOpened = computed(() => {
+    const { active, previous, next } = this.around();
+    return !!active && !!previous && !next && daysBetween(active.startDate, this.today) < 60;
+  });
+  /** De qué año a cuál es el cambio que muestran los pasos. */
+  protected readonly change = computed(() => {
+    const { active, previous, next } = this.around();
+    return this.justOpened() ? { from: previous, to: active, name: active!.name } : { from: active, to: next, name: next?.name ?? this.suggested().name };
+  });
+  protected readonly others = computed(() => this.years()
+    .filter(year => year !== this.active())
+    .sort((a, b) => b.startDate.localeCompare(a.startDate)));
 
-  ngOnInit() { this.load(); }
+  // ── Crear o editar ──────────────────────────────────────────────────────────
 
-  load() {
-    this.loading.set(true);
-    this.adminService.getAcademicYears().subscribe({
-      next: (data) => { this.academicYears.set(data); this.loading.set(false); },
-      error: () => { this.error.set('Error al cargar años académicos'); this.loading.set(false); }
+  readonly showForm = signal(false);
+  readonly editId = signal('');
+  readonly error = signal('');
+  readonly saving = signal(false);
+  readonly formData = signal<CreateAcademicYearDto>({ name: '', startDate: '', endDate: '', status: 'UPCOMING' });
+  private readonly wasActive = computed(() => this.years().some(year => year.id === this.editId() && isActiveAcademicYear(year.status)));
+  protected readonly options = computed(() => {
+    const others = this.active()?.name;
+    return [
+      { id: 'UPCOMING', label: 'Próximo', text: others && !this.wasActive() ? `Queda preparado. Las matrículas siguen en ${others}.` : 'Queda preparado, todavía sin matrículas.' },
+      { id: 'ACTIVE', label: 'Activo', text: others && !this.wasActive() ? `Es el año en curso. ${others} se cierra.` : 'Es el año en curso: recibe matrículas, asistencia y notas.' },
+      { id: 'CLOSED', label: 'Cerrado', text: 'Ya terminó. Se conservan sus notas, asistencias y pagos.' },
+    ];
+  });
+
+  constructor() {
+    effect(() => {
+      const year = this.active();
+      untracked(() => {
+        this.periods.set([]);
+        if (!year) return;
+        // Sin bimestres la barra del año sigue sirviendo: no hace falta un aviso.
+        this.admin.getAcademicYearPeriods(year.id).subscribe({ next: list => this.periods.set(list ?? []), error: () => this.periods.set([]) });
+      });
     });
   }
 
-  save() {
+  protected statusLabel = (year: AcademicYearItem) => STATUS_LABELS[year.status?.toUpperCase()] ?? 'Cerrado';
+  protected shortDates = (year: AcademicYearItem) => `${dayAndMonth(year.startDate)} al ${dayAndMonth(year.endDate)}`;
+  protected dates = (year: AcademicYearItem) => `${dayAndMonth(year.startDate)} al ${longDate(year.endDate)}`;
+  protected enrollments = (year: AcademicYearItem) => plural(year._count?.enrollments ?? 0, 'matrícula', 'matrículas');
+  protected readonly dayAndMonth = dayAndMonth;
+
+  createNewYear(suggestion?: { name: string; startDate: string; endDate: string }) {
+    this.open('', { name: '', startDate: '', endDate: '', ...suggestion, status: this.active() ? 'UPCOMING' : 'ACTIVE' });
+  }
+
+  editYear(year: AcademicYearItem) {
+    // El campo de fecha solo acepta AAAA-MM-DD; la API manda la fecha con hora.
+    this.open(year.id, { name: year.name, startDate: year.startDate.slice(0, 10), endDate: year.endDate.slice(0, 10), status: year.status });
+  }
+
+  /** Activa un año ya creado, sin pasar por el formulario. */
+  protected activate(year: AcademicYearItem) {
+    this.save({ name: year.name, startDate: year.startDate.slice(0, 10), endDate: year.endDate.slice(0, 10), status: 'ACTIVE' }, year.id);
+  }
+
+  private open(id: string, data: CreateAcademicYearDto) {
+    this.editId.set(id);
+    this.formData.set(data);
+    this.error.set('');
+    this.showForm.set(true);
+  }
+
+  cancelForm() {
+    this.showForm.set(false);
+    this.editId.set('');
+    this.error.set('');
+  }
+
+  update(field: keyof CreateAcademicYearDto, value: string) {
+    this.error.set('');
+    this.formData.update(data => ({ ...data, [field]: value }));
+  }
+
+  save(data = this.formData(), id = this.editId()) {
     if (this.saving()) return;
-    const data = this.formData();
     if (!data.name.trim() || !data.startDate || !data.endDate) {
       this.error.set('Completa el nombre y las dos fechas.');
       return;
     }
-    const wasActive = this.academicYears().some(y => y.id === this.editId() && this.statusKey(y.status) === 'active');
-    const active = this.statusKey(data.status ?? '') === 'active';
+    if (data.endDate <= data.startDate) {
+      this.error.set('El fin tiene que ser después del inicio.');
+      return;
+    }
+    const wasActive = this.years().some(year => year.id === id && isActiveAcademicYear(year.status));
+    const active = isActiveAcademicYear(data.status);
     if (active && !wasActive && !confirm(`¿Activar ${data.name}? Los demás años se cerrarán y las matrículas nuevas serán de ${data.name}.`)) return;
     if (wasActive && !active && !confirm('El colegio quedará sin año activo y no se podrán registrar alumnos hasta activar otro. ¿Continuar?')) return;
 
     this.error.set('');
     this.saving.set(true);
-    const obs = this.editId()
-      ? this.adminService.updateAcademicYear(this.editId(), data)
-      : this.adminService.createAcademicYear(data);
-    obs.subscribe({
-      next: () => { this.saving.set(false); this.cancelForm(); this.load(); },
-      error: (err) => {
+    const request = id ? this.admin.updateAcademicYear(id, data) : this.admin.createAcademicYear(data);
+    request.subscribe({
+      next: () => {
         this.saving.set(false);
-        this.error.set(err?.error?.error?.message ?? 'No se pudo guardar el año. Vuelve a intentarlo.');
+        this.cancelForm();
+        this.changed.emit(active && !wasActive ? `${data.name} es ahora el año activo.` : id ? `Se guardó el año ${data.name}.` : `Se creó el año ${data.name}.`);
+      },
+      error: err => {
+        this.saving.set(false);
+        this.error.set(serverMessage(err) || 'No se pudo guardar el año. Vuelve a intentarlo.');
       },
     });
-  }
-
-  editYear(y: AcademicYearItem) {
-    this.editId.set(y.id);
-    // El campo de fecha solo acepta AAAA-MM-DD; la API manda la fecha con hora.
-    this.formData.set({
-      name: y.name, startDate: y.startDate.slice(0, 10), endDate: y.endDate.slice(0, 10), status: y.status,
-    });
-    this.showForm.set(true);
-  }
-
-  loadPeriods(yearId: string) {
-    this.periodsLoadingId.set(yearId);
-    this.adminService.getAcademicYearPeriods(yearId).subscribe({
-      next: (data) => {
-        this.periodsByYearId.update(m => ({ ...m, [yearId]: data }));
-        this.periodsLoadingId.set('');
-      },
-      error: () => {
-        this.periodsByYearId.update(m => ({ ...m, [yearId]: [] }));
-        this.periodsLoadingId.set('');
-      }
-    });
-  }
-
-  togglePeriods(yearId: string) {
-    if (this.expandedYearId() === yearId) {
-      this.expandedYearId.set('');
-      return;
-    }
-    this.expandedYearId.set(yearId);
-    if (!(yearId in this.periodsByYearId())) {
-      this.loadPeriods(yearId);
-    }
-  }
-
-  periodsFor(yearId: string): AcademicPeriod[] {
-    return this.periodsByYearId()[yearId] ?? [];
-  }
-
-  statusKey(status: string): string {
-    const s = (status || '').toUpperCase();
-    if (s === 'ACTIVE' || s === 'ACTIVO') return 'active';
-    if (s === 'UPCOMING' || s === 'PROXIMO' || s === 'PRÓXIMO') return 'upcoming';
-    return 'closed';
-  }
-
-  statusLabel(status: string): string {
-    const key = this.statusKey(status);
-    if (key === 'active') return 'Activo';
-    if (key === 'upcoming') return 'Próximo';
-    return 'Cerrado';
-  }
-
-  createNewYear() {
-    this.formData.set({ name: '', startDate: '', endDate: '', status: 'UPCOMING' });
-    this.showForm.set(true);
-    this.editId.set('');
-  }
-
-  cancelForm() { this.showForm.set(false); this.editId.set(''); }
-
-  update(field: string, value: string) {
-    this.formData.update(d => ({ ...d, [field]: value }));
   }
 }

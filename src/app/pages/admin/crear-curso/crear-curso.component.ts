@@ -1,8 +1,8 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink, ActivatedRoute, Router } from '@angular/router';
-import { forkJoin, of, throwError, Observable } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin, of, Observable } from 'rxjs';
 import { switchMap, catchError, map } from 'rxjs/operators';
 import {
   AdminService,
@@ -14,66 +14,69 @@ import {
   TeacherItem,
   activeAcademicYear,
 } from '../../../services/admin.service';
-import { ADMIN_SHARED } from '../_shared';
 import {
-  PredefinedSubject,
-  buildCourseCode,
-  subjectCoverUrl,
-} from '../../../shared/data/predefined-subjects';
+  AdminCourseCoverComponent, AdminWeekComponent, Load, PEOPLE_SHARED, SCHOOL_DAYS, WeekBlock, byLastName, fullName, goBackTo,
+  gradeName, hoursLabel, initials, joinWords, leaveNotice, levelOf, listGrades, matchesWords, onePerGrade, personName, plural, slotsOverlap, sortSlots,
+  toMinutes, whenTaught,
+} from '../_shared';
+import { PredefinedSubject, buildCourseCode, subjectCoverUrl } from '../../../shared/data/predefined-subjects';
 import { SubjectCatalogService } from '../../../shared/data/subject-catalog.service';
-import { resolveCourseCoverUrl } from '../../../shared/utils/course-cover';
+import { SCHOOL_GRADES, gradeLevel } from '../../../shared/utils/grade-progression';
+
+interface TeacherOption {
+  id: string;
+  name: string;
+  initials: string;
+  /** "Dicta 3 cursos: 2do y 3ro Primaria" */
+  load: string;
+  /** Una clase suya que coincide con el horario de este curso. */
+  clash: string;
+}
+
+interface TeacherClass extends ScheduleSlot {
+  courseId: string;
+  title: string;
+  grade: string;
+}
+
+const LIST = '/admin/cursos';
+const DEFAULT_START = '09:00';
+const DEFAULT_MINUTES = 120;
 
 @Component({
   selector: 'app-crear-curso',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ...ADMIN_SHARED],
+  imports: [FormsModule, NgTemplateOutlet, RouterLink, AdminCourseCoverComponent, AdminWeekComponent, ...PEOPLE_SHARED],
   templateUrl: './crear-curso.component.html',
   styleUrl: './crear-curso.component.css'
 })
 export class CrearCursoComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly adminService = inject(AdminService);
+  private readonly subjectCatalog = inject(SubjectCatalogService);
+
   isEditMode = signal(false);
   courseId = signal('');
+  /** Carga del curso que se edita. Sin sus datos no se deja guardar. */
+  protected readonly courseState = signal<Load>('ready');
   isLoading = signal(false);
   error = signal('');
-  success = signal('');
   scheduleError = signal('');
 
   teachers = signal<TeacherItem[]>([]);
+  protected readonly teachersState = signal<Load>('loading');
   existingCourses = signal<CourseItem[]>([]);
 
-  pageTitle = computed(() => this.isEditMode() ? 'Editar materia' : 'Nueva materia');
-
-  breadcrumbItems = computed(() => [
-    { label: 'Cursos', link: '/admin/cursos' },
-    { label: this.isEditMode() ? 'Editar' : 'Nueva' },
-  ]);
+  protected readonly pageTitle = computed(() => this.isEditMode() ? 'Editar curso' : 'Nuevo curso');
+  /** Curso guardado: el título no cambia mientras se edita. */
+  protected readonly savedName = signal('');
 
   academicYears = signal<AcademicYearItem[]>([]);
-  readonly weekDays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-  readonly weekDayShort = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-  readonly subjectCoverUrl = subjectCoverUrl;
-  readonly levels: { key: string; label: string }[] = [
-    { key: 'primaria', label: 'Primaria' },
-    { key: 'secundaria', label: 'Secundaria' },
-  ];
-
-  readonly calendarStartHour = 7;
-  readonly calendarEndHour = 18;
-  readonly hourSlots = computed(() => {
-    const slots: string[] = [];
-    for (let h = this.calendarStartHour; h <= this.calendarEndHour; h++) {
-      slots.push(`${String(h).padStart(2, '0')}:00`);
-    }
-    return slots;
-  });
-
-  private readonly defaultStartTime = '09:00';
-
-  scheduleDraft = signal<{ day: string; startTime: string; endTime: string }>({
-    day: '',
-    startTime: this.defaultStartTime,
-    endTime: this.addHoursToTime(this.defaultStartTime, 2),
-  });
+  protected readonly weekDays = SCHOOL_DAYS;
+  protected readonly plural = plural;
+  protected readonly hoursLabel = hoursLabel;
 
   formData = signal({
     subjectId: '',
@@ -92,35 +95,46 @@ export class CrearCursoComponent implements OnInit {
   private readonly courseAssignments = signal<AssignmentItem[]>([]);
   private readonly sections = signal<SectionItem[]>([]);
 
-  /** Secciones del grado elegido en el año lectivo del formulario. */
-  gradeSections = computed(() => {
+  /**
+   * El colegio solo tiene grados, pero el servidor guarda una sección en cada uno y la pide al asignar.
+   * Aquí se resuelve sin preguntar.
+   */
+  private readonly gradeSections = computed(() => {
     const { grade, academicYearId } = this.formData();
     return this.sectionsFor(this.sections(), grade, academicYearId);
   });
 
-  /** La sección elegida o, si el grado tiene una sola, esa. Vacía cuando hay que elegir. */
+  /** La que ya usa el curso o, si no, la del grado. Vacía si el grado aún no tiene ninguna. */
   selectedSectionId = computed(() => {
     const options = this.gradeSections();
     const chosen = this.formData().sectionId;
     if (options.some(s => s.id === chosen)) return chosen;
-    return options.length === 1 ? options[0].id : '';
+    return onePerGrade(options)[0]?.id ?? '';
   });
 
-  availableGrades = computed(() => {
-    const level = this.formData().level;
-    if (level === 'secundaria') return ['1ro Secundaria', '2do Secundaria', '3ro Secundaria', '4to Secundaria', '5to Secundaria'];
-    if (level === 'primaria')   return ['1ro Primaria', '2do Primaria', '3ro Primaria', '4to Primaria', '5to Primaria', '6to Primaria'];
-    if (level === 'inicial')    return ['3 años', '4 años', '5 años'];
-    return [];
-  });
+  // ── Grado y materia ─────────────────────────────────────────────────────────
 
-  catalogSubjects = computed(() => this.subjectCatalog.forLevel(this.formData().level));
+  /** Los grados a la vista de una vez: elegir uno ya dice de qué nivel es. */
+  protected readonly gradeRows = SCHOOL_GRADES.map(({ level, grades }) => ({
+    level, grades: grades.map(grade => ({ grade, short: grade.replace(` ${level}`, '') })),
+  }));
+
+  protected readonly subjects = computed(() => this.subjectCatalog.forLevel(this.formData().level).map(subject => ({
+    subject, photo: subjectCoverUrl(subject), taken: this.isSubjectTaken(subject),
+  })).sort((a, b) => Number(a.taken) - Number(b.taken)));
 
   selectedSubject = computed((): PredefinedSubject | undefined => {
     const id = this.formData().subjectId;
     if (id) return this.subjectCatalog.findById(id);
     return this.subjectCatalog.findByName(this.formData().name);
   });
+  protected readonly photo = computed(() => {
+    const subject = this.selectedSubject();
+    return subject ? subjectCoverUrl(subject) : '';
+  });
+
+  /** Al editar, el grado y la materia casi nunca cambian: se abren solo si se pide. */
+  protected readonly changingSubject = signal(false);
 
   takenSubjectNames = computed(() => {
     const grade = this.formData().grade;
@@ -135,6 +149,53 @@ export class CrearCursoComponent implements OnInit {
     return names;
   });
 
+  // ── Profesor ────────────────────────────────────────────────────────────────
+
+  protected readonly teacherQuery = signal('');
+  /** Al editar se ve quién lo dicta; la lista se abre para cambiarlo. */
+  protected readonly changingTeacher = signal(false);
+
+  private readonly teacherOptions = computed((): TeacherOption[] => {
+    const own = this.formData().schedule;
+    return this.teachers()
+      .map(teacher => ({ teacher, name: personName(teacher), classes: this.classesOf(teacher) }))
+      .sort((a, b) => byLastName(a.name, b.name))
+      .map(({ teacher, name, classes }) => {
+        const courses = new Map(this.assignmentsOf(teacher).map(a => [`${a.course?.name}|${a.course?.grade}`, a.course?.grade ?? '']));
+        const clash = classes.find(taught => own.some(slot => slotsOverlap(slot, taught)));
+        return {
+          id: teacher.id,
+          name: fullName(name) || 'Profesor sin nombre',
+          initials: initials(name),
+          load: courses.size ? `Dicta ${plural(courses.size, 'curso', 'cursos')}: ${listGrades(courses.values())}` : 'Todavía no dicta cursos',
+          clash: clash ? describeClass(clash) : '',
+        };
+      });
+  });
+  protected readonly teacher = computed(() => this.teacherOptions().find(option => option.id === this.formData().teacherId));
+  protected readonly teachersShown = computed(() =>
+    this.teacherOptions().filter(option => matchesWords(this.teacherQuery(), option.name)));
+
+  private classesOf(teacher: TeacherItem | undefined): TeacherClass[] {
+    return this.assignmentsOf(teacher).flatMap(({ course }) => course?.id === this.courseId() ? [] :
+      (course?.schedule ?? []).map(slot => ({ ...slot, courseId: course?.id ?? '', title: course?.name ?? 'Curso', grade: course?.grade ?? '' })));
+  }
+
+  /** Lo que dicta en el año del formulario: los cursos de años cerrados no le ocupan la semana. */
+  private assignmentsOf(teacher: TeacherItem | undefined) {
+    const year = this.formData().academicYearId;
+    return (teacher?.assignments ?? []).filter(({ academicYearId, section }) => {
+      const own = academicYearId ?? section?.academicYearId;
+      return !year || !own || own === year;
+    });
+  }
+
+  // ── Horario ─────────────────────────────────────────────────────────────────
+
+  /** La clase que se está por agregar. Puede repetirse en varios días a la vez. */
+  protected readonly draft = signal({ days: [] as string[], startTime: DEFAULT_START, endTime: addMinutes(DEFAULT_START, DEFAULT_MINUTES) });
+  protected readonly slots = computed(() => sortSlots(this.formData().schedule));
+
   occupiedCourses = computed(() => {
     const grade = this.formData().grade;
     const currentId = this.courseId();
@@ -146,51 +207,65 @@ export class CrearCursoComponent implements OnInit {
     });
   });
 
-  occupiedBlockCount = computed(() =>
-    this.occupiedCourses().reduce((n, c) => n + (c.schedule?.length ?? 0), 0)
-  );
+  /** Clases del profesor elegido en otros grados. Las de este grado ya se ven como horas tomadas. */
+  private readonly teacherElsewhere = computed(() => {
+    const { teacherId, grade } = this.formData();
+    const seen = new Set<string>();
+    return this.classesOf(this.teachers().find(t => t.id === teacherId)).filter(taught => {
+      const key = `${taught.courseId} ${taught.day} ${taught.startTime}`;
+      return taught.grade !== grade && !seen.has(key) && !!seen.add(key);
+    });
+  });
 
-  hasSchedule = computed(() => this.formData().schedule.length > 0);
+  /** La semana del grado, con este curso y las horas en que el profesor ya está en otra aula. */
+  protected readonly week = computed((): WeekBlock[] => {
+    const { schedule, name } = this.formData();
+    const { days, startTime, endTime } = this.draft();
+    const title = name || 'Este curso';
+    const busy = this.occupiedCourses().flatMap(course =>
+      (course.schedule ?? []).map((slot): WeekBlock => ({ ...slot, title: course.name, tone: 'busy' })));
+    const elsewhere = this.teacherElsewhere();
+    const own = schedule.map((slot): WeekBlock => {
+      const clash = elsewhere.find(taught => slotsOverlap(slot, taught));
+      return { ...slot, title, note: clash && `También en ${gradeName(clash.grade ?? '')}`, tone: clash ? 'clash' : 'own' };
+    });
+    const next = startTime && startTime < endTime ? days.map((day): WeekBlock => {
+      const slot = { day, startTime, endTime };
+      return { ...slot, title, tone: [...schedule, ...busy, ...elsewhere].some(other => slotsOverlap(slot, other)) ? 'clash' : 'draft' };
+    }) : [];
+    // Dónde está el profesor solo importa en las horas que el grado tiene libres.
+    const away = elsewhere.filter((taught, i) =>
+      ![...busy, ...own, ...next, ...elsewhere.slice(0, i)].some(other => slotsOverlap(taught, other)))
+      .map(({ title: other, grade, day, startTime: from, endTime: to }): WeekBlock =>
+        ({ day, startTime: from, endTime: to, title: other, note: grade, tone: 'away' }));
+    return [...busy, ...away, ...own, ...next];
+  });
+  protected readonly shows = computed(() => {
+    const tones = new Set(this.week().map(block => block.tone));
+    return { own: tones.has('own'), busy: tones.has('busy'), away: tones.has('away') };
+  });
 
-  readyCount = computed(() => {
+  /** No impide guardar: el colegio decide, pero lo ve antes. */
+  protected readonly teacherClash = computed(() => {
+    const clash = this.teacherElsewhere().find(taught => this.formData().schedule.some(slot => slotsOverlap(slot, taught)));
+    return clash ? describeClass(clash) : '';
+  });
+
+  // ── Resumen y lo que falta ──────────────────────────────────────────────────
+
+  protected readonly when = computed(() => whenTaught(this.formData().schedule));
+  protected readonly missing = computed(() => {
     const d = this.formData();
-    let n = 0;
-    if (d.level) n++;
-    if (d.grade) n++;
-    if (d.subjectId || d.name) n++;
-    if (d.teacherId) n++;
-    return n;
+    return joinWords([
+      !d.grade ? 'grado' : '',
+      !d.name ? 'materia' : '',
+      !d.teacherId ? 'profesor' : '',
+    ].filter(Boolean));
   });
-
-  formReady = computed(() => this.readyCount() === 4);
-
-  coverPreview = computed(() => {
-    const s = this.selectedSubject();
-    if (s) return subjectCoverUrl(s);
-    return resolveCourseCoverUrl({ name: this.formData().name });
-  });
-
-  asideInitials = computed(() => {
-    const name = this.formData().name.trim();
-    if (!name) return 'SML';
-    const parts = name.split(/\s+/).filter(w => !/^(y|de|del|la|el|para)$/i.test(w));
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-  });
-
-  constructor(
-    private route: ActivatedRoute,
-    private router: Router,
-    private adminService: AdminService,
-    private subjectCatalog: SubjectCatalogService,
-  ) {}
 
   ngOnInit() {
     this.subjectCatalog.load().subscribe();
-    this.adminService.getAllTeachers().subscribe({
-      next: ({ data }) => this.teachers.set(data),
-      error: () => this.teachers.set([])
-    });
+    this.loadTeachers();
 
     this.loadExistingCourses();
 
@@ -216,37 +291,39 @@ export class CrearCursoComponent implements OnInit {
         this.loadCourse(params['id']);
       }
     });
+
+    // «Agregar» desde un grado de la lista ya trae el grado elegido.
+    const grade = this.route.snapshot?.queryParamMap?.get('grado') ?? '';
+    if (!this.isEditMode() && levelOf(grade)) this.selectGrade(grade);
+  }
+
+  protected loadTeachers() {
+    this.teachersState.set('loading');
+    this.adminService.getAllTeachers().subscribe({
+      next: ({ data }) => {
+        this.teachers.set(data);
+        this.teachersState.set('ready');
+      },
+      error: () => this.teachersState.set('failed'),
+    });
   }
 
   isSubjectTaken(subject: PredefinedSubject): boolean {
     return this.takenSubjectNames().has(subject.name.toLowerCase());
   }
 
-  selectLevel(level: string) {
-    this.formData.update(d => ({
-      ...d,
-      level,
-      grade: '',
-      subjectId: this.isEditMode() ? d.subjectId : '',
-      name: this.isEditMode() ? d.name : '',
-      code: this.isEditMode() ? d.code : '',
-    }));
-  }
-
   selectGrade(grade: string) {
-    this.formData.update(d => ({ ...d, grade }));
+    const level = gradeLevel(grade).toLowerCase();
+    this.formData.update(d => {
+      // Una materia puede no existir en el otro nivel; al editar se conserva la que ya tiene.
+      const keep = this.isEditMode() || level === d.level;
+      return { ...d, level, grade, ...(keep ? {} : { subjectId: '', name: '', code: '' }) };
+    });
+    if (!this.isEditMode() && this.takenSubjectNames().has(this.formData().name.toLowerCase())) {
+      this.formData.update(d => ({ ...d, subjectId: '', name: '', code: '' }));
+    }
     this.refreshCode();
     this.loadExistingCourses(grade);
-  }
-
-  /** Cada sección tiene su propio docente: al cambiar de sección se muestra el que le toca. */
-  selectSection(sectionId: string) {
-    const assigned = this.assignmentIn(sectionId)?.teacher?.id;
-    this.formData.update(d => ({
-      ...d,
-      sectionId,
-      teacherId: this.isEditMode() ? assigned ?? '' : d.teacherId,
-    }));
   }
 
   private assignmentIn(sectionId: string): AssignmentItem | undefined {
@@ -286,6 +363,7 @@ export class CrearCursoComponent implements OnInit {
   }
 
   loadCourse(id: string) {
+    this.courseState.set('loading');
     forkJoin({
       course: this.adminService.getCourse(id),
       assignments: this.adminService.getAllTeacherAssignments(),
@@ -306,7 +384,7 @@ export class CrearCursoComponent implements OnInit {
           : rawLevel.includes('prim')
             ? 'primaria'
             : rawLevel.includes('inic')
-              ? 'primaria'
+              ? 'inicial'
               : '';
 
         const subject = this.subjectCatalog.findByName(course.name);
@@ -324,80 +402,65 @@ export class CrearCursoComponent implements OnInit {
           teacherId: a?.teacher?.id ?? '',
           sectionId: a?.section?.id ?? '',
         }));
+        this.savedName.set([course.name, gradeName(course.grade ?? '')].filter(Boolean).join(', '));
+        this.changingTeacher.set(!a?.teacher?.id);
+        this.courseState.set('ready');
       },
-      error: () => this.error.set('No se pudo cargar el curso')
+      error: () => this.courseState.set('failed'),
     });
   }
 
-  updateScheduleDraft(field: 'day' | 'startTime' | 'endTime', value: string) {
-    if (field === 'startTime') {
-      this.scheduleDraft.update(d => ({
-        ...d,
-        startTime: value,
-        endTime: this.addHoursToTime(value, 2),
-      }));
-      return;
-    }
-    this.scheduleDraft.update(d => ({ ...d, [field]: value }));
-  }
-
-  addScheduleBlock() {
+  protected toggleDay(day: string) {
     this.scheduleError.set('');
-    const d = this.scheduleDraft();
+    this.draft.update(d => ({ ...d, days: d.days.includes(day) ? d.days.filter(x => x !== day) : [...d.days, day] }));
+  }
 
-    if (!d.day) {
-      this.scheduleError.set('Selecciona un día');
-      return;
-    }
-    if (!d.startTime || !d.endTime) {
-      this.scheduleError.set('Completa hora de inicio y hora de fin');
-      return;
-    }
-    if (d.startTime >= d.endTime) {
-      this.scheduleError.set('La hora de inicio debe ser menor que la hora de fin');
-      return;
-    }
-
-    const ownOverlap = this.formData().schedule.find(s => this.slotsOverlap(d, s));
-    if (ownOverlap) {
-      this.scheduleError.set(`Ya hay un bloque en ${d.day} que se cruza con ese horario`);
-      return;
-    }
-
-    const busy = this.findOccupiedOverlap(d.day, d.startTime, d.endTime);
-    if (busy) {
-      this.scheduleError.set(
-        `Ese horario se cruza con ${busy.course.name} (${busy.block.startTime} – ${busy.block.endTime})`
-      );
-      return;
-    }
-
-    const newBlock: ScheduleSlot = { day: d.day, startTime: d.startTime, endTime: d.endTime };
-    this.formData.update(f => ({ ...f, schedule: [...f.schedule, newBlock] }));
-    this.scheduleDraft.set({
-      day: '',
-      startTime: this.defaultStartTime,
-      endTime: this.addHoursToTime(this.defaultStartTime, 2),
+  /** Al mover el inicio, la clase conserva su duración. */
+  protected setStart(startTime: string) {
+    this.scheduleError.set('');
+    this.draft.update(d => {
+      const length = toMinutes(d.endTime) - toMinutes(d.startTime);
+      return { ...d, startTime, endTime: startTime ? addMinutes(startTime, length > 0 ? length : DEFAULT_MINUTES) : d.endTime };
     });
+  }
+
+  protected setEnd(endTime: string) {
+    this.scheduleError.set('');
+    this.draft.update(d => ({ ...d, endTime }));
+  }
+
+  /** Agrega la clase en cada día elegido. Si uno se cruza, no agrega ninguno y dice con qué. */
+  addScheduleBlock(): boolean {
+    const { days, startTime, endTime } = this.draft();
+    const slots = sortSlots(days.map(day => ({ day, startTime, endTime })));
+    const problem = this.draftProblem(slots);
+    this.scheduleError.set(problem);
+    if (problem) return false;
+    this.formData.update(f => ({ ...f, schedule: [...f.schedule, ...slots] }));
+    this.draft.update(d => ({ ...d, days: [] }));
+    return true;
+  }
+
+  private draftProblem(slots: ScheduleSlot[]): string {
+    const { startTime, endTime } = this.draft();
+    if (!slots.length) return 'Elige al menos un día.';
+    if (!startTime || !endTime) return 'Completa la hora de inicio y la de fin.';
+    if (startTime >= endTime) return 'La clase debe terminar después de empezar.';
+    for (const slot of slots) {
+      const own = this.formData().schedule.find(other => slotsOverlap(slot, other));
+      if (own) return `Este curso ya tiene clase el ${own.day.toLowerCase()} de ${hoursLabel(own)}.`;
+      const busy = this.findOccupiedOverlap(slot);
+      if (busy) return `El ${slot.day.toLowerCase()} se cruza con ${busy.course.name}, de ${hoursLabel(busy.block)}.`;
+    }
+    return '';
   }
 
   removeScheduleBlock(block: ScheduleSlot) {
+    this.scheduleError.set('');
     this.formData.update(f => ({
       ...f,
       schedule: f.schedule.filter(s => !(s.day === block.day && s.startTime === block.startTime && s.endTime === block.endTime))
     }));
-  }
-
-  clearAllSchedule() {
-    this.formData.update(f => ({ ...f, schedule: [] }));
-  }
-
-  private addHoursToTime(time: string, hours: number): string {
-    const [h, m] = (time || this.defaultStartTime).split(':').map(Number);
-    const wrapped = (((h || 0) + hours) * 60 + (m || 0) + 24 * 60) % (24 * 60);
-    const hh = Math.floor(wrapped / 60);
-    const mm = wrapped % 60;
-    return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   }
 
   private loadExistingCourses(grade?: string) {
@@ -417,115 +480,60 @@ export class CrearCursoComponent implements OnInit {
     });
   }
 
-  private findOccupiedOverlap(
-    day: string,
-    startTime: string,
-    endTime: string
-  ): { course: CourseItem; block: ScheduleSlot } | null {
-    const probe = { day, startTime, endTime };
+  private findOccupiedOverlap(slot: ScheduleSlot): { course: CourseItem; block: ScheduleSlot } | null {
     for (const course of this.occupiedCourses()) {
       for (const block of course.schedule ?? []) {
-        if (this.slotsOverlap(probe, block)) return { course, block };
+        if (slotsOverlap(slot, block)) return { course, block };
       }
     }
     return null;
   }
 
-  private slotsOverlap(
-    a: { day: string; startTime: string; endTime: string },
-    b: ScheduleSlot
-  ): boolean {
-    if (!this.sameDay(a.day, b.day)) return false;
-    return !(a.endTime <= b.startTime || a.startTime >= b.endTime);
-  }
-
-  private sameDay(a: string, b: string): boolean {
-    return this.normalizeDay(a) === this.normalizeDay(b);
-  }
-
-  private normalizeDay(day: string): string {
-    return (day || '')
-      .trim()
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
-  }
-
-  private timeToMinutes(time: string): number {
-    const [h, m] = time.split(':').map(Number);
-    return h * 60 + (m || 0);
-  }
-
-  getBlockTop(startTime: string): number {
-    return Math.max(0, this.timeToMinutes(startTime) - this.calendarStartHour * 60);
-  }
-
-  getBlockHeight(startTime: string, endTime: string): number {
-    return Math.max(20, this.timeToMinutes(endTime) - this.timeToMinutes(startTime));
-  }
-
-  getBlocksForDay(day: string): ScheduleSlot[] {
-    return this.formData().schedule
-      .filter(s => this.sameDay(s.day, day))
-      .sort((a, b) => a.startTime.localeCompare(b.startTime));
-  }
-
-  getOccupiedBlocksForDay(day: string): { course: CourseItem; block: ScheduleSlot }[] {
-    const result: { course: CourseItem; block: ScheduleSlot }[] = [];
-    for (const course of this.occupiedCourses()) {
-      for (const block of course.schedule ?? []) {
-        if (this.sameDay(block.day, day)) result.push({ course, block });
-      }
-    }
-    return result.sort((a, b) => a.block.startTime.localeCompare(b.block.startTime));
-  }
-
-  courseAccent(course: CourseItem): string {
-    return course.color || '#5c6b7e';
+  protected goBack() {
+    goBackTo(this.router, this.location, LIST);
   }
 
   onSubmit() {
-    this.isLoading.set(true);
+    if (this.isLoading() || this.courseState() !== 'ready') return;
     this.error.set('');
-    this.success.set('');
+    // Días marcados que no se llegaron a agregar: se agregan ahora, para no perderlos sin aviso.
+    if (this.draft().days.length && !this.addScheduleBlock()) {
+      this.error.set(`Revisa el horario. ${this.scheduleError()}`);
+      return;
+    }
+    this.isLoading.set(true);
     const d = this.formData();
 
     if (!d.level || !d.grade) {
-      this.error.set('Elige nivel y grado');
+      this.error.set('Elige el grado.');
       this.isLoading.set(false);
       return;
     }
 
     if (!d.name || !d.code) {
-      this.error.set('Elige una materia del catálogo');
+      this.error.set('Elige la materia.');
       this.isLoading.set(false);
       return;
     }
 
     if (!d.teacherId) {
-      this.error.set('Selecciona el profesor del curso.');
+      this.error.set('Elige el profesor.');
       this.isLoading.set(false);
       return;
     }
 
     if (!d.academicYearId) {
-      this.error.set('No hay año lectivo vigente.');
-      this.isLoading.set(false);
-      return;
-    }
-
-    if (this.gradeSections().length > 1 && !this.selectedSectionId()) {
-      this.error.set('Este grado tiene varias secciones. Elige a cuál corresponde.');
+      this.error.set('No hay un año académico vigente. Créalo antes de guardar cursos.');
       this.isLoading.set(false);
       return;
     }
 
     const clash = d.schedule
-      .map(slot => this.findOccupiedOverlap(slot.day, slot.startTime, slot.endTime))
+      .map(slot => this.findOccupiedOverlap(slot))
       .find((hit): hit is { course: CourseItem; block: ScheduleSlot } => hit != null);
     if (clash) {
       this.error.set(
-        `El horario se cruza con ${clash.course.name} (${clash.block.day} ${clash.block.startTime} – ${clash.block.endTime}). Elige otra hora.`
+        `El horario se cruza con ${clash.course.name}, el ${clash.block.day.toLowerCase()} de ${hoursLabel(clash.block)}. Elige otra hora.`
       );
       this.isLoading.set(false);
       return;
@@ -558,7 +566,7 @@ export class CrearCursoComponent implements OnInit {
         )
       ),
       catchError(err => {
-        this.error.set(this.extractApiMessage(err) || 'Error al guardar el curso');
+        this.error.set(this.extractApiMessage(err) || 'No se pudo guardar el curso. Vuelve a intentarlo.');
         this.isLoading.set(false);
         throw err;
       })
@@ -575,7 +583,8 @@ export class CrearCursoComponent implements OnInit {
           return;
         }
 
-        this.router.navigate(['/admin/cursos']);
+        leaveNotice({ text: wasCreate ? `Se creó ${d.name} de ${gradeName(d.grade)}.` : `Se guardaron los cambios de ${d.name}, ${gradeName(d.grade)}.` });
+        this.goBack();
       },
       error: () => {},
     });
@@ -616,7 +625,7 @@ export class CrearCursoComponent implements OnInit {
         const apiMsg = this.extractApiMessage(err);
         const message = apiMsg
           ? `El curso se guardó, pero no se pudo registrar al profesor: ${apiMsg}.`
-          : 'El curso se guardó, pero no se pudo registrar al profesor. Reintenta o gestiónalo desde "Asignación docente".';
+          : 'El curso se guardó, pero no se pudo registrar al profesor. Reintenta o asígnalo desde la ficha del profesor.';
         return of({ ok: false, message } as const);
       }),
       switchMap(result => {
@@ -649,9 +658,6 @@ export class CrearCursoComponent implements OnInit {
         this.sections.set(data ?? []);
         const found = this.selectedSectionId();
         if (found) return of(found);
-        if (this.gradeSections().length > 1) {
-          return throwError(() => new Error('Este grado tiene varias secciones. Elige a cuál corresponde.'));
-        }
         return this.adminService
           .createSection({ name: 'A', grade, level: this.mapLevelToApi(level), academicYearId, capacity: 30 })
           .pipe(map(section => section.id));
@@ -668,4 +674,14 @@ export class CrearCursoComponent implements OnInit {
   update(field: string, value: unknown) {
     this.formData.update(fd => ({ ...fd, [field]: value } as typeof fd));
   }
+}
+
+/** "Comunicación en 5to Primaria, el lunes de 08:00 a 09:30" */
+function describeClass(taught: TeacherClass): string {
+  return `${taught.title}${taught.grade ? ` en ${gradeName(taught.grade)}` : ''}, el ${taught.day.toLowerCase()} de ${hoursLabel(taught)}`;
+}
+
+function addMinutes(time: string, minutes: number): string {
+  const total = Math.min(toMinutes(time) + minutes, 23 * 60 + 59);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }

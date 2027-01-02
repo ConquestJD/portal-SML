@@ -10,6 +10,8 @@ import {
   TeacherCourse,
   TeacherService,
 } from '../../../services/teacher.service';
+import { resolveCourseCoverUrl } from '../../../shared/utils/course-cover';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 @Component({
   selector: 'app-dashboard-profesor',
@@ -37,33 +39,6 @@ export class DashboardProfesorComponent implements OnInit {
 
   previewCourses = computed(() => this.teacherCourses().slice(0, 6));
   previewActivity = computed(() => this.recentActivity().slice(0, 6));
-
-  hasAttention = computed(() =>
-    this.pendingGrading() > 0 || this.attendancePending() > 0 || this.unreadComunicados() > 0
-  );
-
-  censusLine = computed(() => {
-    const courses = this.totalCourses();
-    const students = this.totalStudents();
-    const courseLabel = courses === 1 ? '1 curso' : `${courses} cursos`;
-    const studentLabel = students === 1 ? '1 estudiante' : `${students} estudiantes`;
-    if (!courses) return 'Sin cursos asignados aún';
-    return `${courseLabel} · ${studentLabel} en lista`;
-  });
-
-  directory = [
-    { label: 'Cursos', hint: 'Aulas a tu cargo', link: '/profesor/cursos', photo: '/images/heroes/courses.webp' },
-    { label: 'Actividad', hint: 'Entregas y publicaciones', link: '/profesor/actividad', photo: '/images/heroes/tasks.webp' },
-    { label: 'Comunicados', hint: 'Mural del aula', link: '/profesor/comunicados', photo: '/images/heroes/announcements.webp' },
-    { label: 'Mensajería', hint: 'Correspondencia', link: '/profesor/mensajeria', photo: '/images/heroes/messages.webp' },
-  ];
-
-  actions = [
-    { label: 'Abrir mis cursos', hint: 'Tareas, notas y material', link: '/profesor/cursos' },
-    { label: 'Revisar actividad', hint: 'Entregas recientes', link: '/profesor/actividad' },
-    { label: 'Publicar comunicado', hint: 'Aviso a las familias', link: '/profesor/comunicados' },
-    { label: 'Escribir un mensaje', hint: 'Correspondencia del aula', link: '/profesor/mensajeria' },
-  ];
 
   constructor(
     private dashboardService: DashboardService,
@@ -128,16 +103,11 @@ export class DashboardProfesorComponent implements OnInit {
   courseSubtitle(c: TeacherCourse): string {
     const grade = (c.course?.grade ?? '').trim();
     const level = (c.course?.level ?? '').trim();
-    return [grade, level].filter(Boolean).join(' · ');
+    return gradeWithLevel(grade, level);
   }
 
-  courseInitial(c: TeacherCourse): string {
-    const name = (c.course?.name ?? '').trim();
-    return name ? name.charAt(0).toUpperCase() : '·';
-  }
-
-  courseColor(c: TeacherCourse): string {
-    return (c.course?.color || '').trim() || '#003366';
+  coverUrl(c: TeacherCourse): string {
+    return resolveCourseCoverUrl({ name: c.course?.name });
   }
 
   rosterStudentCount(c: TeacherCourse): number {
@@ -148,7 +118,7 @@ export class DashboardProfesorComponent implements OnInit {
 
   rosterLabel(c: TeacherCourse): string {
     const n = this.rosterStudentCount(c);
-    return n === 1 ? '1 estudiante' : `${n} estudiantes`;
+    return n === 1 ? '1 alumno' : `${n} alumnos`;
   }
 
   kindLabel(kind: TeacherActivityItem['kind']): string {
@@ -199,20 +169,9 @@ export class DashboardProfesorComponent implements OnInit {
     return 'Buenas noches';
   }
 
-  weekdayLabel(): string {
-    return this.capitalize(new Date().toLocaleDateString('es-PE', { weekday: 'long' }));
-  }
-
-  dayNumber(): string {
-    return String(new Date().getDate());
-  }
-
-  monthYearLabel(): string {
-    return this.capitalize(new Date().toLocaleDateString('es-PE', { month: 'long', year: 'numeric' }));
-  }
-
-  private capitalize(value: string): string {
-    if (!value) return '';
-    return value.charAt(0).toUpperCase() + value.slice(1);
+  /** "Sábado 2 de enero de 2027" */
+  todayLabel(): string {
+    const today = new Date().toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '');
+    return today.charAt(0).toUpperCase() + today.slice(1);
   }
 }

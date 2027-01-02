@@ -1,227 +1,91 @@
-<div class="prof-page">
-
-  <header class="prof-page__hero">
-    <img class="prof-page__hero-photo" src="/images/heroes/courses.webp" alt="" decoding="async" />
-    <div class="prof-page__hero-veil"></div>
-    <div class="prof-page__hero-content">
-      <img src="/only-logo.png" alt="" class="prof-page__crest" />
-      <div>
-        <h1 class="prof-page__title">Mis cursos</h1>
-        <p class="prof-page__brand">Santa María Laura</p>
-      </div>
-    </div>
-  </header>
-
-  <div class="prof-page__body">
-
-    <section class="metrics" aria-label="Resumen">
-      <div class="metric">
-        <span class="metric__n">{{ courses().length }}</span>
-        <span class="metric__l">Cursos</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ rosterCountsLoading() ? '…' : totalStudents() }}</span>
-        <span class="metric__l">Estudiantes</span>
-      </div>
-      <div class="metric" [class.metric--alert]="pendingTotal() > 0">
-        <span class="metric__n">{{ pendingTotal() }}</span>
-        <span class="metric__l">Por calificar</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ availableGrades().length }}</span>
-        <span class="metric__l">Grados</span>
-      </div>
-    </section>
-
-    @if (pendingTotal() > 0 && !loading()) {
-      <section class="pulse" aria-label="Pendientes">
-        <a routerLink="/profesor/actividad" class="pulse__item">
-          <span class="pulse__n">{{ pendingTotal() }}</span>
-          <span class="pulse__l">Tareas por calificar en tus cursos</span>
-        </a>
-      </section>
+<header class="head">
+  <div class="head__text">
+    <h1>Mis cursos</h1>
+    @if (!loading() && courses().length > 0) {
+      <p class="head__lead">
+        {{ courses().length }} {{ courses().length === 1 ? 'curso' : 'cursos' }}@if (!rosterCountsLoading()) {, {{ totalStudents() }} {{ totalStudents() === 1 ? 'alumno' : 'alumnos' }}}
+      </p>
     }
+  </div>
+</header>
 
+<div class="prof-page__body">
+  @if (loading()) {
+    <p class="feed__empty" role="status">Cargando tus cursos…</p>
+  } @else if (error()) {
+    <div class="prof-alert" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" class="prof-link" (click)="load()">Reintentar</button>
+    </div>
+  } @else if (courses().length === 0) {
+    <p class="feed__empty">Aún no tienes cursos. Cuando la dirección te asigne uno aparecerá aquí.</p>
+  } @else {
     <div class="toolbar">
       <label class="search">
         <span class="visually-hidden">Buscar curso</span>
-        <input
-          type="search"
-          placeholder="Materia, código o grado…"
-          [ngModel]="searchQuery()"
-          (ngModelChange)="searchQuery.set($event)"
-        />
+        <input type="search" placeholder="Curso, código o grado" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" />
       </label>
-      <select
-        [ngModel]="filterGrade()"
-        (ngModelChange)="filterGrade.set($event)"
-        name="filterGrade"
-        aria-label="Grado"
-      >
-        <option value="">Grado</option>
-        @for (g of availableGrades(); track g) {
-          <option [value]="g">{{ g }}</option>
-        }
-      </select>
+      @if (availableGrades().length > 1) {
+        <select name="filterGrade" aria-label="Grado" [ngModel]="filterGrade()" (ngModelChange)="filterGrade.set($event)">
+          <option value="">Todos los grados</option>
+          @for (g of availableGrades(); track g) {
+            <option [value]="g">{{ g }}</option>
+          }
+        </select>
+      }
       @if (hasActiveFilters()) {
         <button type="button" class="prof-link" (click)="resetFilters()">Limpiar</button>
       }
-      <div class="view-toggle" role="group" aria-label="Tipo de vista">
-        <button type="button" [class.active]="viewMode() === 'catalog'" (click)="viewMode.set('catalog')">Catálogo</button>
-        <button type="button" [class.active]="viewMode() === 'list'" (click)="viewMode.set('list')">Lista</button>
+      <div class="view-toggle" role="group" aria-label="Cómo ver los cursos">
+        <button type="button" [class.active]="viewMode() === 'catalog'" [attr.aria-pressed]="viewMode() === 'catalog'" (click)="viewMode.set('catalog')">Tarjetas</button>
+        <button type="button" [class.active]="viewMode() === 'list'" [attr.aria-pressed]="viewMode() === 'list'" (click)="viewMode.set('list')">Lista</button>
       </div>
     </div>
 
-    @if (hasActiveFilters() && !loading() && courses().length > 0) {
-      <p class="roster-count">{{ filteredCourses().length }} de {{ courses().length }}</p>
-    }
-
-    @if (loading()) {
-      <p class="feed__empty">Cargando tus cursos…</p>
-    } @else if (error()) {
-      <div class="prof-alert" role="alert">
-        <p>{{ error() }}</p>
-        <button type="button" class="prof-link" (click)="load()">Reintentar</button>
-      </div>
-    } @else if (courses().length === 0) {
-      <section class="feed">
-        <p class="feed__empty">No tienes cursos asignados. Cuando la administración te vincule a uno aparecerán aquí.</p>
-      </section>
-    } @else if (filteredCourses().length === 0) {
-      <section class="feed">
-        <p class="feed__empty">No hay cursos con esos criterios.</p>
-      </section>
+    @if (sortedCourses().length === 0) {
+      <p class="feed__empty">Ningún curso coincide con esa búsqueda.</p>
     } @else if (viewMode() === 'catalog') {
-      <div class="roster" aria-label="Catálogo de cursos">
-        @for (group of groupedCourses(); track group.grade) {
-          <section class="roster-group">
-            <header class="roster-group__head">
-              <div>
-                @if (group.level) {
-                  <p class="roster-group__kicker">{{ levelLabel(group.level) }}</p>
+      <div class="courses">
+        @for (course of sortedCourses(); track course.id) {
+          <a [routerLink]="['/profesor/cursos', course.id]" class="course">
+            <img [src]="coverUrl(course)" alt="" width="640" height="320" loading="lazy" />
+            <div class="course__body">
+              <h3>{{ getCourseName(course) }}</h3>
+              <p>{{ gradeLabel(course) }}</p>
+              <p>{{ formatScheduleHint(course) }}</p>
+              <div class="course__foot">
+                <span>{{ rosterCountsLoading() ? '…' : getStudentCount(course) }} {{ getStudentCount(course) === 1 ? 'alumno' : 'alumnos' }}</span>
+                @if ((course.pendingGrading ?? 0) > 0) {
+                  <span class="is-alert">{{ course.pendingGrading }} por calificar</span>
                 }
-                <h2 class="roster-group__title">{{ group.grade }}</h2>
               </div>
-              <span class="roster-group__n">{{ group.courses.length }}</span>
-            </header>
-
-            <div class="tc-grid">
-              @for (course of group.courses; track course.id) {
-                <a
-                  [routerLink]="['/profesor/cursos', course.id]"
-                  class="tc-card"
-                  [style.--course-accent]="getCourseColor(course)"
-                >
-                  <div class="tc-card__media">
-                    <img
-                      class="tc-card__img"
-                      [src]="coverUrl(course)"
-                      [alt]="coverAlt(course)"
-                      loading="lazy"
-                    />
-                    <div class="tc-card__veil"></div>
-                    @if (getCourseCode(course)) {
-                      <span class="tc-card__code">{{ getCourseCode(course) }}</span>
-                    }
-                    @if ((course.pendingGrading ?? 0) > 0) {
-                      <span class="tc-card__pending">{{ course.pendingGrading }} por calificar</span>
-                    }
-                  </div>
-                  <div class="tc-card__body">
-                    <h3 class="tc-card__title">{{ getCourseName(course) }}</h3>
-                    <div class="day-strip" aria-label="Días de clase">
-                      @for (day of weekDays; track day; let i = $index) {
-                        <span
-                          class="day-strip__cell"
-                          [class.is-on]="dayHasClass(course, day)"
-                          [title]="day">{{ weekDayShort[i] }}</span>
-                      }
-                    </div>
-                    <p class="tc-card__meta">
-                      @if (hoursLabel(course)) { {{ hoursLabel(course) }} · }
-                      {{ formatScheduleHint(course) }}
-                    </p>
-                    <div class="tc-card__metrics">
-                      <div class="tc-stat">
-                        <span class="tc-stat__value">{{ rosterCountsLoading() ? '…' : getStudentCount(course) }}</span>
-                        <span class="tc-stat__label">Estudiantes</span>
-                      </div>
-                      <div class="tc-stat" [class.tc-stat--alert]="(course.pendingGrading ?? 0) > 0">
-                        <span class="tc-stat__value">{{ course.pendingGrading ?? 0 }}</span>
-                        <span class="tc-stat__label">Pendientes</span>
-                      </div>
-                      <div class="tc-stat">
-                        <span class="tc-stat__value">{{ course.averageGrade ?? '—' }}</span>
-                        <span class="tc-stat__label">Promedio</span>
-                      </div>
-                    </div>
-                  </div>
-                </a>
-              }
             </div>
-          </section>
+          </a>
         }
       </div>
     } @else {
-      <div class="roster" aria-label="Lista de cursos">
-        @for (group of groupedCourses(); track group.grade) {
-          <section class="roster-group">
-            <header class="roster-group__head">
-              <div>
-                @if (group.level) {
-                  <p class="roster-group__kicker">{{ levelLabel(group.level) }}</p>
-                }
-                <h2 class="roster-group__title">{{ group.grade }}</h2>
-              </div>
-              <span class="roster-group__n">{{ group.courses.length }}</span>
-            </header>
-            <div class="tc-table-wrap">
-              <table class="tc-table">
-                <thead>
-                  <tr>
-                    <th>Materia</th>
-                    <th>Horario</th>
-                    <th class="tc-table__center">Estudiantes</th>
-                    <th class="tc-table__center">Pendientes</th>
-                    <th class="tc-table__center">Promedio</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (course of group.courses; track course.id) {
-                    <tr>
-                      <td>
-                        <div class="tc-table-course">
-                          <span class="tc-table-course__swatch" [style.background]="getCourseColor(course)"></span>
-                          <div>
-                            <strong>{{ getCourseName(course) }}</strong>
-                            @if (getCourseCode(course)) {
-                              <span class="tc-code">{{ getCourseCode(course) }}</span>
-                            }
-                          </div>
-                        </div>
-                      </td>
-                      <td class="tc-table__muted">{{ formatScheduleHint(course) }}</td>
-                      <td class="tc-table__center">{{ rosterCountsLoading() ? '…' : getStudentCount(course) }}</td>
-                      <td class="tc-table__center">
-                        @if ((course.pendingGrading ?? 0) > 0) {
-                          <span class="tc-badge tc-badge--warn">{{ course.pendingGrading }}</span>
-                        } @else {
-                          <span class="tc-badge tc-badge--ok">0</span>
-                        }
-                      </td>
-                      <td class="tc-table__center">{{ course.averageGrade ?? '—' }}</td>
-                      <td class="tc-table__end">
-                        <a [routerLink]="['/profesor/cursos', course.id]" class="prof-link">Abrir</a>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </section>
-        }
+      <div class="table-box">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Curso</th>
+              <th scope="col">Grado</th>
+              <th scope="col">Horario</th>
+              <th scope="col">Alumnos</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (course of sortedCourses(); track course.id) {
+              <tr>
+                <td><a [routerLink]="['/profesor/cursos', course.id]">{{ getCourseName(course) }}</a></td>
+                <td>{{ gradeLabel(course) }}</td>
+                <td>{{ formatScheduleHint(course) }}</td>
+                <td>{{ rosterCountsLoading() ? '…' : getStudentCount(course) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
     }
-  </div>
+  }
 </div>

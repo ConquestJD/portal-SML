@@ -1,266 +1,39 @@
-<div class="adm-page">
-
-  <header class="adm-page__hero">
-    <img class="adm-page__hero-photo" src="/images/heroes/settings.webp" alt="" decoding="async" />
-    <div class="adm-page__hero-veil"></div>
-    <div class="adm-page__hero-content">
-      <img src="/only-logo.png" alt="" class="adm-page__crest" />
-      <div>
-        <h1 class="adm-page__title">Configuración</h1>
-        <p class="adm-page__brand">Santa María Laura</p>
-      </div>
-      <div class="adm-page__hero-actions">
-        <a routerLink="/admin/anio-academico" class="adm-btn adm-btn--primary">Año académico</a>
-      </div>
+<admin-page-head heading="Configuración">
+  Lo que cambies aquí vale para todo el colegio
+  @if (state() === 'ready' && view() === 'materias') {
+    <button headAction type="button" class="sml-button sml-button--compact" (click)="subjects()?.edit()"><admin-icon name="plus" />Nueva materia</button>
+  }
+  @if (state() === 'ready') {
+    <div headTabs class="views" role="group" aria-label="Qué configurar">
+      @for (option of views(); track option.id) {
+        <button type="button" [attr.aria-pressed]="view() === option.id" (click)="view.set(option.id)">
+          <span class="views__count" [class.alert]="option.alert">{{ option.count }}</span>
+          {{ option.label }}
+        </button>
+      }
     </div>
-  </header>
+  }
+</admin-page-head>
 
-  <div class="adm-page__body">
-    <admin-tabs [tabs]="tabs" [activeTab]="activeTab()" (activeTabChange)="setTab($event)"></admin-tabs>
-
-    @if (saved()) {
-      <p class="adm-alert adm-alert--ok" role="status">{{ saved() }}</p>
+<div class="page">
+  @switch (state()) {
+    @case ('loading') {
+      <div class="desk desk--single"><div class="sheet waiting" role="status"><span class="visually-hidden">Cargando la configuración</span></div></div>
     }
-    @if (error()) {
-      <p class="adm-alert" role="alert">{{ error() }}</p>
+    @case ('failed') {
+      <div class="desk desk--single"><p class="sheet message alert" role="alert">
+        No se pudo cargar la configuración.
+        <button type="button" class="sml-link" (click)="load()">Reintentar</button>
+      </p></div>
     }
-
-    @if (activeTab() === 'colegio') {
-      <section class="metrics metrics--3" aria-label="Resumen del colegio">
-        <div class="metric">
-          <span class="metric__n">{{ subjects().length }}</span>
-          <span class="metric__l">Materias</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">{{ activeYear()?.name || '—' }}</span>
-          <span class="metric__l">Año lectivo</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">S/ {{ monthlyTuitionAmount() }}</span>
-          <span class="metric__l">Pensión mensual</span>
-        </div>
-      </section>
-
-      <form class="studio" (ngSubmit)="saveIdentity()">
-        <aside class="letterhead" aria-label="Membrete del colegio">
-          <img src="/only-logo.png" alt="" class="letterhead__crest" />
-          <p class="letterhead__place">Abancay, Perú</p>
-          <p class="letterhead__name">{{ schoolData().name || 'Colegio Santa María Laura' }}</p>
-          <p class="letterhead__line">{{ schoolData().address || 'Dirección institucional' }}</p>
-          <p class="letterhead__line">
-            {{ schoolData().phone || 'Teléfono' }}
-            @if (schoolData().phone && schoolData().email) {
-              <span aria-hidden="true"> · </span>
-            }
-            {{ schoolData().email || 'Correo' }}
-          </p>
-          @if (activeYear(); as year) {
-            <p class="letterhead__year">Año lectivo {{ year.name }}</p>
-          }
-        </aside>
-
-        <div class="studio__edit">
-          <section class="mod">
-            <header class="mod__head">
-              <h2>Identidad</h2>
-            </header>
-            <div class="cfg-field cfg-field--wide">
-              <label class="cfg-label" for="school-name">Nombre del colegio</label>
-              <input
-                id="school-name"
-                type="text"
-                class="cfg-input"
-                name="name"
-                [ngModel]="schoolData().name"
-                (ngModelChange)="patchSchool('name', $event)"
-              />
-            </div>
-            <div class="cfg-field cfg-field--wide">
-              <label class="cfg-label" for="school-address">Dirección</label>
-              <input
-                id="school-address"
-                type="text"
-                class="cfg-input"
-                name="address"
-                [ngModel]="schoolData().address"
-                (ngModelChange)="patchSchool('address', $event)"
-              />
-            </div>
-            <div class="cfg-grid">
-              <div class="cfg-field">
-                <label class="cfg-label" for="school-phone">Teléfono</label>
-                <input
-                  id="school-phone"
-                  type="tel"
-                  class="cfg-input"
-                  name="phone"
-                  [ngModel]="schoolData().phone"
-                  (ngModelChange)="patchSchool('phone', $event)"
-                />
-              </div>
-              <div class="cfg-field">
-                <label class="cfg-label" for="school-email">Correo</label>
-                <input
-                  id="school-email"
-                  type="email"
-                  class="cfg-input"
-                  name="email"
-                  [ngModel]="schoolData().email"
-                  (ngModelChange)="patchSchool('email', $event)"
-                />
-              </div>
-            </div>
-            <div class="cfg-actions">
-              <button type="submit" class="adm-btn adm-btn--solid">Guardar identidad</button>
-            </div>
-          </section>
-        </div>
-      </form>
-    }
-
-    @if (activeTab() === 'materias') {
-      <div class="toolbar">
-        <div class="view-toggle" role="group" aria-label="Nivel">
-          <button type="button" [class.active]="subjectFilter() === 'all'" (click)="subjectFilter.set('all')">Todas</button>
-          <button type="button" [class.active]="subjectFilter() === 'primaria'" (click)="subjectFilter.set('primaria')">Primaria</button>
-          <button type="button" [class.active]="subjectFilter() === 'secundaria'" (click)="subjectFilter.set('secundaria')">Secundaria</button>
-        </div>
-        <span class="toolbar__spacer"></span>
-        <button type="button" class="adm-btn adm-btn--solid" (click)="openSubjectForm()">Nueva materia</button>
-      </div>
-
-      @if (subjectFormOpen()) {
-        <form class="studio studio--subject" (ngSubmit)="saveSubject()">
-          <aside class="cover-plate" aria-label="Portada de la materia">
-            <img [src]="formCoverSrc()" [alt]="subjectForm().name || 'Portada'" class="cover-plate__img" />
-            <div class="cover-plate__veil"></div>
-            <div class="cover-plate__copy">
-              <p class="cover-plate__code">{{ subjectForm().codePrefix || '—' }}</p>
-              <p class="cover-plate__name">{{ subjectForm().name || 'Nueva materia' }}</p>
-            </div>
-          </aside>
-
-          <section class="mod">
-            <header class="mod__head">
-              <h2>{{ subjectEditId() ? 'Editar materia' : 'Nueva materia' }}</h2>
-            </header>
-            <div class="cfg-grid">
-              <div class="cfg-field">
-                <label class="cfg-label" for="subjectName">Nombre</label>
-                <input id="subjectName" class="cfg-input" required [ngModel]="subjectForm().name" (ngModelChange)="patchSubject('name', $event)" name="subjectName" />
-              </div>
-              <div class="cfg-field">
-                <label class="cfg-label" for="subjectCode">Código</label>
-                <input id="subjectCode" class="cfg-input" maxlength="4" [ngModel]="subjectForm().codePrefix" (ngModelChange)="patchSubject('codePrefix', $event)" name="subjectCode" />
-              </div>
-              <div class="cfg-field">
-                <label class="cfg-label" for="subjectColor">Color de acento</label>
-                <input id="subjectColor" class="cfg-input" type="color" [ngModel]="subjectForm().color" (ngModelChange)="patchSubject('color', $event)" name="subjectColor" />
-              </div>
-              <div class="cfg-field">
-                <span class="cfg-label">Niveles</span>
-                <div class="cfg-checks">
-                  <label class="cfg-check">
-                    <input type="checkbox" [ngModel]="subjectForm().primaria" (ngModelChange)="toggleSubjectLevel('primaria', $event)" name="lvlPrimaria" />
-                    Primaria
-                  </label>
-                  <label class="cfg-check">
-                    <input type="checkbox" [ngModel]="subjectForm().secundaria" (ngModelChange)="toggleSubjectLevel('secundaria', $event)" name="lvlSecundaria" />
-                    Secundaria
-                  </label>
-                </div>
-              </div>
-              <div class="cfg-field cfg-field--wide">
-                <span class="cfg-label">Portada</span>
-                <p class="mod__hint cover-hint">Elige la imagen que verán al crear el curso. Hay una por área.</p>
-                <div class="cover-pick" role="listbox" aria-label="Portadas disponibles">
-                  @for (cover of coverLibrary; track cover.key) {
-                    <button
-                      type="button"
-                      class="cover-pick__item"
-                      role="option"
-                      [class.is-on]="subjectForm().coverKey === cover.key"
-                      [attr.aria-selected]="subjectForm().coverKey === cover.key"
-                      (click)="selectCover(cover.key)">
-                      <img [src]="'/images/courses/' + cover.key + '.webp'" [alt]="cover.label" loading="lazy" />
-                      <span>{{ cover.label }}</span>
-                    </button>
-                  }
-                </div>
-              </div>
-              <div class="cfg-actions cfg-actions--form">
-                <button type="button" class="adm-link" (click)="cancelSubjectForm()">Cancelar</button>
-                <button type="submit" class="adm-btn adm-btn--solid">Guardar</button>
-              </div>
-            </div>
-          </section>
-        </form>
-      }
-
-      @if (subjects().length === 0) {
-        <section class="mod">
-          <p class="mod__empty">No hay materias en el catálogo. Agrégalas para poder crear cursos.</p>
-        </section>
-      } @else if (visibleSubjects().length === 0) {
-        <section class="mod">
-          <p class="mod__empty">Ninguna materia en este nivel.</p>
-        </section>
-      } @else {
-        <p class="roster-count">
-          {{ visibleSubjects().length }}
-          {{ visibleSubjects().length === 1 ? 'materia' : 'materias' }}
-          @if (subjectFilter() !== 'all') {
-            en {{ subjectFilter() === 'primaria' ? 'primaria' : 'secundaria' }}
-          }
-        </p>
-        <div class="catalog">
-          @for (subject of visibleSubjects(); track subject.id) {
-            <article class="catalog__card">
-              <button type="button" class="catalog__media" (click)="openSubjectForm(subject)">
-                <img [src]="coverUrl(subject)" [alt]="'Portada de ' + subject.name" loading="lazy" />
-                <span class="catalog__veil"></span>
-                <span class="catalog__code">{{ subject.codePrefix }}</span>
-              </button>
-              <div class="catalog__body">
-                <h3>{{ subject.name }}</h3>
-                <p>{{ levelLabel(subject.levels) }}</p>
-                <div class="catalog__actions">
-                  <button type="button" class="adm-link" (click)="openSubjectForm(subject)">Editar</button>
-                  <button type="button" class="adm-link adm-link--danger" (click)="removeSubject(subject)">Quitar</button>
-                </div>
-              </div>
-            </article>
-          }
-        </div>
+    @default {
+      @switch (view()) {
+        @case ('pension') { <app-pension [amount]="amount()" [years]="years()" (changed)="feeChanged($event)" /> }
+        @case ('materias') { <app-materias (notice)="notice.set($event)" /> }
+        @default { <app-anio-academico [years]="years()" (changed)="yearChanged($event)" /> }
       }
     }
-
-    @if (activeTab() === 'pensiones') {
-      <section class="mod">
-        <header class="mod__head">
-          <h2>Pensión mensual</h2>
-        </header>
-        <p class="mod__hint">Al guardar, las cuotas pendientes y en retraso pasan a este monto. Las ya pagadas no se modifican. El vencimiento sigue siendo el día 5 de cada mes.</p>
-        <form class="pay-form" (ngSubmit)="saveTuition()">
-          <label>
-            Monto (soles)
-            <input
-              class="cfg-input"
-              type="number"
-              min="1"
-              step="0.01"
-              name="monthlyTuitionAmount"
-              [ngModel]="monthlyTuitionAmount()"
-              (ngModelChange)="monthlyTuitionAmount.set(+$event)"
-            />
-          </label>
-          <div class="cfg-actions">
-            <button type="submit" class="adm-btn adm-btn--solid" [disabled]="tuitionSaving()">
-              {{ tuitionSaving() ? 'Guardando…' : 'Guardar pensión' }}
-            </button>
-          </div>
-        </form>
-      </section>
-    }
-  </div>
+  }
 </div>
+
+<admin-toast [notice]="notice()" (closed)="notice.set(null)" />

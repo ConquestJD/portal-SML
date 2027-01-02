@@ -141,15 +141,6 @@ export class ComunicadoDetalleComponent implements OnInit {
     );
   }
 
-  typeLabel(type: string): string {
-    const t = (type || '').toUpperCase();
-    if (t === 'GENERAL') return 'General';
-    if (t === 'ACADEMIC') return 'Académico';
-    if (t === 'EVENT') return 'Evento';
-    if (t === 'URGENT') return 'Aviso urgente';
-    return type || 'Comunicado';
-  }
-
   priorityLabel(priority: string): string {
     const p = (priority || '').toUpperCase();
     if (p === 'HIGH') return 'Urgente';

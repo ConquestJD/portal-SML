@@ -1,231 +1,229 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
-import { DashboardService, AdminDashboard, AdminAnnouncement } from '../../../services/dashboard.service';
-import { AuthService } from '../../../services/auth.service';
-import { AdminService, AcademicYearItem } from '../../../services/admin.service';
+import {
+  Component, DestroyRef, ElementRef, OnInit, WritableSignal, computed, inject, signal, viewChild,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { EMPTY, Observable, catchError, exhaustMap, filter, forkJoin, map, timer } from 'rxjs';
+import { AdminAnnouncement, DashboardService } from '../../../services/dashboard.service';
+import {
+  AcademicYearItem, AdminService, AssignmentItem, CampusAttendanceDay, CampusAttendanceRow, CourseItem,
+  ReportResult, activeAcademicYear,
+} from '../../../services/admin.service';
+import { PEOPLE_SHARED, initials } from '../_shared';
+import {
+  coursesWithoutTeacher, dayAndMonth, debtors, enrolledCount, feesByMonth, findStudents, formatMoney, gateByGrade,
+  limaToday, teachersWithoutCourses, withoutEnrollment, yearPhase,
+} from './dashboard-admin.data';
+
+/** Cada área carga por su cuenta: si una falla, las demás siguen sirviendo. */
+interface Load<T> {
+  data: T | null;
+  failed: boolean;
+}
+
+interface School {
+  years: AcademicYearItem[];
+  students: ReportResult;
+  teachers: ReportResult;
+  courses: CourseItem[];
+  assignments: AssignmentItem[];
+}
+
+const GATE_REFRESH_MS = 30_000;
+const ABSENT_SHOWN = 7;
+const DEBTORS_SHOWN = 6;
+const NEWS_SHOWN = 3;
+
+const AUDIENCE: Record<string, string> = {
+  STUDENT: 'alumnos', PARENT: 'padres', TEACHER: 'profesores', ADMIN: 'administradores',
+};
 
 @Component({
   selector: 'app-dashboard-admin',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [NgTemplateOutlet, RouterLink, ...PEOPLE_SHARED],
   templateUrl: './dashboard-admin.component.html',
-  styleUrl: './dashboard-admin.component.css'
+  styleUrl: './dashboard-admin.component.css',
 })
 export class DashboardAdminComponent implements OnInit {
-  loading = signal(true);
-  error = signal('');
+  private readonly admin = inject(AdminService);
+  private readonly dashboard = inject(DashboardService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
 
-  adminName = signal('Administrador');
-  firstName = computed(() => this.adminName().trim().split(/\s+/)[0] || 'Administrador');
+  protected readonly gate = signal<Load<CampusAttendanceDay>>({ data: null, failed: false });
+  protected readonly fees = signal<Load<ReportResult>>({ data: null, failed: false });
+  protected readonly school = signal<Load<School>>({ data: null, failed: false });
+  protected readonly news = signal<Load<AdminAnnouncement[]>>({ data: null, failed: false });
 
-  totalStudents = signal(0);
-  totalTeachers = signal(0);
-  totalParents = signal(0);
-  activeEnrollments = signal(0);
-  pendingJustifications = signal(0);
-  pendingPayments = signal(0);
-  recentAnnouncements = signal<AdminAnnouncement[]>([]);
-  years = signal<AcademicYearItem[]>([]);
+  protected readonly money = formatMoney;
+  protected readonly initials = initials;
 
-  activeYear = computed(() => {
-    const list = this.years();
-    return list.find(y => this.isActiveYear(y.status)) ?? list[0] ?? null;
+  // ── El día y el año escolar ─────────────────────────────────────────────────
+  /** La fecha la da el servidor: así coincide con el ingreso aunque el equipo tenga mal el reloj. */
+  protected readonly today = computed(() => this.gate().data?.date ?? limaToday());
+  protected readonly todayLabel = computed(() => {
+    const label = dayAndMonth(this.today(), true).replace(',', '');
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  });
+  protected readonly year = computed(() => activeAcademicYear(this.school().data?.years));
+  protected readonly phase = computed(() => yearPhase(this.year(), this.today()));
+  protected readonly yearStart = computed(() => dayAndMonth(this.year()!.startDate));
+  protected readonly yearEnd = computed(() => dayAndMonth(this.year()!.endDate));
+  protected readonly previousYear = computed(() => {
+    const current = this.year();
+    return this.school().data?.years.find(y => !!current && y.startDate < current.startDate) ?? null;
   });
 
-  hasAttention = computed(() => this.deskItems().length > 0);
+  // ── Ingreso de hoy ──────────────────────────────────────────────────────────
+  protected readonly roster = computed(() => this.gate().data?.roster ?? []);
+  protected readonly arrived = computed(() => this.gate().data?.total ?? 0);
+  protected readonly late = computed(() => this.gate().data?.late ?? 0);
+  protected readonly onTime = computed(() => this.arrived() - this.late());
+  protected readonly students = computed(() => new Map(this.roster().map(({ student }) => [student.id, student])));
+  protected readonly grades = computed(() => gateByGrade(this.roster()));
+  protected readonly absent = computed(() => this.roster().filter(row => row.status === 'ABSENT'));
+  protected readonly absentShown = computed(() => this.absent().slice(0, ABSENT_SHOWN));
+  /** Fuera del año escolar no se espera a nadie, salvo que alguien haya pasado su carnet. */
+  protected readonly schoolDay = computed(() => this.phase() === 'open' || this.arrived() > 0);
 
-  notEnrolled = computed(() => Math.max(0, this.totalStudents() - this.activeEnrollments()));
+  // ── Buscador ────────────────────────────────────────────────────────────────
+  protected readonly query = signal('');
+  protected readonly found = computed(() => findStudents(this.roster(), this.query()));
 
-  deskItems = computed(() => {
-    const items: { n: string; label: string; hint: string; link: string }[] = [];
-    if (this.pendingPayments() > 0) {
-      items.push({
-        n: String(this.pendingPayments()),
-        label: this.pendingPayments() === 1 ? 'Pago por regularizar' : 'Pagos por regularizar',
-        hint: 'Tesorería familiar',
-        link: '/admin/reportes',
-      });
-    }
-    if (this.pendingJustifications() > 0) {
-      items.push({
-        n: String(this.pendingJustifications()),
-        label: this.pendingJustifications() === 1 ? 'Justificación por revisar' : 'Justificaciones por revisar',
-        hint: 'Asistencia de estudiantes',
-        link: '/admin/estudiantes',
-      });
-    }
-    if (this.notEnrolled() > 0) {
-      items.push({
-        n: String(this.notEnrolled()),
-        label: this.notEnrolled() === 1 ? 'Estudiante sin matrícula este año' : 'Estudiantes sin matrícula este año',
-        hint: 'Inscripciones',
-        link: '/admin/matricula',
-      });
-    }
-    if (this.totalTeachers() === 0) {
-      items.push({
-        n: '',
-        label: 'Sin docentes en el claustro',
-        hint: 'Hay que registrar al menos un profesor',
-        link: '/admin/profesores',
-      });
-    }
-    if (this.totalStudents() === 0) {
-      items.push({
-        n: '',
-        label: 'La nómina está vacía',
-        hint: 'Registrar al primer estudiante',
-        link: '/admin/estudiantes/nuevo',
-      });
-    }
-    if (this.totalParents() === 0 && this.totalStudents() > 0) {
-      items.push({
-        n: '',
-        label: 'Ningún hogar vinculado',
-        hint: 'Registrar padres de familia',
-        link: '/admin/padres',
-      });
-    }
-    return items;
+  // ── Pensiones ───────────────────────────────────────────────────────────────
+  protected readonly months = computed(() => feesByMonth(this.fees().data));
+  protected readonly collected = computed(() => this.months().reduce((sum, m) => sum + m.done, 0));
+  protected readonly overdue = computed(() => this.months().reduce((sum, m) => sum + m.alert, 0));
+  protected readonly upcoming = computed(() => this.months().reduce((sum, m) => sum + m.rest, 0));
+  /** El mes con más por cobrar llega hasta arriba; los demás, en proporción. */
+  protected readonly fullMonth = computed(() => Math.max(...this.months().map(m => m.done + m.alert + m.rest)));
+  protected readonly debtors = computed(() => debtors(this.fees().data, this.roster()));
+  protected readonly debtorsShown = computed(() => this.debtors().slice(0, DEBTORS_SHOWN));
+
+  // ── Matrícula y cursos ──────────────────────────────────────────────────────
+  protected readonly enrolled = computed(() => enrolledCount(this.school().data?.students ?? null));
+  protected readonly notEnrolled = computed(() => withoutEnrollment(this.school().data?.students ?? null));
+  protected readonly idleTeachers = computed(() => teachersWithoutCourses(this.school().data?.teachers ?? null));
+  protected readonly orphanCourses = computed(() => {
+    const school = this.school().data;
+    const year = this.year();
+    return school && year ? coursesWithoutTeacher(school.courses, school.assignments, year.id) : [];
   });
-
-  enrollmentNote = computed(() => {
-    const year = this.activeYear()?.name;
-    const students = this.totalStudents();
-    const missing = this.notEnrolled();
-    if (students === 0) return 'Todavía no hay estudiantes en la nómina.';
-    if (missing === 0) {
-      if (students === 1) {
-        return year ? `El estudiante está matriculado en ${year}.` : 'El estudiante está matriculado.';
-      }
-      return year
-        ? `Los ${students} estudiantes están matriculados en ${year}.`
-        : `Los ${students} estudiantes están matriculados.`;
-    }
-    return year
-      ? `${missing} de ${students} aún no ${missing === 1 ? 'está matriculado' : 'están matriculados'} en ${year}.`
-      : `${missing} de ${students} aún no ${missing === 1 ? 'tiene' : 'tienen'} matrícula vigente.`;
-  });
-
-  statusLine = computed(() => {
-    const year = this.activeYear()?.name;
-    if (this.pendingPayments() > 0) {
-      const n = this.pendingPayments();
-      return `${n} ${n === 1 ? 'pago' : 'pagos'} por regularizar`;
-    }
-    if (this.pendingJustifications() > 0) {
-      const n = this.pendingJustifications();
-      return `${n} ${n === 1 ? 'justificación' : 'justificaciones'} por revisar`;
-    }
-    if (this.notEnrolled() > 0) {
-      const n = this.notEnrolled();
-      return `${n} ${n === 1 ? 'estudiante' : 'estudiantes'} sin matrícula`;
-    }
-    if (this.totalTeachers() === 0) return 'Falta registrar el claustro';
-    if (this.totalStudents() === 0) return 'Nómina vacía';
-    return year ? `Año lectivo ${year} · al día` : 'Colegio de alto rendimiento · Abancay';
-  });
-
-  actions = [
-    { label: 'Nueva matrícula', hint: 'Inscribir a un estudiante', link: '/admin/matricula' },
-    { label: 'Registrar estudiante', hint: 'Alta en la nómina', link: '/admin/estudiantes/nuevo' },
-    { label: 'Abrir un curso', hint: 'Plan de estudios', link: '/admin/cursos/crear' },
-    { label: 'Publicar comunicado', hint: 'Mural del colegio', link: '/admin/comunicados' },
-    { label: 'Ingreso diario', hint: 'Nómina del día o abrir el lector', link: '/admin/asistencia-ingreso' },
-  ];
-
-  constructor(
-    private dashboardService: DashboardService,
-    private authService: AuthService,
-    private adminService: AdminService
-  ) {}
+  protected readonly noCourses = computed(() => this.school().data?.courses.length === 0);
+  protected readonly schoolComplete = computed(() =>
+    this.phase() === 'open' && this.enrolled() > 0 && !this.noCourses()
+    && !this.notEnrolled().length && !this.orphanCourses().length && !this.idleTeachers().length);
 
   ngOnInit() {
-    const user = this.authService.user();
-    if (user) this.adminName.set(user.name);
-    this.loadDashboard();
-    this.adminService.getAcademicYears().subscribe({
-      next: (years) => this.years.set(years),
-      error: () => this.years.set([]),
+    this.watchGate();
+    this.loadFees();
+    this.loadSchool();
+    this.loadNews();
+  }
+
+  /** Se actualiza solo mientras la pestaña está a la vista. */
+  private watchGate() {
+    timer(0, GATE_REFRESH_MS).pipe(
+      filter(tick => tick === 0 || (!document.hidden && this.schoolDay())),
+      exhaustMap(() => this.admin.getCampusAttendance().pipe(catchError(() => {
+        this.gate.update(({ data }) => ({ data, failed: true }));
+        return EMPTY;
+      }))),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(data => this.gate.set({ data, failed: false }));
+  }
+
+  protected loadGate() {
+    this.load(this.gate, this.admin.getCampusAttendance());
+  }
+
+  protected loadFees() {
+    this.load(this.fees, this.admin.getReport('payments'));
+  }
+
+  /** No usa GET /students: esa consulta puede crear matrículas. */
+  protected loadSchool() {
+    this.load(this.school, forkJoin({
+      years: this.admin.getAcademicYears(),
+      students: this.admin.getReport('students'),
+      teachers: this.admin.getReport('teachers'),
+      courses: this.admin.getAllCourses().pipe(map(r => r.data)),
+      assignments: this.admin.getAllTeacherAssignments().pipe(map(r => r.data)),
+    }));
+  }
+
+  protected loadNews() {
+    this.load(this.news, this.dashboard.getAdminDashboard().pipe(
+      map(data => (data.recentAnnouncements ?? []).slice(0, NEWS_SHOWN)),
+    ));
+  }
+
+  private load<T>(target: WritableSignal<Load<T>>, source: Observable<T>) {
+    target.update(({ data }) => ({ data, failed: false }));
+    source.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: data => target.set({ data, failed: false }),
+      error: () => target.update(({ data }) => ({ data, failed: true })),
     });
   }
 
-  loadDashboard() {
-    this.loading.set(true);
-    this.error.set('');
+  /** Hasta cuatro nombres y cuántos quedan. */
+  protected names(people: string[]): string {
+    const rest = people.length - 4;
+    return people.slice(0, 4).join(', ') + (rest > 0 ? ` y ${rest} más` : '');
+  }
 
-    this.dashboardService.getAdminDashboard().subscribe({
-      next: (data: AdminDashboard) => {
-        this.totalStudents.set(data.summary.totalStudents);
-        this.totalTeachers.set(data.summary.totalTeachers);
-        this.totalParents.set(data.summary.totalParents);
-        this.activeEnrollments.set(data.summary.activeEnrollments);
-        this.pendingJustifications.set(data.summary.pendingJustifications);
-        this.pendingPayments.set(data.summary.pendingPayments);
-        this.recentAnnouncements.set(data.recentAnnouncements ?? []);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.error.set('No se pudo cargar el panel.');
-        this.loading.set(false);
-      }
+  // ── Buscador: teclado ───────────────────────────────────────────────────────
+  protected openFirst() {
+    const first = this.found()[0];
+    if (first) void this.router.navigate(['/admin/estudiantes', first.student.id]);
+  }
+
+  protected moveInResults(event: Event, step: 1 | -1) {
+    const links = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('a')];
+    if (!links.length) return;
+    event.preventDefault();
+    const next = links.indexOf(document.activeElement as HTMLElement) + step;
+    if (next < 0) this.searchInput()?.nativeElement.focus();
+    else links[Math.min(next, links.length - 1)].focus();
+  }
+
+  protected clearSearch(returnFocus: boolean) {
+    this.query.set('');
+    const input = this.searchInput()?.nativeElement;
+    if (!input) return;
+    input.value = '';
+    if (returnFocus) input.focus();
+  }
+
+  protected leaveSearch(event: FocusEvent) {
+    const next = event.relatedTarget as Node | null;
+    if (!(event.currentTarget as HTMLElement).contains(next)) this.clearSearch(false);
+  }
+
+  protected arrival(row: CampusAttendanceRow): string {
+    if (!this.schoolDay()) return '';
+    if (!row.scannedAt) return 'Sin ingreso hoy';
+    const time = new Date(row.scannedAt).toLocaleTimeString('es-PE', {
+      hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Lima',
     });
+    return `Ingresó ${time}`;
   }
 
-  greeting(): string {
-    const h = new Date().getHours();
-    if (h < 12) return 'Buenos días';
-    if (h < 19) return 'Buenas tardes';
-    return 'Buenas noches';
-  }
-
-  weekdayLabel(): string {
-    return this.capitalize(new Date().toLocaleDateString('es-PE', { weekday: 'long' }));
-  }
-
-  dayNumber(): string {
-    return String(new Date().getDate());
-  }
-
-  monthYearLabel(): string {
-    return this.capitalize(new Date().toLocaleDateString('es-PE', { month: 'long', year: 'numeric' }));
-  }
-
-  formatAnnouncementDate(item: AdminAnnouncement): string {
+  // ── Comunicados ─────────────────────────────────────────────────────────────
+  protected newsDate(item: AdminAnnouncement): string {
     const raw = item.publishedAt ?? item.createdAt;
-    if (!raw) return '';
-    const d = new Date(raw);
-    if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleDateString('es-PE', { day: 'numeric', month: 'short' });
+    return raw ? dayAndMonth(limaToday(new Date(raw))) : '';
   }
 
-  announcementKicker(item: AdminAnnouncement): string {
-    const p = (item.priority || '').toUpperCase();
-    if (p === 'HIGH' || p === 'URGENT') return 'Urgente';
-    const t = (item.type || '').toUpperCase();
-    if (t === 'ACADEMIC') return 'Académico';
-    if (t === 'EVENT') return 'Actividad';
-    if (t === 'URGENT') return 'Urgente';
-    return 'Comunicado';
+  protected newsAudience(item: AdminAnnouncement): string {
+    const names = (item.targetRoles ?? []).map(role => AUDIENCE[role]).filter(Boolean);
+    return names.length ? `Para ${new Intl.ListFormat('es').format(names)}` : '';
   }
 
-  announcementExcerpt(item: AdminAnnouncement): string {
-    const raw = (item.content ?? '')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (!raw) return '';
-    return raw.length > 120 ? `${raw.slice(0, 117)}…` : raw;
-  }
-
-  private isActiveYear(status: string): boolean {
-    const s = (status || '').toUpperCase();
-    return s === 'ACTIVE' || s === 'ACTIVO';
-  }
-
-  private capitalize(value: string): string {
-    if (!value) return '';
-    return value.charAt(0).toUpperCase() + value.slice(1);
+  protected newsText(item: AdminAnnouncement): string {
+    return (item.content ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   }
 }

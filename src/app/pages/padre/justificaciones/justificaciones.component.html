@@ -1,148 +1,97 @@
-<div class="padre-page">
-
-  <header class="padre-page__hero">
-    <img class="padre-page__hero-photo" src="/images/heroes/attendance.webp" alt="" decoding="async" />
-    <div class="padre-page__hero-veil"></div>
-    <div class="padre-page__hero-content">
-      <img src="/only-logo.png" alt="" class="padre-page__crest" />
-      <div>
-        <h1 class="padre-page__title">Justificaciones</h1>
-        <p class="padre-page__brand">Santa María Laura</p>
-      </div>
-      <div class="padre-page__hero-actions">
-        <button type="button" class="padre-btn padre-btn--ghost" (click)="openForm()">Nueva justificación</button>
-      </div>
-    </div>
-  </header>
-
-  <div class="padre-page__body">
-
-    <p class="body-nav">
-      <a routerLink="/padre/cursos" class="padre-link">← Cursos</a>
-    </p>
-
-    @if (error()) {
-      <p class="padre-alert" role="alert">{{ error() }}</p>
-    }
-
-    @if (success()) {
-      <p class="padre-alert padre-alert--ok" role="status">{{ success() }}</p>
-    }
-
-    @if (children().length > 1) {
-      <nav class="child-picker" aria-label="Seleccionar hijo">
-        @for (child of children(); track child.id) {
-          <button
-            type="button"
-            class="child-picker__btn"
-            [class.active]="selectedChildId() === child.id"
-            (click)="selectChild(child.id)"
-          >
-            @if (child.photo) {
-              <img [src]="child.photo" [alt]="getChildName(child)" class="child-picker__avatar" />
-            } @else {
-              <span class="child-picker__avatar">{{ getChildInitial(child) }}</span>
-            }
-            <span>
-              <span class="child-picker__name">{{ getChildName(child) }}</span>
-              <span class="child-picker__meta">{{ getChildGrade(child) }}</span>
-            </span>
-          </button>
-        }
-      </nav>
-    }
-
-    @if (children().length === 0 && !isLoading()) {
-      <p class="feed__empty">No hay estudiantes vinculados a tu cuenta.</p>
-    } @else if (children().length) {
-
-      @if (selectedChild(); as ch) {
-        <p class="page-context">{{ getChildName(ch) }} · {{ getChildGrade(ch) }}</p>
-      }
-
-      @if (showForm()) {
-        <section class="feed form-panel" aria-labelledby="new-justification-title">
-          <div class="feed__head">
-            <h2 id="new-justification-title">Nueva justificación</h2>
-            <button type="button" class="padre-link" (click)="closeForm()">Cancelar</button>
-          </div>
-          <form class="justification-form" (ngSubmit)="submit()">
-            <div class="form-field">
-              <label for="just-date">Fecha</label>
-              <input
-                id="just-date"
-                type="date"
-                [value]="formData().date"
-                (input)="updateDate($event)"
-                required
-              />
-            </div>
-            <div class="form-field">
-              <label for="just-reason">Motivo</label>
-              <textarea
-                id="just-reason"
-                rows="4"
-                [value]="formData().reason"
-                (input)="updateReason($event)"
-                required
-              ></textarea>
-            </div>
-            <div class="form-field">
-              <label for="just-file">Documento (opcional)</label>
-              <input id="just-file" type="file" (change)="onFileSelected($event)" accept=".pdf,.jpg,.jpeg,.png" />
-            </div>
-            @if (submitError()) {
-              <p class="padre-alert" role="alert">{{ submitError() }}</p>
-            }
-            <div class="form-actions">
-              <button type="button" class="padre-btn padre-btn--solid form-actions__ghost" (click)="closeForm()">Cancelar</button>
-              <button type="submit" class="padre-btn padre-btn--solid" [disabled]="saving()">
-                @if (saving()) { Enviando… } @else { Enviar justificación }
-              </button>
-            </div>
-          </form>
-        </section>
-      }
-
-      @if (isLoading()) {
-        <p class="feed__empty">Cargando justificaciones…</p>
-      } @else if (justifications().length === 0) {
-        <section class="feed">
-          <p class="feed__empty">No hay justificaciones registradas para este hijo.</p>
-        </section>
-      } @else {
-        <section class="feed" aria-labelledby="justifications-list-title">
-          <div class="feed__head">
-            <h2 id="justifications-list-title">Historial</h2>
-          </div>
-          <ul class="feed__list">
-            @for (justification of justifications(); track justification.id) {
-              <li>
-                <div class="feed-row feed-row--static">
-                  <span class="feed-row__mark">J</span>
-                  <span class="feed-row__body">
-                    <span class="feed-row__kicker">{{ justification.date | date: 'longDate' }}</span>
-                    <span class="feed-row__title">{{ justification.reason }}</span>
-                    <span class="feed-row__meta">
-                      @if (justification.submittedAt) {
-                        Enviada {{ justification.submittedAt | date: 'shortDate' }}
-                      }
-                      @if (justification.notes) {
-                        · {{ justification.notes }}
-                      }
-                    </span>
-                  </span>
-                  <span class="feed-row__side">
-                    <span class="status-badge" [class]="statusClass(justification.status)">
-                      {{ statusLabel(justification.status) }}
-                    </span>
-                  </span>
-                </div>
-              </li>
-            }
-          </ul>
-        </section>
-      }
+<header class="head">
+  <div class="head__text">
+    <h1>Justificaciones</h1>
+    @if (children().length === 1) {
+      @let only = children()[0];
+      <p class="head__lead">{{ getChildName(only) }}, {{ getChildGrade(only) }}</p>
     }
   </div>
+  @if (children().length > 0 && !showForm()) {
+    <div class="head__actions">
+      <button type="button" class="padre-btn padre-btn--solid" (click)="openForm()">Justificar una falta</button>
+    </div>
+  }
+</header>
+
+<div class="padre-page__body">
+  @if (error()) {
+    <p class="padre-alert" role="alert">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p class="padre-alert padre-alert--ok" role="status">{{ success() }}</p>
+  }
+
+  @if (children().length > 1) {
+    <nav class="child-picker" aria-label="Elegir hijo">
+      @for (child of children(); track child.id) {
+        <button type="button" class="child-picker__btn" [class.active]="selectedChildId() === child.id" [attr.aria-pressed]="selectedChildId() === child.id" (click)="selectChild(child.id)">
+          @if (childPhoto(child); as photo) {
+            <img [src]="photo" alt="" class="child-picker__avatar" />
+          } @else {
+            <span class="child-picker__avatar" aria-hidden="true">{{ getChildInitial(child) }}</span>
+          }
+          <span>
+            <span class="child-picker__name">{{ getChildName(child) }}</span>
+            <span class="child-picker__meta">{{ getChildGrade(child) }}</span>
+          </span>
+        </button>
+      }
+    </nav>
+  }
+
+  @if (children().length === 0 && !isLoading()) {
+    @if (!error()) {
+      <p class="feed__empty">Tu cuenta aún no tiene hijos registrados. Avisa al colegio para que los agregue.</p>
+    }
+  } @else if (children().length) {
+    @if (showForm()) {
+      <form class="feed excuse" aria-labelledby="new-justification-title" (ngSubmit)="submit()">
+        <h2 id="new-justification-title">Justificar una falta</h2>
+        @if (submitError()) {
+          <p class="padre-alert" role="alert">{{ submitError() }}</p>
+        }
+        <label class="field excuse__date">
+          <span class="field__label">Día que faltó</span>
+          <input type="date" [value]="formData().date" (input)="updateDate($event)" required />
+        </label>
+        <label class="field">
+          <span class="field__label">Motivo</span>
+          <textarea rows="4" [value]="formData().reason" (input)="updateReason($event)" required></textarea>
+        </label>
+        <label class="field">
+          <span class="field__label">Documento (opcional)</span>
+          <input type="file" (change)="onFileSelected($event)" accept=".pdf,.jpg,.jpeg,.png" />
+          <span class="field__hint">Por ejemplo, el certificado médico. PDF o foto.</span>
+        </label>
+        <div class="excuse__actions">
+          <button type="submit" class="padre-btn padre-btn--solid" [disabled]="saving()">{{ saving() ? 'Enviando…' : 'Enviar' }}</button>
+          <button type="button" class="padre-link" (click)="closeForm()">Cancelar</button>
+        </div>
+      </form>
+    }
+
+    @if (isLoading()) {
+      <p class="feed__empty" role="status">Cargando justificaciones…</p>
+    } @else if (justifications().length === 0) {
+      <p class="feed__empty">Aún no has enviado ninguna.</p>
+    } @else {
+      <ul class="clip-list" aria-label="Justificaciones enviadas">
+        @for (item of justifications(); track item.id) {
+          <li class="clip__link">
+            <time class="date-tile" [attr.datetime]="item.date.slice(0, 10)"><b>{{ tileDay(item.date.slice(0, 10)) }}</b><span>{{ tileMonth(item.date.slice(0, 10)) }}</span></time>
+            <div class="clip__body">
+              <h2 class="clip__title">{{ item.reason }}</h2>
+              @if (item.submittedAt ?? item.createdAt; as sent) {
+                <span class="clip__meta">Enviada el {{ sent | date: 'd/M/y' }}@if (item.attachments?.length) {, con documento}</span>
+              }
+              @if (item.reviewNotes ?? item.notes; as answer) {
+                <p class="clip__text">Respuesta del colegio: {{ answer }}</p>
+              }
+            </div>
+            <span class="state" [attr.data-kind]="statusKind(item.status)">{{ statusLabel(item.status) }}</span>
+          </li>
+        }
+      </ul>
+    }
+  }
 </div>

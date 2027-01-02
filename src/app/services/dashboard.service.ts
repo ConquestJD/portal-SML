@@ -37,6 +37,7 @@ export interface AdminAnnouncement {
   content?: string;
   type?: string;
   priority?: string;
+  targetRoles?: string[];
   publishedAt?: string | Date | null;
   createdAt?: string | Date;
 }

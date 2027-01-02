@@ -1,123 +1,91 @@
-<div class="prof-page">
+<header class="head">
+  <div class="head__text">
+    <h1>Configuración</h1>
+  </div>
+</header>
 
-  <header class="prof-page__hero">
-    <img class="prof-page__hero-photo" src="/images/heroes/settings.webp" alt="" decoding="async" />
-    <div class="prof-page__hero-veil"></div>
-    <div class="prof-page__hero-content">
-      <img src="/only-logo.png" alt="" class="prof-page__crest" />
-      <div>
-        <h1 class="prof-page__title">Configuración</h1>
-        <p class="prof-page__brand">Santa María Laura</p>
-      </div>
-    </div>
-  </header>
+<div class="prof-page__body">
+  @if (loading()) {
+    <p class="feed__empty" role="status">Cargando configuración…</p>
+  } @else {
+    @if (success()) {
+      <p class="prof-alert prof-alert--ok" role="status">{{ success() }}</p>
+    }
+    @if (error()) {
+      <p class="prof-alert" role="alert">{{ error() }}</p>
+    }
 
-  <div class="prof-page__body">
+    <div class="split">
+      <section class="sheet" aria-labelledby="password-title">
+        <header class="mod-head"><h2 id="password-title" class="mod-head__title">Cambiar contraseña</h2></header>
 
-    @if (loading()) {
-      <p class="feed__empty">Cargando configuración…</p>
-    } @else {
+        @if (passwordSuccess()) {
+          <p class="prof-alert prof-alert--ok" role="status">{{ passwordSuccess() }}</p>
+        }
+        @if (passwordError()) {
+          <p class="prof-alert" role="alert">{{ passwordError() }}</p>
+        }
 
-      @if (success()) {
-        <div class="prof-alert prof-alert--ok" role="status"><p>{{ success() }}</p></div>
-      }
-      @if (error()) {
-        <div class="prof-alert" role="alert"><p>{{ error() }}</p></div>
-      }
+        <form class="pass" (ngSubmit)="changePassword()">
+          <label class="field">
+            <span class="field__label">Contraseña actual</span>
+            <input
+              type="password"
+              [ngModel]="changePasswordForm().currentPassword"
+              (ngModelChange)="updatePwForm('currentPassword', $event)"
+              name="currentPassword"
+              autocomplete="current-password"
+            />
+          </label>
+          <label class="field">
+            <span class="field__label">Contraseña nueva</span>
+            <input
+              type="password"
+              [ngModel]="changePasswordForm().newPassword"
+              (ngModelChange)="updatePwForm('newPassword', $event)"
+              name="newPassword"
+              autocomplete="new-password"
+            />
+            <span class="field__hint">Mínimo 8 caracteres.</span>
+          </label>
+          <label class="field">
+            <span class="field__label">Repite la nueva</span>
+            <input
+              type="password"
+              [ngModel]="changePasswordForm().confirmPassword"
+              (ngModelChange)="updatePwForm('confirmPassword', $event)"
+              name="confirmPassword"
+              autocomplete="new-password"
+            />
+          </label>
+          <button type="submit" class="prof-btn prof-btn--solid" [disabled]="passwordSaving()">
+            {{ passwordSaving() ? 'Guardando…' : 'Cambiar contraseña' }}
+          </button>
+        </form>
+      </section>
 
-      <div class="cfg-split">
-
-        <section class="sheet">
-          <header class="mod-head">
-            <div>
-              <p class="mod-head__kicker">Seguridad</p>
-              <h2 class="mod-head__title">Contraseña</h2>
-            </div>
-          </header>
-
-          @if (passwordSuccess()) {
-            <div class="prof-alert prof-alert--ok" role="status"><p>{{ passwordSuccess() }}</p></div>
-          }
-          @if (passwordError()) {
-            <div class="prof-alert" role="alert"><p>{{ passwordError() }}</p></div>
-          }
-
-          <form class="pass" (ngSubmit)="changePassword()">
-            <label class="field">
-              <span class="field__label">Contraseña actual</span>
-              <input
-                type="password"
-                [ngModel]="changePasswordForm().currentPassword"
-                (ngModelChange)="updatePwForm('currentPassword', $event)"
-                name="currentPassword"
-                autocomplete="current-password"
-              />
-            </label>
-            <label class="field">
-              <span class="field__label">Nueva contraseña</span>
-              <input
-                type="password"
-                [ngModel]="changePasswordForm().newPassword"
-                (ngModelChange)="updatePwForm('newPassword', $event)"
-                name="newPassword"
-                autocomplete="new-password"
-              />
-              <span class="field__hint">Mínimo 8 caracteres.</span>
-            </label>
-            <label class="field">
-              <span class="field__label">Confirmar</span>
-              <input
-                type="password"
-                [ngModel]="changePasswordForm().confirmPassword"
-                (ngModelChange)="updatePwForm('confirmPassword', $event)"
-                name="confirmPassword"
-                autocomplete="new-password"
-              />
-            </label>
-            <button type="submit" class="prof-btn prof-btn--solid" [disabled]="passwordSaving()">
-              {{ passwordSaving() ? 'Guardando…' : 'Cambiar contraseña' }}
-            </button>
-          </form>
+      <div class="side">
+        <section class="side__block" aria-labelledby="notices-title">
+          <h2 id="notices-title">Avisos</h2>
+          <p class="side__hint">Tareas, notas y comunicados del colegio.</p>
+          <label class="sml-check">
+            <input
+              type="checkbox"
+              [checked]="notifications()"
+              (change)="notifications.set($any($event.target).checked)"
+            />
+            Recibir notificaciones
+          </label>
+          <button type="button" class="prof-btn save" (click)="saveNotifications()" [disabled]="saving()">
+            {{ saving() ? 'Guardando…' : 'Guardar avisos' }}
+          </button>
         </section>
 
-        <aside class="side">
-          <section class="side__block">
-            <h2>Cuenta</h2>
-            <dl class="facts">
-              <div>
-                <dt>Nombre</dt>
-                <dd>{{ accountName() }}</dd>
-              </div>
-              <div>
-                <dt>Correo</dt>
-                <dd>{{ accountEmail() }}</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section class="side__block">
-            <h2>Avisos</h2>
-            <p class="side__hint">Tareas, notas y comunicados del colegio.</p>
-            <label class="toggle-row">
-              <span class="toggle-row__title">Recibir notificaciones</span>
-              <input
-                type="checkbox"
-                class="toggle"
-                [checked]="notifications()"
-                (change)="notifications.set($any($event.target).checked)"
-              />
-            </label>
-            <button type="button" class="prof-btn prof-btn--solid" (click)="saveNotifications()" [disabled]="saving()">
-              {{ saving() ? 'Guardando…' : 'Guardar avisos' }}
-            </button>
-          </section>
-
-          <section class="side__block">
-            <h2>Sesión</h2>
-            <button type="button" class="cfg-logout" (click)="logout()">Cerrar sesión</button>
-          </section>
-        </aside>
+        <section class="side__block" aria-labelledby="session-title">
+          <h2 id="session-title">Sesión</h2>
+          <button type="button" class="prof-link prof-link--danger" (click)="logout()">Cerrar sesión</button>
+        </section>
       </div>
-    }
-  </div>
+    </div>
+  }
 </div>

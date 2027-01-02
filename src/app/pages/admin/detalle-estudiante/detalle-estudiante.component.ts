@@ -1,613 +1,384 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
-import { RouterLink, ActivatedRoute } from '@angular/router';
+import { DecimalPipe, Location } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AdminService, StudentPaymentItem, RegisterStudentPaymentDto } from '../../../services/admin.service';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
+import { AdminService, ParentItem, StudentItem, StudentPaymentItem } from '../../../services/admin.service';
 import { FileDownloadService } from '../../../services/file-download.service';
-import { ADMIN_SHARED, AccessInfo } from '../_shared';
 import { uploadErrorMessage } from '../../../shared/utils/upload-error';
-import type { AdminTab } from '../_shared/components/tabs/admin-tabs.component';
+import {
+  AdminAccountComponent, Load, Notice, PEOPLE_SHARED, ageOn, byLastName, dayAndMonth, formatMoney, fullName, gradeName, initials,
+  limaToday, longDate, matchesWords, momentDate, personName, plural, rememberTab, serverMessage, takeNotice,
+} from '../_shared';
+import {
+  PASSING_SCORE, RawAttendance, RawDocument, RawEnrollment, RawFamily, RawGrade, attendanceByYear, gradesByYear,
+  paymentsByYear, toFamily,
+} from './detalle-estudiante.data';
 
-interface AcademicYearView {
-  id: string;
-  year: string;
-  level: string;
-  grade: string;
-  section: string;
-  status: string;
-}
+const TABS = [
+  { id: 'ficha', label: 'Ficha' },
+  { id: 'estudios', label: 'Notas' },
+  { id: 'asistencia', label: 'Asistencia' },
+  { id: 'pagos', label: 'Pagos' },
+  { id: 'documentos', label: 'Documentos' },
+];
 
-interface CourseGradeView {
-  course: string;
-  teacher: string;
-  average: number;
-  evaluations: { name: string; score: number }[];
-}
+const ENROLLMENT: Record<string, string> = {
+  ACTIVE: 'Matriculado', WITHDRAWN: 'Retirado', TRANSFERRED: 'Trasladado', COMPLETED: 'Completado',
+};
 
-interface AttendanceView {
-  id: string;
-  date: string;
-  status: string;
-  course: string;
-  notes: string;
-}
+const NEW_PAYMENT = { concept: '', amount: '', status: 'PAID', category: 'matricula' };
 
 @Component({
   selector: 'app-detalle-estudiante',
   standalone: true,
-  imports: [CommonModule, DatePipe, RouterLink, FormsModule, ...ADMIN_SHARED],
+  imports: [DecimalPipe, FormsModule, RouterLink, AdminAccountComponent, ...PEOPLE_SHARED],
   templateUrl: './detalle-estudiante.component.html',
-  styleUrl: './detalle-estudiante.component.css'
+  styleUrl: './detalle-estudiante.component.css',
 })
 export class DetalleEstudianteComponent implements OnInit {
-  loading = signal(true);
-  error = signal('');
-  activeTab = signal('ficha');
-  studentId = '';
+  private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
+  private readonly admin = inject(AdminService);
+  private readonly downloads = inject(FileDownloadService);
+  private studentId = '';
 
-  readonly tabs: AdminTab[] = [
-    { id: 'ficha',      label: 'Ficha' },
-    { id: 'estudios',   label: 'Estudios' },
-    { id: 'asistencia', label: 'Asistencia' },
-    { id: 'pagos',      label: 'Pagos' },
-    { id: 'documentos', label: 'Archivo' },
-  ];
+  protected readonly tabs = TABS;
+  protected readonly tab = signal('ficha');
+  protected readonly student = signal<StudentItem | null>(null);
+  protected readonly failed = signal(false);
+  protected readonly notice = signal<Notice | null>(takeNotice());
 
-  student = signal<any>(null);
-  academicHistory = signal<AcademicYearView[]>([]);
-  grades = signal<CourseGradeView[]>([]);
-  attendance = signal<AttendanceView[]>([]);
-  parents = signal<any[]>([]);
-  documents = signal<any[]>([]);
-  studentPayments = signal<StudentPaymentItem[]>([]);
-  paymentsLoading = signal(false);
-  paymentError = signal('');
-  familyError = signal('');
-  documentError = signal('');
-  paymentSuccess = signal('');
-  showPaymentForm = signal(false);
-  expandedCourse = signal('');
-  paymentForm = signal({
-    concept: '',
-    amount: '',
-    dueDate: '',
-    paidAt: '',
-    paymentMethod: '',
-    reference: '',
-    notes: '',
-    status: 'PAID',
-    category: 'matricula'
+  protected readonly name = computed(() => personName(this.student()));
+  protected readonly fullName = computed(() => fullName(this.name()));
+  protected readonly initials = computed(() => this.student() ? initials(this.name()) : '');
+  protected readonly plural = plural;
+  protected readonly passing = PASSING_SCORE;
+  protected readonly money = formatMoney;
+  protected readonly longDate = longDate;
+  protected readonly momentDate = momentDate;
+  protected readonly dayAndMonth = dayAndMonth;
+
+  /** Grado de la matrícula que se está mostrando. */
+  protected readonly place = computed(() => gradeName(this.student()?.grade));
+  protected readonly born = computed(() => {
+    const date = this.student()?.birthDate;
+    return date ? `${longDate(date)} (${plural(ageOn(date), 'año', 'años')})` : '';
   });
-
-  constructor(private route: ActivatedRoute, private adminService: AdminService, private downloads: FileDownloadService) {}
+  protected readonly gender = computed(() =>
+    ({ M: 'Masculino', F: 'Femenino' } as Record<string, string>)[this.student()?.gender ?? ''] ?? this.student()?.gender ?? '');
+  protected readonly withdrawnAt = computed(() => {
+    const list = this.student()?.enrollments ?? [];
+    return momentDate((list.find(e => e.academicYear?.status === 'ACTIVE') ?? list[0])?.withdrawnAt);
+  });
 
   ngOnInit() {
     this.studentId = this.route.snapshot.paramMap.get('id') ?? '';
-    const tab = this.route.snapshot.queryParamMap.get('tab');
     this.loadStudent();
-    this.loadParents();
-    if (tab) this.selectTab(tab);
+    this.selectTab(this.route.snapshot.queryParamMap.get('tab') ?? 'ficha');
   }
 
-  loadStudent() {
-    this.loading.set(true);
-    this.adminService.getStudent(this.studentId).subscribe({
-      next: (data) => { this.student.set(data); this.loading.set(false); },
-      error: () => { this.error.set('No se pudo cargar el estudiante'); this.loading.set(false); }
+  protected loadStudent() {
+    this.failed.set(false);
+    this.admin.getStudent(this.studentId).subscribe({
+      next: student => this.student.set(student),
+      error: () => this.failed.set(true),
     });
   }
 
-  /** Datos de acceso recién restablecidos, mientras el administrador los copia. */
-  access = signal<AccessInfo | null>(null);
-
-  onResetPassword() {
-    const userId = this.student()?.user?.id;
-    if (!userId) return;
-    if (!confirm('Se creará una contraseña temporal y la actual dejará de funcionar. ¿Continuar?')) return;
-    this.adminService.resetUserPassword(userId).subscribe({
-      next: (res) => this.access.set({
-        title: 'Contraseña restablecida',
-        username: this.studentCode(),
-        password: res.tempPassword,
-      }),
-      error: () => alert('No se pudo resetear la contraseña'),
-    });
+  selectTab(id: string) {
+    const tab = TABS.some(t => t.id === id) ? id : 'ficha';
+    this.tab.set(tab);
+    rememberTab(this.location, tab, 'ficha');
+    this.loadTab(tab);
   }
 
-  selectTab(tab: string) {
-    this.activeTab.set(tab);
-    switch (tab) {
-      case 'ficha': this.loadParents(); break;
-      case 'estudios':
-        this.loadAcademicHistory();
-        this.loadGrades();
-        break;
-      case 'asistencia': this.loadAttendance(); break;
-      case 'pagos': this.loadStudentPayments(); break;
-      case 'documentos': this.loadDocuments(); break;
-    }
+  protected loadTab(tab = this.tab()) {
+    if (tab === 'ficha') this.loadFamily();
+    if (tab === 'estudios') this.loadStudies();
+    if (tab === 'asistencia') this.fetch(this.admin.getStudentAttendance(this.studentId), this.attendance, this.attendanceState);
+    if (tab === 'pagos') this.loadPayments();
+    if (tab === 'documentos') this.loadDocuments();
   }
 
-  loadAcademicHistory() {
-    this.adminService.getStudentAcademicHistory(this.studentId).subscribe({
-      next: (data) => this.academicHistory.set(this.normalizeHistory(data as any[])),
-    });
-  }
-
-  loadGrades() {
-    this.adminService.getStudentGrades(this.studentId).subscribe({
-      next: (data) => this.grades.set(this.normalizeGrades(data as any[])),
-    });
-  }
-
-  loadAttendance() {
-    this.adminService.getStudentAttendance(this.studentId).subscribe({
-      next: (data) => this.attendance.set(this.normalizeAttendance(data as any[])),
-    });
-  }
-
-  loadParents() {
-    this.adminService.getStudentParents(this.studentId).subscribe({
-      next: (data) => this.parents.set(this.normalizeParents(data as any[]))
-    });
-  }
-
-  /** Acepta tanto Parent planos como relaciones { parent: {...}, isPrimary, relationship }. */
-  private normalizeParents(raw: any[]): any[] {
-    return (raw ?? []).map(r => {
-      const p = r?.parent ?? r;
-      const u = p?.user ?? r?.user ?? {};
-      const fallbackName = `${u?.firstName ?? ''} ${u?.lastName ?? ''}`.trim() || '(sin nombre)';
-      const rawStatus = p?.status ?? u?.status ?? '';
-      return {
-        id: p?.id ?? r?.parentId ?? r?.id ?? '',
-        name: p?.name ?? r?.name ?? fallbackName,
-        email: p?.email ?? u?.email ?? '',
-        phone: p?.phone ?? u?.phone ?? '',
-        dni: p?.dni ?? u?.dni ?? '',
-        address: p?.address ?? u?.address ?? '',
-        relationship: r?.relationship ?? p?.relationship ?? 'Apoderado',
-        occupation: p?.occupation ?? '',
-        isPrimary: !!(r?.isPrimary ?? p?.isPrimary),
-        isActive: r?.isActive ?? p?.isActive ?? rawStatus === 'ACTIVE',
-        status: rawStatus,
-      };
-    });
-  }
-
-  loadDocuments() {
-    this.adminService.getStudentDocuments(this.studentId).subscribe({
-      next: (data) => this.documents.set(this.normalizeDocuments(data as any[])),
-    });
-  }
-
-  loadStudentPayments() {
-    this.paymentError.set('');
-    this.paymentsLoading.set(true);
-    this.adminService.getStudentPayments(this.studentId).subscribe({
-      next: (data) => {
-        this.studentPayments.set(data);
-        this.paymentsLoading.set(false);
+  /** Pide una parte de la ficha. Un fallo se dice: no puede confundirse con «sin registros». */
+  private fetch<T>(request: Observable<unknown>, into: { set(value: T): void }, state: { set(value: Load): void }) {
+    request.subscribe({
+      next: data => {
+        into.set((data ?? []) as T);
+        state.set('ready');
       },
-      error: () => {
-        this.paymentError.set('No se pudieron cargar los pagos del estudiante');
-        this.studentPayments.set([]);
-        this.paymentsLoading.set(false);
-      }
+      error: () => state.set('failed'),
     });
+  }
+
+  // ── Familia ─────────────────────────────────────────────────────────────────
+
+  private readonly familyLinks = signal<RawFamily[]>([]);
+  protected readonly familyState = signal<Load>('loading');
+  protected readonly family = computed(() => toFamily(this.familyLinks()));
+
+  private loadFamily() {
+    this.fetch(this.admin.getStudentParents(this.studentId), this.familyLinks, this.familyState);
   }
 
   removeParent(parent: { id: string; name?: string }) {
-    if (!confirm(`¿Quitar a ${parent.name || 'este apoderado'} de la familia de ${this.getFullName()}? Ya no podrá ver su información en el portal.`)) return;
-    this.familyError.set('');
-    this.adminService.unlinkParent(this.studentId, parent.id).subscribe({
-      next: () => this.loadParents(),
-      error: (err) => this.familyError.set(err?.error?.error?.message ?? 'No se pudo quitar al apoderado. Vuelve a intentarlo.'),
+    if (!confirm(`¿Quitar a ${parent.name || 'este apoderado'} de la familia de ${this.fullName() || 'este estudiante'}? Ya no podrá ver su información en el portal.`)) return;
+    this.notice.set(null);
+    this.admin.unlinkParent(this.studentId, parent.id).subscribe({
+      next: () => this.loadFamily(),
+      error: err => this.fail(err, 'No se pudo quitar al apoderado. Vuelve a intentarlo.'),
     });
   }
 
+  protected readonly linking = signal(false);
+  protected readonly parentsState = signal<Load>('loading');
+  protected readonly parentQuery = signal('');
+  protected readonly parentId = signal('');
+  protected readonly linkError = signal('');
+  protected readonly saving = signal(false);
+  private readonly allParents = signal<ParentItem[]>([]);
+
+  /** Padres que aún no están en la familia de este estudiante. */
+  protected readonly parentOptions = computed(() => {
+    const linked = new Set(this.family().map(member => member.id));
+    return this.allParents()
+      .filter(parent => !linked.has(parent.id))
+      .map(parent => ({ id: parent.id, name: personName(parent), phone: parent.phone ?? '', email: parent.email ?? '' }))
+      .filter(parent => matchesWords(this.parentQuery(), fullName(parent.name), parent.phone, parent.email))
+      .sort((a, b) => byLastName(a.name, b.name));
+  });
+
+  protected openLink() {
+    this.parentQuery.set('');
+    this.parentId.set('');
+    this.linkError.set('');
+    this.parentsState.set('loading');
+    this.linking.set(true);
+    this.admin.getAllParents().subscribe({
+      next: ({ data }) => {
+        this.allParents.set(data);
+        this.parentsState.set('ready');
+      },
+      error: () => this.parentsState.set('failed'),
+    });
+  }
+
+  protected linkParent() {
+    if (!this.parentId()) {
+      this.linkError.set('Elige a un padre o apoderado de la lista.');
+      return;
+    }
+    this.linkError.set('');
+    this.saving.set(true);
+    this.admin.linkParent(this.studentId, this.parentId()).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.linking.set(false);
+        this.loadFamily();
+      },
+      error: err => {
+        this.saving.set(false);
+        this.linkError.set(serverMessage(err) || 'No se pudo vincular. Vuelve a intentarlo.');
+      },
+    });
+  }
+
+  // ── Notas y matrículas ──────────────────────────────────────────────────────
+
+  private readonly rawGrades = signal<RawGrade[]>([]);
+  private readonly enrollments = signal<RawEnrollment[]>([]);
+  protected readonly gradesState = signal<Load>('loading');
+  protected readonly historyState = signal<Load>('loading');
+  protected readonly gradeYears = computed(() => gradesByYear(this.rawGrades(), this.enrollments()));
+  protected readonly history = computed(() => this.enrollments().map(e => ({
+    id: e.id,
+    year: e.academicYear?.name ?? '',
+    place: gradeName(e.section?.grade),
+    state: ENROLLMENT[e.status] ?? e.status,
+    date: momentDate(e.withdrawnAt ?? e.enrolledAt),
+  })));
+
+  private loadStudies() {
+    this.fetch(this.admin.getStudentGrades(this.studentId), this.rawGrades, this.gradesState);
+    this.fetch(this.admin.getStudentAcademicHistory(this.studentId), this.enrollments, this.historyState);
+  }
+
+  // ── Asistencia ──────────────────────────────────────────────────────────────
+
+  private readonly attendance = signal<RawAttendance[]>([]);
+  protected readonly attendanceState = signal<Load>('loading');
+  protected readonly attendanceYears = computed(() => attendanceByYear(this.attendance()));
+  protected readonly showAllClasses = signal(false);
+
+  // ── Pagos ───────────────────────────────────────────────────────────────────
+
+  private readonly payments = signal<StudentPaymentItem[]>([]);
+  protected readonly paymentsState = signal<Load>('loading');
+  protected readonly paymentYears = computed(() => paymentsByYear(this.payments()));
+  protected readonly busyPayment = signal('');
+
+  private loadPayments() {
+    this.fetch(this.admin.getStudentPayments(this.studentId), this.payments, this.paymentsState);
+  }
+
+  protected isOpen(payment: StudentPaymentItem): boolean {
+    return payment.status === 'PENDING' || payment.status === 'OVERDUE';
+  }
+
+  protected paymentState(payment: StudentPaymentItem): string {
+    switch (payment.status) {
+      case 'PAID': return payment.paidAt ? `Pagado el ${dayAndMonth(limaToday(new Date(payment.paidAt)))}` : 'Pagado';
+      case 'OVERDUE': return 'En retraso';
+      case 'CANCELLED': return 'Omitido';
+      default: return payment.dueDate ? 'Por vencer' : 'Pendiente';
+    }
+  }
+
+  protected markPaid(payment: StudentPaymentItem) {
+    if (confirm(`¿Registrar como pagado: ${payment.concept}, S/ ${formatMoney(payment.amount)}? La fecha de pago será hoy.`)) {
+      this.setPayment(payment, 'PAID');
+    }
+  }
+
+  protected restore(payment: StudentPaymentItem) {
+    if (confirm(`¿Volver a cobrar ${payment.concept}?`)) this.setPayment(payment, 'PENDING');
+  }
+
+  protected readonly omitting = signal<StudentPaymentItem | null>(null);
+  protected readonly omitReason = signal('');
+
+  protected askOmit(payment: StudentPaymentItem) {
+    this.omitReason.set('');
+    this.omitting.set(payment);
+  }
+
+  protected omit() {
+    const payment = this.omitting();
+    if (payment) this.setPayment(payment, 'CANCELLED', this.omitReason().trim() || 'Omitido');
+  }
+
+  private setPayment(payment: StudentPaymentItem, status: string, notes?: string) {
+    this.notice.set(null);
+    this.busyPayment.set(payment.id);
+    this.admin.updateStudentPayment(this.studentId, payment.id, status, notes).subscribe({
+      next: updated => {
+        this.payments.update(list => list.map(p => p.id === payment.id ? { ...p, ...updated } : p));
+        this.busyPayment.set('');
+        this.omitting.set(null);
+      },
+      error: err => {
+        this.busyPayment.set('');
+        this.omitting.set(null);
+        this.fail(err, `No se pudo actualizar ${payment.concept}. Vuelve a intentarlo.`);
+      },
+    });
+  }
+
+  protected readonly adding = signal(false);
+  protected readonly payment = signal(NEW_PAYMENT);
+  protected readonly paymentError = signal('');
+
+  protected openPayment() {
+    this.payment.set(NEW_PAYMENT);
+    this.paymentError.set('');
+    this.adding.set(true);
+  }
+
+  protected updatePayment(field: keyof typeof NEW_PAYMENT, value: string | number | null) {
+    this.payment.update(form => ({ ...form, [field]: String(value ?? '') }));
+  }
+
+  protected registerPayment() {
+    const { concept, amount, status, category } = this.payment();
+    const value = Number(amount);
+    if (!concept.trim()) return this.paymentError.set('Escribe el concepto del pago.');
+    if (!Number.isFinite(value) || value <= 0) return this.paymentError.set('El monto debe ser mayor que 0.');
+    this.paymentError.set('');
+    this.saving.set(true);
+    this.admin.registerStudentPayment(this.studentId, { concept: concept.trim(), amount: value, status, category }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.adding.set(false);
+        this.notice.set({ text: `Se registró ${concept.trim()}.` });
+        this.loadPayments();
+      },
+      error: err => {
+        this.saving.set(false);
+        this.paymentError.set(serverMessage(err) || 'No se pudo registrar el pago. Vuelve a intentarlo.');
+      },
+    });
+  }
+
+  // ── Documentos ──────────────────────────────────────────────────────────────
+
+  private readonly rawDocuments = signal<RawDocument[]>([]);
+  protected readonly documentsState = signal<Load>('loading');
+  protected readonly documents = computed(() => this.rawDocuments().map(doc => ({
+    id: doc.id, name: doc.filename ?? doc.name ?? 'Documento', size: fileSize(doc.size), date: momentDate(doc.createdAt),
+  })));
+
+  private loadDocuments() {
+    this.fetch(this.admin.getStudentDocuments(this.studentId), this.rawDocuments, this.documentsState);
+  }
+
+  protected readonly showUploadModal = signal(false);
+  readonly selectedFile = signal<File | null>(null);
+  readonly isUploading = signal(false);
+  protected readonly uploadError = signal('');
+
+  openUploadModal() {
+    this.selectedFile.set(null);
+    this.uploadError.set('');
+    this.showUploadModal.set(true);
+  }
+
   onFileSelected(event: Event) {
-    const input = event.target as HTMLInputElement;
-    this.selectedFile.set(input.files?.[0] ?? null);
+    this.selectedFile.set((event.target as HTMLInputElement).files?.[0] ?? null);
     this.uploadError.set('');
   }
 
   uploadDocument() {
     const file = this.selectedFile();
-    if (!file) return;
-    this.isUploading.set(true);
+    if (!file) return this.uploadError.set('Elige un archivo.');
     this.uploadError.set('');
-    this.adminService.uploadStudentDocuments(this.studentId, [file]).subscribe({
+    this.isUploading.set(true);
+    this.admin.uploadStudentDocuments(this.studentId, [file]).subscribe({
       next: () => {
         this.isUploading.set(false);
-        this.closeUploadModal();
-        this.selectedFile.set(null);
+        this.showUploadModal.set(false);
         this.loadDocuments();
       },
-      error: (err) => {
-        this.uploadError.set(uploadErrorMessage(err, 'No se pudo subir el documento. Inténtalo de nuevo.'));
+      error: err => {
         this.isUploading.set(false);
+        this.uploadError.set(uploadErrorMessage(err, 'No se pudo subir el documento. Vuelve a intentarlo.'));
       },
+    });
+  }
+
+  protected download(doc: { id: string; name: string }) {
+    this.notice.set(null);
+    this.downloads.save(this.admin.getDocumentDownloadUrl(this.studentId, doc.id), doc.name).subscribe({
+      error: (err: Error) => this.notice.set({ text: err.message, error: true }),
     });
   }
 
   deleteDocument(doc: { id: string; name?: string }) {
     if (!confirm(`¿Borrar «${doc.name || 'este documento'}»? No se puede recuperar.`)) return;
-    this.documentError.set('');
-    this.adminService.deleteStudentDocument(this.studentId, doc.id).subscribe({
+    this.notice.set(null);
+    this.admin.deleteStudentDocument(this.studentId, doc.id).subscribe({
       next: () => this.loadDocuments(),
-      error: (err) => this.documentError.set(err?.error?.error?.message ?? 'No se pudo borrar el documento. Vuelve a intentarlo.'),
+      error: err => this.fail(err, 'No se pudo borrar el documento. Vuelve a intentarlo.'),
     });
   }
 
-  downloadDocument(doc: { id: string; name?: string }) {
-    this.documentError.set('');
-    this.downloads.save(this.adminService.getDocumentDownloadUrl(this.studentId, doc.id), doc.name ?? 'documento').subscribe({
-      error: (err: Error) => this.documentError.set(err.message),
-    });
+  private fail(err: unknown, text: string) {
+    this.notice.set({ text: serverMessage(err) || text, error: true });
   }
+}
 
-  setTab(tab: string) { this.selectTab(tab); }
-  getFullName(): string {
-    const s = this.student();
-    if (!s) return '';
-    return s.name ?? `${s.user?.firstName ?? ''} ${s.user?.lastName ?? ''}`.trim();
-  }
-
-  getStudentSubtitle(): string {
-    const s = this.student();
-    if (!s) return '';
-    const grade = s.grade ?? '';
-    const section = s.section ?? this.getCurrentEnrollment()?.section?.name ?? '';
-    return [grade, section].filter(Boolean).join(' · ') || 'Sin matrícula';
-  }
-
-  studentCode(): string {
-    const s = this.student();
-    return s?.code || s?.studentCode || s?.username || s?.user?.username || '—';
-  }
-
-  accessUsername(): string {
-    const s = this.student();
-    return s?.username || s?.user?.username || this.studentCode();
-  }
-
-  toggleCourse(course: string) {
-    this.expandedCourse.update(cur => cur === course ? '' : course);
-  }
-
-  togglePaymentForm() {
-    this.showPaymentForm.update(v => !v);
-  }
-
-  private normalizeHistory(raw: any[]): AcademicYearView[] {
-    return (raw ?? []).map((e, i) => ({
-      id: e.id ?? String(i),
-      year: e.academicYear?.name ?? e.year ?? '—',
-      level: e.section?.level ?? e.level ?? '',
-      grade: e.section?.grade ?? e.grade ?? '',
-      section: e.section?.name ?? (typeof e.section === 'string' ? e.section : ''),
-      status: e.status ?? '',
-    }));
-  }
-
-  private normalizeGrades(raw: any[]): CourseGradeView[] {
-    const map = new Map<string, CourseGradeView>();
-    for (const g of raw ?? []) {
-      const course = g.teacherAssignment?.course?.name ?? g.course ?? 'Curso';
-      const teacherName = g.teacherAssignment?.teacher?.user
-        ? `${g.teacherAssignment.teacher.user.firstName ?? ''} ${g.teacherAssignment.teacher.user.lastName ?? ''}`.trim()
-        : (g.teacher ?? '');
-      const row = map.get(course) ?? { course, teacher: teacherName, average: 0, evaluations: [] as CourseGradeView['evaluations'] };
-      row.evaluations.push({
-        name: g.period?.name ?? g.name ?? 'Periodo',
-        score: Number(g.score ?? g.grade ?? 0),
-      });
-      map.set(course, row);
-    }
-    return Array.from(map.values()).map(c => ({
-      ...c,
-      average: c.evaluations.length
-        ? c.evaluations.reduce((sum, e) => sum + e.score, 0) / c.evaluations.length
-        : 0,
-    }));
-  }
-
-  private normalizeAttendance(raw: any[]): AttendanceView[] {
-    return (raw ?? []).map((a, i) => ({
-      id: a.id ?? String(i),
-      date: a.date,
-      status: a.status ?? '',
-      course: a.teacherAssignment?.course?.name ?? a.course ?? '',
-      notes: a.notes ?? a.observations ?? '',
-    }));
-  }
-
-  private normalizeDocuments(raw: any[]): any[] {
-    return (raw ?? []).map(d => ({
-      ...d,
-      name: d.filename ?? d.name ?? 'Documento',
-      size: d.size ?? 0,
-      uploadDate: d.createdAt ?? d.uploadDate,
-    }));
-  }
-
-  attendanceStats = computed(() => {
-    const list = this.attendance() as any[];
-    const present = list.filter(r => r.status === 'PRESENT').length;
-    const absent = list.filter(r => r.status === 'ABSENT').length;
-    const late = list.filter(r => r.status === 'LATE').length;
-    const total = list.length;
-    return { present, absent, late, total, percentage: total > 0 ? Math.round(present / total * 100) : 0 };
-  });
-  getCurrentEnrollment() {
-    const list = this.student()?.enrollments ?? [];
-    return list.find((e: { academicYear?: { status?: string } }) => e.academicYear?.status === 'ACTIVE') ?? list[0];
-  }
-
-  enrollmentKindLabel(): string {
-    const s = this.student();
-    switch (s?.enrollmentKind) {
-      case 'active': return 'Matriculado';
-      case 'late': return 'Ingreso tardío';
-      case 'withdrawn': return 'Retiro anticipado';
-      default: return this.getEnrollmentStatusLabel(this.getCurrentEnrollment()?.status);
-    }
-  }
-
-  markingPaymentId = signal('');
-
-  markPaymentPaid(payment: StudentPaymentItem) {
-    this.setPaymentStatus(payment, 'PAID');
-  }
-
-  omitPayment(payment: StudentPaymentItem) {
-    if (!this.isOpenInstallment(payment)) return;
-    const notes = window.prompt(
-      `Motivo para omitir ${payment.concept} (no se cobrará ni contará como retraso).`,
-      'Ingreso tardío',
-    );
-    if (notes == null) return;
-    this.setPaymentStatus(payment, 'CANCELLED', notes.trim() || 'Omitido');
-  }
-
-  restorePayment(payment: StudentPaymentItem) {
-    if (payment.status !== 'CANCELLED') return;
-    if (!confirm(`¿Volver a cobrar ${payment.concept}?`)) return;
-    this.setPaymentStatus(payment, 'PENDING');
-  }
-
-  private setPaymentStatus(payment: StudentPaymentItem, status: string, notes?: string) {
-    this.paymentError.set('');
-    this.markingPaymentId.set(payment.id);
-    this.adminService.updateStudentPayment(this.studentId, payment.id, status, notes).subscribe({
-      next: (updated) => {
-        this.studentPayments.update(list => list.map(p => p.id === payment.id ? { ...p, ...updated, concept: updated.concept || p.concept } : p));
-        this.markingPaymentId.set('');
-      },
-      error: () => {
-        this.paymentError.set('No se pudo actualizar el pago.');
-        this.markingPaymentId.set('');
-      }
-    });
-  }
-
-  isOpenInstallment(payment: StudentPaymentItem): boolean {
-    return payment.status === 'PENDING' || payment.status === 'OVERDUE';
-  }
-
-  paymentsByYear = computed(() => {
-    const groups = new Map<string, StudentPaymentItem[]>();
-    for (const payment of this.studentPayments()) {
-      const year = payment.dueDate ? String(new Date(payment.dueDate).getFullYear()) : 'Otros';
-      const list = groups.get(year) ?? [];
-      list.push(payment);
-      groups.set(year, list);
-    }
-    return Array.from(groups.entries())
-      .sort((a, b) => b[0].localeCompare(a[0]))
-      .map(([year, payments]) => ({ year, payments }));
-  });
-
-  overdueMonthsLabel = computed(() => {
-    const overdue = this.studentPayments()
-      .filter(p => p.status === 'OVERDUE' && p.dueDate)
-      .sort((a, b) => new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime());
-    if (!overdue.length) return '';
-    const months = overdue.map(p => {
-      const d = new Date(p.dueDate!);
-      return d.toLocaleDateString('es-PE', { month: 'long', year: 'numeric' });
-    });
-    return months.join(', ');
-  });
-  getStatusBadgeClass(status: string): string {
-    const map: Record<string, string> = {
-      ACTIVE: 'badge-success',
-      INACTIVE: 'badge-secondary',
-      SUSPENDED: 'badge-error',
-      PRESENT: 'badge-success',
-      LATE: 'badge-warning',
-      ABSENT: 'badge-error',
-      EXCUSED: 'badge-info',
-    };
-    return map[status] ?? 'badge-secondary';
-  }
-  getStatusLabel(status: string): string {
-    const map: Record<string, string> = {
-      ACTIVE: 'Activo',
-      INACTIVE: 'Inactivo',
-      SUSPENDED: 'Suspendido',
-      PRESENT: 'Presente',
-      LATE: 'Tardanza',
-      ABSENT: 'Falta',
-      EXCUSED: 'Justificado',
-    };
-    return map[status] ?? status;
-  }
-  getRelationshipLabel(rel: string): string { return rel ?? 'Apoderado'; }
-  getCategoryIcon(_cat: string): string { return 'fas fa-file'; }
-  getCategoryLabel(cat: string): string { return cat ?? 'Documento'; }
-  formatFileSize(size: number): string {
-    if (!size) return '—';
-    if (size < 1024) return `${size} B`;
-    if (size < 1048576) return `${(size / 1024).toFixed(1)} KB`;
-    return `${(size / 1048576).toFixed(1)} MB`;
-  }
-
-  updatePaymentField(field: string, value: string) {
-    this.paymentForm.update(d => ({ ...d, [field]: value }));
-  }
-
-  registerPayment() {
-    this.paymentError.set('');
-    this.paymentSuccess.set('');
-    const f = this.paymentForm();
-    const amount = Number(f.amount);
-    if (!f.concept.trim()) {
-      this.paymentError.set('El concepto del pago es obligatorio');
-      return;
-    }
-    if (!Number.isFinite(amount) || amount <= 0) {
-      this.paymentError.set('El monto debe ser mayor a 0');
-      return;
-    }
-
-    const dto: RegisterStudentPaymentDto = {
-      concept: f.concept.trim(),
-      amount,
-      dueDate: f.dueDate || undefined,
-      paidAt: f.paidAt || undefined,
-      paymentMethod: f.paymentMethod || undefined,
-      reference: f.reference || undefined,
-      notes: f.notes || undefined,
-      status: f.status || undefined,
-      category: f.category || undefined
-    };
-
-    this.paymentsLoading.set(true);
-    this.adminService.registerStudentPayment(this.studentId, dto).subscribe({
-      next: () => {
-        this.paymentSuccess.set('Pago registrado correctamente');
-        this.paymentForm.set({
-          concept: '',
-          amount: '',
-          dueDate: '',
-          paidAt: '',
-          paymentMethod: '',
-          reference: '',
-          notes: '',
-          status: 'PAID',
-          category: 'matricula'
-        });
-        this.loadStudentPayments();
-      },
-      error: (err) => {
-        if (err?.status === 404) {
-          this.paymentError.set('El backend aún no tiene habilitado el registro directo de pagos para estudiantes.');
-        } else {
-          this.paymentError.set(err?.error?.error?.message ?? 'No se pudo registrar el pago');
-        }
-        this.paymentsLoading.set(false);
-      }
-    });
-  }
-
-  get totalPaidAmount(): number {
-    return this.studentPayments()
-      .filter(p => p.status === 'PAID')
-      .reduce((sum, p) => sum + (p.amount ?? 0), 0);
-  }
-
-  get totalPendingAmount(): number {
-    return this.studentPayments()
-      .filter(p => p.status === 'PENDING' || p.status === 'OVERDUE')
-      .reduce((sum, p) => sum + (p.amount ?? 0), 0);
-  }
-
-  get paidCount(): number {
-    return this.studentPayments().filter(p => p.status === 'PAID').length;
-  }
-
-  get pendingCount(): number {
-    return this.studentPayments().filter(p => p.status === 'PENDING' || p.status === 'OVERDUE').length;
-  }
-
-  getEnrollmentStatusLabel(status: string | undefined): string {
-    const map: Record<string, string> = {
-      ACTIVE: 'Matriculado',
-      WITHDRAWN: 'Retirado',
-      TRANSFERRED: 'Trasladado',
-      COMPLETED: 'Completado'
-    };
-    return map[status ?? ''] ?? (status || 'Sin matrícula');
-  }
-
-  getPaymentStatusClass(status: string): string {
-    const map: Record<string, string> = {
-      PAID: 'badge-success',
-      PENDING: 'badge-warning',
-      OVERDUE: 'badge-error',
-      CANCELLED: 'badge-secondary'
-    };
-    return map[status] ?? 'badge-secondary';
-  }
-
-  getPaymentStatusLabel(status: string): string {
-    const map: Record<string, string> = {
-      PAID: 'Pagado',
-      PENDING: 'Pendiente',
-      OVERDUE: 'Vencido',
-      CANCELLED: 'Omitido'
-    };
-    return map[status] ?? status;
-  }
-
-  // Modal de subir documento
-  showUploadModal = signal(false);
-  documentCategory = signal('');
-  documentName = signal('');
-  selectedFile = signal<File | null>(null);
-  isUploading = signal(false);
-  uploadError = signal('');
-
-  openUploadModal() { this.uploadError.set(''); this.showUploadModal.set(true); }
-  closeUploadModal() { this.showUploadModal.set(false); this.selectedFile.set(null); }
-
-  // Modal de asignar padre
-  showAssignParentModal = signal(false);
-  private _selectedParentId = signal('');
-  get selectedParentId(): string { return this._selectedParentId(); }
-  set selectedParentId(v: string) { this._selectedParentId.set(v); }
-
-  private allAvailableParents = signal<any[]>([]);
-
-  /** Padres disponibles excluyendo a los ya vinculados al estudiante. */
-  availableParentsForAssignment = computed(() => {
-    const linkedIds = new Set((this.parents() as any[]).map(p => p.id));
-    return this.allAvailableParents().filter(p => !linkedIds.has(p.id));
-  });
-
-  /** Padre actualmente seleccionado en el modal. */
-  selectedParent = computed(() =>
-    this.availableParentsForAssignment().find(p => p.id === this._selectedParentId()) ?? null
-  );
-
-  openAssignParentModal() {
-    this.showAssignParentModal.set(true);
-    this._selectedParentId.set('');
-    this.adminService.getAllParents().subscribe({
-      next: ({ data }) => this.allAvailableParents.set(data as any[]),
-    });
-  }
-  closeAssignParentModal() {
-    this.showAssignParentModal.set(false);
-    this._selectedParentId.set('');
-  }
-  assignParent() {
-    const parentId = this._selectedParentId();
-    if (!parentId) return;
-    this.adminService.linkParent(this.studentId, parentId).subscribe({
-      next: () => { this.closeAssignParentModal(); this.loadParents(); }
-    });
-  }
+function fileSize(size?: number): string {
+  if (!size) return '';
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+  return `${(size / 1024 / 1024).toLocaleString('es-PE', { maximumFractionDigits: 1 })} MB`;
 }

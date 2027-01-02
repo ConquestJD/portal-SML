@@ -1,176 +1,134 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminService, ParentItem } from '../../../services/admin.service';
-import { ADMIN_SHARED } from '../_shared';
+import {
+  AdminRecordCardComponent, Notice, PEOPLE_SHARED, PersonName, byLastName, compareGrades, fullName, initials, keepFilters,
+  matchesWords, personName, pickRow, plural, takeNotice,
+} from '../_shared';
 
-interface ChildSummary {
+type View = '' | 'sin-hijos' | 'sin-acceso';
+
+interface Child {
   id: string;
   name: string;
+  initials: string;
   grade: string;
 }
 
-interface ParentRow extends ParentItem {
-  childrenList: ChildSummary[];
-  childrenCount: number;
+interface Row {
+  id: string;
+  name: PersonName;
+  relationship: string;
+  email: string;
+  phone: string;
+  children: Child[];
+  /** Vacío si la cuenta puede entrar al portal. */
+  blocked: string;
+  item: ParentItem;
 }
+
+const VIEWS: { id: View; label: string; has: (row: Row) => boolean; alert?: boolean }[] = [
+  { id: '', label: 'Todos', has: () => true },
+  { id: 'sin-hijos', label: 'Sin hijos vinculados', has: row => !row.children.length, alert: true },
+  { id: 'sin-acceso', label: 'Sin acceso al portal', has: row => !!row.blocked },
+];
 
 @Component({
   selector: 'app-padres-admin',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ...ADMIN_SHARED],
+  imports: [FormsModule, RouterLink, AdminRecordCardComponent, ...PEOPLE_SHARED],
   templateUrl: './padres-admin.component.html',
-  styleUrl: './padres-admin.component.css'
+  styleUrl: './padres-admin.component.css',
 })
 export class PadresAdminComponent implements OnInit {
-  loading = signal(true);
-  error = signal('');
-  total = signal(0);
+  private readonly admin = inject(AdminService);
 
-  padres = signal<ParentRow[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly failed = signal(false);
+  private readonly parents = signal<ParentItem[]>([]);
 
-  private _searchQuery = signal('');
-  get searchQuery(): string { return this._searchQuery(); }
-  set searchQuery(v: string) { this._searchQuery.set(v); }
+  protected readonly query = signal('');
+  protected readonly grade = signal('');
+  protected readonly view = signal('');
 
-  private _filterRelationship = signal('');
-  get filterRelationship(): string { return this._filterRelationship(); }
-  set filterRelationship(v: string) { this._filterRelationship.set(v); }
+  protected readonly plural = plural;
+  protected readonly fullName = fullName;
+  protected readonly initials = initials;
 
-  private _filterStatus = signal('');
-  get filterStatus(): string { return this._filterStatus(); }
-  set filterStatus(v: string) { this._filterStatus.set(v); }
+  private readonly rows = computed(() => this.parents().map(toRow).sort((a, b) => byLastName(a.name, b.name)));
+  protected readonly total = computed(() => this.rows().length);
 
-  availableRelationships = computed(() =>
-    Array.from(new Set(
-      this.padres().map(p => this.relationshipOf(p)).filter(r => r !== 'Sin relación')
-    )).sort((a, b) => a.localeCompare(b, 'es'))
-  );
+  protected readonly grades = computed(() =>
+    [...new Set(this.rows().flatMap(row => row.children.map(child => child.grade)))].filter(Boolean).sort(compareGrades));
 
-  filteredPadres = computed(() => {
-    const q = this._searchQuery().trim().toLowerCase();
-    const rel = this._filterRelationship();
-    const status = this._filterStatus();
+  private readonly matching = computed(() => this.rows().filter(row =>
+    (!this.grade() || row.children.some(child => child.grade === this.grade()))
+    && matchesWords(this.query(), fullName(row.name), row.relationship, row.email, row.phone, row.item.dni,
+      ...row.children.map(child => child.name))));
 
-    return this.padres().filter(p => {
-      if (rel && this.relationshipOf(p) !== rel) return false;
-      if (status === 'activo' && !this.isActive(p)) return false;
-      if (status === 'inactivo' && this.isActive(p)) return false;
-      if (q) {
-        const name = this.getFullName(p).toLowerCase();
-        const email = (p.email ?? p.user?.email ?? '').toLowerCase();
-        const phone = (p.phone ?? p.user?.phone ?? '').toLowerCase();
-        const dni = (p.dni ?? p.username ?? '').toLowerCase();
-        const childrenText = (p.childrenList ?? []).map(c => `${c.name} ${c.grade}`).join(' ').toLowerCase();
-        if (![name, email, phone, dni, childrenText].some(t => t.includes(q))) return false;
-      }
-      return true;
-    });
+  protected readonly views = computed(() => VIEWS
+    .filter(view => !view.id || view.id === this.view() || this.rows().some(view.has))
+    .map(({ id, label, has, alert }) => ({ id, label, alert, count: this.matching().filter(has).length })));
+
+  protected readonly shown = computed(() => {
+    const view = VIEWS.find(v => v.id === this.view()) ?? VIEWS[0];
+    return this.matching().filter(view.has);
   });
 
-  groupedPadres = computed(() => {
-    const groups = new Map<string, ParentRow[]>();
-    for (const p of this.filteredPadres()) {
-      const key = this.relationshipOf(p);
-      const list = groups.get(key) ?? [];
-      list.push(p);
-      groups.set(key, list);
-    }
-    const keys = Array.from(groups.keys()).sort((a, b) => {
-      if (a === 'Sin relación') return 1;
-      if (b === 'Sin relación') return -1;
-      return a.localeCompare(b, 'es');
-    });
-    return keys.map(relationship => ({
-      relationship,
-      parents: (groups.get(relationship) ?? []).slice().sort((a, b) =>
-        this.getFullName(a).localeCompare(this.getFullName(b), 'es')
-      ),
-    }));
-  });
+  protected readonly picked = pickRow(this.shown);
 
-  totalChildren = computed(() => this.padres().reduce((sum, p) => sum + p.childrenCount, 0));
-  activeCount = computed(() => this.padres().filter(p => this.isActive(p)).length);
+  protected readonly filtering = computed(() => !!this.query().trim() || !!this.grade() || !!this.view());
 
-  hasActiveFilters = computed(() =>
-    !!this._searchQuery() || !!this._filterRelationship() || !!this._filterStatus()
-  );
+  protected readonly notice = signal<Notice | null>(takeNotice());
 
-  constructor(private adminService: AdminService) {}
+  constructor() {
+    keepFilters({ buscar: this.query, grado: this.grade, vista: this.view });
+  }
 
-  ngOnInit() { this.load(); }
+  ngOnInit() {
+    this.load();
+  }
 
-  load() {
+  protected load() {
     this.loading.set(true);
-    this.adminService.getAllParents().subscribe({
-      next: ({ data, meta }) => {
-        this.padres.set(data.map(p => this.toRow(p)));
-        this.total.set(meta.total);
+    this.failed.set(false);
+    this.admin.getAllParents().subscribe({
+      next: ({ data }) => {
+        this.parents.set(data);
         this.loading.set(false);
       },
       error: () => {
-        this.error.set('Error al cargar padres');
+        this.failed.set(true);
         this.loading.set(false);
       },
     });
   }
 
-  resetFilters() {
-    this._searchQuery.set('');
-    this._filterRelationship.set('');
-    this._filterStatus.set('');
+  protected clearFilters() {
+    this.query.set('');
+    this.grade.set('');
+    this.view.set('');
   }
+}
 
-  /** La lista ya trae los hijos de cada apoderado: no hace falta pedirlos uno por uno. */
-  private toRow(p: ParentItem): ParentRow {
-    const linked = (p as { children?: unknown }).children;
-    const children = this.normalizeChildren(Array.isArray(linked) ? linked : []);
-    return { ...p, childrenList: children, childrenCount: children.length };
-  }
-
-  private normalizeChildren(raw: unknown[]): ChildSummary[] {
-    return (raw ?? []).map((row) => {
-      const c = (row ?? {}) as Record<string, unknown>;
-      const s = ((c['student'] as Record<string, unknown> | undefined) ?? c);
-      const u = ((s['user'] as Record<string, unknown> | undefined) ?? (c['user'] as Record<string, unknown> | undefined) ?? {});
-      const id = String(s['id'] ?? c['studentId'] ?? c['id'] ?? '');
-      const first = String(u['firstName'] ?? s['firstName'] ?? '');
-      const last = String(u['lastName'] ?? s['lastName'] ?? '');
-      const fallbackName = `${first} ${last}`.trim() || String(s['studentCode'] ?? '(estudiante)');
-      const name = String(s['name'] ?? c['name'] ?? fallbackName);
-      const grade = String(s['grade'] ?? c['grade'] ?? '');
-      return { id, name, grade };
-    });
-  }
-
-  getFullName(p: ParentItem): string {
-    return (p.name ?? `${p.user?.firstName ?? ''} ${p.user?.lastName ?? ''}`).trim() || '—';
-  }
-
-  getInitials(p: ParentItem): string {
-    const full = this.getFullName(p);
-    if (!full || full === '—') return '?';
-    const parts = full.split(/\s+/).filter(Boolean);
-    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-  }
-
-  relationshipOf(p: ParentItem): string {
-    return (p.relationship ?? '').trim() || 'Sin relación';
-  }
-
-  parentUsername(p: ParentItem): string {
-    return p.email || p.user?.email || '—';
-  }
-
-  childrenLabel(p: ParentRow): string {
-    if (!p.childrenCount) return 'Sin hijos';
-    return p.childrenList.map(c => c.grade ? `${c.name} (${c.grade})` : c.name).join(' · ');
-  }
-
-  isActive(p: ParentItem): boolean {
-    const s = (p.status ?? p.user?.status ?? '').toLowerCase();
-    return s === 'active' || s === 'activo';
-  }
+/** La lista ya trae los hijos de cada apoderado: no hace falta pedirlos uno por uno. */
+function toRow(item: ParentItem): Row {
+  const linked = (item as { children?: unknown }).children;
+  const children = (Array.isArray(linked) ? linked : []) as {
+    student?: { id?: string; grade?: string; user?: { firstName?: string; lastName?: string } };
+  }[];
+  const status = (item.user?.status || item.status || '').toUpperCase();
+  return {
+    id: item.id,
+    name: personName(item),
+    relationship: item.relationship?.trim() || 'Apoderado',
+    email: item.email ?? '',
+    phone: item.phone ?? '',
+    children: children.map(({ student }) => ({
+      id: student?.id ?? '', name: fullName(personName(student)), initials: initials(personName(student)), grade: student?.grade ?? '',
+    })),
+    blocked: status === 'SUSPENDED' ? 'Cuenta suspendida' : status === 'INACTIVE' ? 'Cuenta inactiva' : '',
+    item,
+  };
 }

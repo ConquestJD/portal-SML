@@ -1,5 +1,5 @@
 /**
- * Code 128B → módulos 0/1 para SVG. El carnet imprime el `studentCode`.
+ * Code 128B → módulos 0/1 (1 = barra). El carnet imprime el `studentCode`.
  * Patrones oficiales (11 módulos por símbolo; Stop añade barra de 2).
  */
 const PATTERNS = [
@@ -54,29 +54,4 @@ export function encodeCode128B(text: string): number[] {
     for (const bit of pattern) modules.push(bit === '1' ? 1 : 0);
   }
   return modules;
-}
-
-export function code128Svg(text: string, height = 48, moduleWidth = 2): string {
-  const modules = encodeCode128B(text);
-  if (!modules.length) return '';
-  const quiet = 10;
-  const width = (modules.length + quiet * 2) * moduleWidth;
-  let x = quiet * moduleWidth;
-  let rects = '';
-  let run = 0;
-  for (let i = 0; i <= modules.length; i++) {
-    const on = modules[i] === 1;
-    if (on) {
-      run += 1;
-    } else if (run) {
-      rects += `<rect x="${x - run * moduleWidth}" y="0" width="${run * moduleWidth}" height="${height}"/>`;
-      run = 0;
-    }
-    x += moduleWidth;
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeAttr(text)}">${rects}</svg>`;
-}
-
-function escapeAttr(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }

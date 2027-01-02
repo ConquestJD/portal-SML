@@ -1,272 +1,237 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
-import { AdminService, CourseItem, ScheduleSlot, AssignmentItem } from '../../../services/admin.service';
-import { ADMIN_SHARED } from '../_shared';
-import { resolveCourseCoverUrl, courseCoverAlt } from '../../../shared/utils/course-cover';
+import { catchError, forkJoin, of } from 'rxjs';
+import { AcademicYearItem, AdminService, AssignmentItem, CourseItem, activeAcademicYear } from '../../../services/admin.service';
+import { SubjectCatalogService } from '../../../shared/data/subject-catalog.service';
+import { GRADE_ORDER, gradeLevel } from '../../../shared/utils/grade-progression';
+import {
+  AdminCourseCoverComponent, AdminWeekComponent, Notice, PEOPLE_SHARED, WeekBlock, compareGrades, duration, fullName, initials,
+  gradeName, joinWords, keepFilters, matchesWords, personName, plural, serverMessage, subjectColor, takeNotice, weekMinutes, whenTaught,
+} from '../_shared';
 
-type CourseBlock = { course: CourseItem; block: ScheduleSlot };
-type ViewMode = 'catalog' | 'timetable';
-
-interface GradeGroup {
-  grade: string;
-  level: string;
-  courses: CourseItem[];
+interface Teacher {
+  name: string;
+  initials: string;
 }
+
+interface Row {
+  id: string;
+  name: string;
+  code: string;
+  grade: string;
+  teachers: Teacher[];
+  when: string[];
+  item: CourseItem;
+}
+
+const NO_GRADE = 'Sin grado';
+const LEVELS = ['Inicial', 'Primaria', 'Secundaria'];
+
+/** Qué cursos entran en cada vista. */
+const VIEWS: { id: string; label: string; has: (row: Row) => boolean; alert?: boolean }[] = [
+  { id: '', label: 'Todos', has: () => true },
+  { id: 'sin-profesor', label: 'Sin profesor', has: row => !row.teachers.length, alert: true },
+  { id: 'sin-horario', label: 'Sin horario', has: row => !row.when.length, alert: true },
+];
 
 @Component({
   selector: 'app-cursos-admin',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, ...ADMIN_SHARED],
+  imports: [FormsModule, RouterLink, AdminCourseCoverComponent, AdminWeekComponent, ...PEOPLE_SHARED],
   templateUrl: './cursos-admin.component.html',
-  styleUrl: './cursos-admin.component.css'
+  styleUrl: './cursos-admin.component.css',
 })
 export class CursosAdminComponent implements OnInit {
-  loading = signal(true);
-  error = signal('');
-  viewMode = signal<ViewMode>('catalog');
+  private readonly admin = inject(AdminService);
+  private readonly catalog = inject(SubjectCatalogService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
-  courses = signal<CourseItem[]>([]);
-  teacherByCourseId = signal<Record<string, string>>({});
+  protected readonly loading = signal(true);
+  protected readonly failed = signal(false);
+  private readonly courses = signal<CourseItem[]>([]);
+  private readonly assignments = signal<AssignmentItem[]>([]);
+  private readonly year = signal<AcademicYearItem | null>(null);
 
-  private _searchQuery = signal('');
-  get searchQuery(): string { return this._searchQuery(); }
-  set searchQuery(v: string) { this._searchQuery.set(v); }
+  protected readonly query = signal('');
+  /** Un grado ("2do Primaria"), un nivel ("Primaria") o todo el colegio (vacío). */
+  protected readonly grade = signal('');
+  protected readonly view = signal('');
 
-  private _filterLevel = signal('');
-  get filterLevel(): string { return this._filterLevel(); }
-  set filterLevel(v: string) { this._filterLevel.set(v); }
+  protected readonly plural = plural;
 
-  private _filterGrade = signal('');
-  get filterGrade(): string { return this._filterGrade(); }
-  set filterGrade(v: string) { this._filterGrade.set(v); }
+  private readonly rows = computed(() => {
+    const teachers = teachersByCourse(this.assignments(), this.year()?.id);
+    return this.courses().map((item): Row => ({
+      id: item.id,
+      name: item.name,
+      code: item.code,
+      grade: item.grade?.trim() || NO_GRADE,
+      teachers: teachers.get(item.id) ?? [],
+      when: whenTaught(item.schedule ?? []),
+      item,
+    })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  });
 
-  selectedGrade = signal('');
+  protected readonly total = computed(() => this.rows().length);
+  protected readonly summary = computed(() => {
+    const grades = new Set(this.rows().map(row => row.grade)).size;
+    return `${plural(this.total(), 'curso', 'cursos')} en ${plural(grades, 'grado', 'grados')}`;
+  });
 
-  readonly weekDays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-  readonly weekDayShort = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-  readonly calendarStartHour = 7;
-  readonly calendarEndHour = 18;
+  protected readonly views = computed(() =>
+    VIEWS.map(({ id, label, has, alert }) => ({ id, label, alert, count: this.rows().filter(has).length })));
 
-  private readonly gradeOrder = [
-    '3 años', '4 años', '5 años',
-    '1ro Primaria', '2do Primaria', '3ro Primaria', '4to Primaria', '5to Primaria', '6to Primaria',
-    '1ro Secundaria', '2do Secundaria', '3ro Secundaria', '4to Secundaria', '5to Secundaria',
-  ];
+  /** Lo que coincide con la vista y la búsqueda; el índice de grados cuenta sobre esto. */
+  private readonly matching = computed(() => {
+    const view = VIEWS.find(v => v.id === this.view()) ?? VIEWS[0];
+    return this.rows().filter(row =>
+      view.has(row) && matchesWords(this.query(), row.name, row.code, gradeName(row.grade), ...row.teachers.map(t => t.name)));
+  });
 
-  readonly hourSlots = computed(() => {
-    const slots: string[] = [];
-    for (let h = this.calendarStartHour; h <= this.calendarEndHour; h++) {
-      slots.push(`${String(h).padStart(2, '0')}:00`);
+  /** Los grados del colegio, tengan cursos o no: uno vacío también dice algo. */
+  protected readonly index = computed(() => {
+    const used = new Set(this.rows().map(row => row.grade));
+    const grades = [...new Set([...GRADE_ORDER, ...used])].sort(byGrade);
+    const count = (grade: string) => this.matching().filter(row => row.grade === grade).length;
+    return LEVELS.map(level => {
+      const own = grades.filter(grade => grade !== NO_GRADE && gradeLevel(grade) === level).map(grade => ({
+        grade, short: grade.replace(` ${level}`, ''), count: count(grade),
+      }));
+      return { level, grades: own, count: own.reduce((sum, g) => sum + g.count, 0) };
+    }).concat(used.has(NO_GRADE) ? [{ level: NO_GRADE, grades: [], count: count(NO_GRADE) }] : [])
+      .filter(({ level, grades: own }) => own.length || level === NO_GRADE);
+  });
+  protected readonly matches = computed(() => this.matching().length);
+
+  protected readonly filtering = computed(() => !!this.query().trim() || !!this.view());
+  /** Con un solo grado a la vista, primero va su semana y luego sus cursos. */
+  protected readonly oneGrade = computed(() => {
+    const grade = this.grade();
+    return grade && !LEVELS.includes(grade) ? grade : '';
+  });
+
+  protected readonly groups = computed(() => {
+    const chosen = this.grade();
+    const groups = new Map<string, Row[]>();
+    for (const row of this.matching()) {
+      if (chosen && row.grade !== chosen && (row.grade === NO_GRADE || gradeLevel(row.grade) !== chosen)) continue;
+      groups.set(row.grade, [...(groups.get(row.grade) ?? []), row]);
     }
-    return slots;
-  });
-
-  availableGrades = computed(() => {
-    const grades = new Set(this.courses().map(c => c.grade).filter(Boolean) as string[]);
-    return Array.from(grades).sort((a, b) => this.compareGrades(a, b));
-  });
-
-  availableLevels = computed(() =>
-    Array.from(new Set(this.courses().map(c => (c.level ?? '').toLowerCase()).filter(Boolean))).sort()
-  );
-
-  filteredCourses = computed(() => {
-    const q = this._searchQuery().toLowerCase().trim();
-    const level = this._filterLevel();
-    const grade = this._filterGrade();
-    const map = this.teacherByCourseId();
-    return this.courses().filter(c => {
-      if (grade && c.grade !== grade) return false;
-      if (level && (c.level ?? '').toLowerCase() !== level) return false;
-      if (!q) return true;
-      const teacher = (map[c.id] ?? '').toLowerCase();
-      return (
-        c.name.toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q) ||
-        teacher.includes(q) ||
-        (c.classroom ?? '').toLowerCase().includes(q)
-      );
+    return [...groups].sort((a, b) => byGrade(a[0], b[0])).map(([grade, rows]) => {
+      const all = this.rows().filter(row => row.grade === grade);
+      const minutes = all.reduce((sum, row) => sum + weekMinutes(row.item.schedule ?? []), 0);
+      const shown = rows.length < all.length ? `${rows.length} de ${plural(all.length, 'curso', 'cursos')}` : plural(all.length, 'curso', 'cursos');
+      return { grade, rows, minutes, facts: shown + (minutes ? `, ${duration(minutes)} de clase a la semana` : '') };
     });
   });
 
-  groupedCourses = computed((): GradeGroup[] => {
-    const groups = new Map<string, CourseItem[]>();
-    for (const c of this.filteredCourses()) {
-      const key = (c.grade ?? '').trim() || 'Sin grado';
-      const list = groups.get(key) ?? [];
-      list.push(c);
-      groups.set(key, list);
-    }
-    const keys = Array.from(groups.keys()).sort((a, b) => this.compareGrades(a, b));
-    return keys.map(grade => {
-      const courses = (groups.get(grade) ?? []).slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
-      return {
-        grade,
-        level: courses.find(c => !!c.level)?.level ?? '',
-        courses,
-      };
-    });
-  });
+  // ── Horario del grado elegido ───────────────────────────────────────────────
 
-  coursesOfSelectedGrade = computed(() => {
-    const grade = this.selectedGrade();
-    if (!grade) return [];
-    return this.filteredCourses().filter(c => c.grade === grade);
-  });
+  protected readonly week = computed((): WeekBlock[] => this.rows()
+    .filter(row => row.grade === this.oneGrade())
+    .flatMap(row => (row.item.schedule ?? []).map(slot => ({
+      ...slot,
+      title: row.name,
+      note: row.teachers.map(teacher => teacher.name).join(', ') || 'Sin profesor',
+      color: subjectColor(row.name, row.item.color),
+      link: ['/admin/cursos', row.id, 'editar'],
+    }))));
+  protected readonly unscheduled = computed(() =>
+    joinWords(this.rows().filter(row => row.grade === this.oneGrade() && !row.when.length).map(row => row.name)));
 
-  withTeacherCount = computed(() => {
-    const map = this.teacherByCourseId();
-    return this.courses().filter(c => !!map[c.id]).length;
-  });
+  /** Curso que se está eliminando. */
+  protected readonly busyId = signal('');
+  protected readonly notice = signal<Notice | null>(takeNotice());
 
-  withoutScheduleCount = computed(() =>
-    this.courses().filter(c => !c.schedule?.length).length
-  );
+  constructor() {
+    keepFilters({ buscar: this.query, grado: this.grade, vista: this.view });
+  }
 
-  hasActiveFilters = computed(() =>
-    !!this._searchQuery() || !!this._filterGrade() || !!this._filterLevel()
-  );
+  ngOnInit() {
+    this.load();
+    // La foto de cada materia es la que se eligió en Configuración
+    this.catalog.load().subscribe();
+  }
 
-  constructor(private adminService: AdminService) {}
-
-  ngOnInit() { this.load(); }
-
-  load() {
+  protected load() {
     this.loading.set(true);
+    this.failed.set(false);
     forkJoin({
-      coursesResp: this.adminService.getAllCourses(),
-      assignsResp: this.adminService.getAllTeacherAssignments(),
+      courses: this.admin.getAllCourses(),
+      assignments: this.admin.getAllTeacherAssignments(),
+      years: this.admin.getAcademicYears().pipe(catchError(() => of([]))),
     }).subscribe({
-      next: ({ coursesResp, assignsResp }) => {
-        this.courses.set(coursesResp.data);
-        const m: Record<string, string> = {};
-        for (const a of assignsResp.data as AssignmentItem[]) {
-          if (a.isActive === false || !a.course?.id) continue;
-          const fn = a.teacher?.user?.firstName ?? '';
-          const ln = a.teacher?.user?.lastName ?? '';
-          const label = `${fn} ${ln}`.trim();
-          if (!label) continue;
-          m[a.course.id] = label;
-        }
-        this.teacherByCourseId.set(m);
-        if (!this.selectedGrade() && coursesResp.data.length) {
-          const grades = Array.from(new Set(coursesResp.data.map(c => c.grade).filter(Boolean) as string[]))
-            .sort((a, b) => this.compareGrades(a, b));
-          if (grades[0]) this.selectedGrade.set(grades[0]);
-        }
+      next: ({ courses, assignments, years }) => {
+        this.courses.set(courses.data);
+        this.assignments.set(assignments.data);
+        this.year.set(activeAcademicYear(years));
         this.loading.set(false);
+        afterNextRender(() => this.showChosenGrade(), { injector: this.injector });
       },
       error: () => {
-        this.error.set('Error al cargar cursos');
+        this.failed.set(true);
         this.loading.set(false);
       },
     });
   }
 
-  setView(mode: ViewMode) {
-    this.viewMode.set(mode);
-    if (mode === 'timetable' && !this.selectedGrade() && this.availableGrades()[0]) {
-      this.selectedGrade.set(this.availableGrades()[0]);
-    }
+  /** Al elegir en el índice, la lista vuelve a su inicio: el grado nuevo no se abre por la mitad. */
+  protected choose(grade: string) {
+    this.grade.set(grade);
+    afterNextRender(() => {
+      const list = this.host.querySelector('.list');
+      if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: 'start' });
+      this.showChosenGrade();
+    }, { injector: this.injector });
   }
 
-  openTimetable(grade: string) {
-    this.selectedGrade.set(grade);
-    this.viewMode.set('timetable');
+  /** En pantallas angostas los grados van en una tira: el elegido queda a la vista. */
+  private showChosenGrade() {
+    const strip = this.host.querySelector<HTMLElement>('.index__grades');
+    const chosen = strip?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (strip && chosen) strip.scrollLeft = chosen.offsetLeft - strip.offsetLeft - (strip.clientWidth - chosen.offsetWidth) / 2;
   }
 
-  selectGrade(grade: string) { this.selectedGrade.set(grade); }
-
-  resetFilters() {
-    this._searchQuery.set('');
-    this._filterGrade.set('');
-    this._filterLevel.set('');
+  protected clearFilters() {
+    this.query.set('');
+    this.view.set('');
   }
 
-  teacherName(courseId: string): string {
-    return this.teacherByCourseId()[courseId] ?? '';
-  }
-
-  coverUrl(course: CourseItem): string {
-    return resolveCourseCoverUrl({ name: course.name });
-  }
-
-  coverAlt(course: CourseItem): string {
-    return courseCoverAlt(course.name);
-  }
-
-  courseAccent(course: CourseItem): string {
-    return course.color || '#003366';
-  }
-
-  dayHasClass(course: CourseItem, day: string): boolean {
-    return (course.schedule ?? []).some(s => s.day === day);
-  }
-
-  scheduleHint(course: CourseItem): string {
-    if (!course.schedule?.length) return 'Sin horario';
-    return course.schedule
-      .map(s => `${s.day.substring(0, 3)} ${s.startTime}–${s.endTime}`)
-      .join(' · ');
-  }
-
-  hoursLabel(course: CourseItem): string {
-    if (!course.hours) return '';
-    return `${course.hours} h`;
-  }
-
-  deleteCourse(id: string) {
-    if (!confirm('¿Eliminar este curso del plan de estudios?')) return;
-    this.error.set('');
-    this.adminService.deleteCourse(id).subscribe({
+  protected remove(row: Row) {
+    const name = `${row.name}${row.grade === NO_GRADE ? '' : ` de ${gradeName(row.grade)}`}`;
+    if (!confirm(`¿Eliminar ${name}? Su profesor y sus estudiantes dejarán de ver el curso.`)) return;
+    this.notice.set(null);
+    this.busyId.set(row.id);
+    this.admin.deleteCourse(row.id).subscribe({
       next: () => {
-        this.courses.update(list => list.filter(c => c.id !== id));
-        const teachers = { ...this.teacherByCourseId() };
-        delete teachers[id];
-        this.teacherByCourseId.set(teachers);
+        this.courses.update(list => list.filter(course => course.id !== row.id));
+        this.done(`Se eliminó ${name}.`);
       },
-      error: (err) => {
-        const raw = err?.error?.error?.message ?? err?.error?.message ?? err?.message;
-        const message = Array.isArray(raw) ? raw.join(', ') : (typeof raw === 'string' ? raw : '');
-        this.error.set(message || 'No se pudo eliminar el curso.');
-      }
+      error: err => this.done(serverMessage(err) || `No se pudo eliminar ${name}. Vuelve a intentarlo.`, true),
     });
   }
 
-  getBlockTop(startTime: string): number {
-    return Math.max(0, this.timeToMinutes(startTime) - this.calendarStartHour * 60);
+  private done(text: string, error = false) {
+    this.busyId.set('');
+    this.notice.set({ text, error });
   }
+}
 
-  getBlockHeight(startTime: string, endTime: string): number {
-    return Math.max(28, this.timeToMinutes(endTime) - this.timeToMinutes(startTime));
-  }
+function byGrade(a: string, b: string): number {
+  return Number(a === NO_GRADE) - Number(b === NO_GRADE) || compareGrades(a, b);
+}
 
-  getBlocksForDay(day: string): CourseBlock[] {
-    const result: CourseBlock[] = [];
-    for (const course of this.coursesOfSelectedGrade()) {
-      for (const block of course.schedule ?? []) {
-        if (block.day === day) result.push({ course, block });
-      }
-    }
-    return result.sort((a, b) => a.block.startTime.localeCompare(b.block.startTime));
+/** Quién dicta cada curso en el año vigente, con la misma regla que el aviso del dashboard. */
+function teachersByCourse(assignments: AssignmentItem[], yearId?: string): Map<string, Teacher[]> {
+  const byCourse = new Map<string, Map<string, Teacher>>();
+  for (const { isActive, academicYearId, course, section, teacher } of assignments) {
+    const current = !yearId || academicYearId === yearId || section?.academicYearId === yearId;
+    if (isActive === false || !current || !course?.id) continue;
+    const name = personName(teacher);
+    const people = byCourse.get(course.id) ?? new Map();
+    byCourse.set(course.id, people.set(teacher.id, { name: fullName(name) || 'Profesor sin nombre', initials: initials(name) }));
   }
-
-  private timeToMinutes(time: string): number {
-    const [h, m] = time.split(':').map(Number);
-    return h * 60 + (m || 0);
-  }
-
-  private compareGrades(a: string, b: string): number {
-    if (a === 'Sin grado') return 1;
-    if (b === 'Sin grado') return -1;
-    const ia = this.gradeOrder.indexOf(a);
-    const ib = this.gradeOrder.indexOf(b);
-    if (ia === -1 && ib === -1) return a.localeCompare(b, 'es');
-    if (ia === -1) return 1;
-    if (ib === -1) return -1;
-    return ia - ib;
-  }
+  return new Map([...byCourse].map(([id, people]) => [id, [...people.values()]]));
 }

@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AcademicPeriod, TeacherService } from '../../../services/teacher.service';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 @Component({
   selector: 'app-crear-examen',
@@ -44,7 +45,7 @@ export class CrearExamenComponent implements OnInit {
           const name = c.course?.name ?? '';
           const grade = (c.course?.grade ?? '').trim();
           const level = (c.course?.level ?? '').trim();
-          this.courseLabel.set([name, [grade, level].filter(Boolean).join(' · ')].filter(Boolean).join(' · '));
+          this.courseLabel.set([name, gradeWithLevel(grade, level)].filter(Boolean).join(' · '));
         },
       });
       this.teacherService.getCoursePeriods(cId).subscribe({

@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { StudentService, StudentCourse } from '../../services/student.service';
-import { courseCoverAlt, resolveCourseCoverUrl } from '../../shared/utils/course-cover';
+import { resolveCourseCoverUrl } from '../../shared/utils/course-cover';
 
 @Component({
   selector: 'app-cursos',
@@ -19,9 +19,6 @@ export class CursosComponent implements OnInit {
   viewMode = signal<'catalog' | 'list'>('catalog');
   courses = signal<StudentCourse[]>([]);
 
-  readonly weekDays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-  readonly weekDayShort = ['L', 'M', 'X', 'J', 'V', 'S'];
-
   filteredCourses = computed(() => {
     const q = this.searchQuery().toLowerCase().trim();
     const list = [...this.courses()].sort((a, b) =>
@@ -36,10 +33,6 @@ export class CursosComponent implements OnInit {
     });
   });
 
-  pendingTotal = computed(() =>
-    this.courses().reduce((sum, c) => sum + (c.pendingTasksCount ?? 0), 0),
-  );
-
   overallAverage = computed(() => {
     const nums = this.courses()
       .map(c => c.averageScore ?? c.average)
@@ -47,13 +40,6 @@ export class CursosComponent implements OnInit {
       .map(Number);
     if (!nums.length) return null;
     return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10;
-  });
-
-  teacherCount = computed(() => {
-    const names = new Set(
-      this.courses().map(c => this.teacherName(c)).filter(n => n && n !== '—'),
-    );
-    return names.size;
   });
 
   hasActiveFilters = computed(() => !!this.searchQuery().trim());
@@ -85,10 +71,6 @@ export class CursosComponent implements OnInit {
     return (c.code || c.course?.code || '').trim();
   }
 
-  getCourseColor(c: StudentCourse): string {
-    return (c.course?.color || '').trim() || '#003366';
-  }
-
   teacherName(c: StudentCourse): string {
     return (c.teacherName ?? '').trim() || '—';
   }
@@ -100,14 +82,6 @@ export class CursosComponent implements OnInit {
     });
   }
 
-  coverAlt(c: StudentCourse): string {
-    return courseCoverAlt(this.getCourseName(c));
-  }
-
-  dayHasClass(c: StudentCourse, day: string): boolean {
-    return (c.course?.schedule ?? []).some(s => s.day === day);
-  }
-
   formatScheduleHint(c: StudentCourse): string {
     const sched = c.course?.schedule;
     if (!sched?.length) return 'Sin horario';
@@ -116,11 +90,6 @@ export class CursosComponent implements OnInit {
       .map(s => `${(s.day ?? '').slice(0, 3)} ${s.startTime ?? ''}–${s.endTime ?? ''}`.trim())
       .filter(Boolean)
       .join(' · ');
-  }
-
-  hoursLabel(c: StudentCourse): string {
-    const hours = c.course?.hours;
-    return hours ? `${hours} h` : '';
   }
 
   averageLabel(c: StudentCourse): string | number {

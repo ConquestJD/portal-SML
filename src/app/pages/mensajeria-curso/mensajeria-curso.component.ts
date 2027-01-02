@@ -1,13 +1,14 @@
 import { Component, signal, computed, OnInit, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { map, catchError, switchMap } from 'rxjs/operators';
 import { MessagingService } from '../../services/messaging.service';
 import { AuthService, UserRole } from '../../services/auth.service';
 import { TeacherService } from '../../services/teacher.service';
 import { StudentService } from '../../services/student.service';
+import { gradeWithLevel } from '../../shared/utils/grade-label';
 
 export interface MensajeriaCourseHeader {
   name: string;
@@ -38,7 +39,7 @@ export interface CursoMessageUi {
 @Component({
   selector: 'app-mensajeria-curso',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './mensajeria-curso.component.html',
   styleUrl: './mensajeria-curso.component.css',
 })
@@ -60,11 +61,11 @@ export class MensajeriaCursoComponent implements OnInit {
 
   userRole = computed(() => this.authService.userRole());
 
-  courseKicker = computed(() => {
+  courseLine = computed(() => {
     const c = this.course();
-    if (!c) return 'Santa María Laura';
-    const meta = [c.grade, c.level].filter(Boolean).join(' · ');
-    return meta ? `${c.name} · ${meta}` : c.name;
+    if (!c) return '';
+    const meta = gradeWithLevel(c.grade, c.level);
+    return [c.name, meta].filter(Boolean).join(', ');
   });
 
   sortedConversations = computed(() => {
@@ -75,10 +76,6 @@ export class MensajeriaCursoComponent implements OnInit {
       return tb - ta;
     });
   });
-
-  unreadTotal = computed(() =>
-    this.conversations().reduce((a, c) => a + (Number(c.unreadCount) || 0), 0),
-  );
 
   visibleConversations = computed(() => {
     const q = this.convoQuery().toLowerCase().trim();

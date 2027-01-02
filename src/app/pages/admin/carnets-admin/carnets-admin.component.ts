@@ -1,119 +1,146 @@
-import { Component, HostListener, OnInit, computed, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, EnvironmentInjector, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { AdminService, StudentItem } from '../../../services/admin.service';
-import { ADMIN_SHARED } from '../_shared';
-import { CarnetFaceComponent } from './carnet-face.component';
-import { CarnetPrintData, printStudentCarnets } from './print-carnet';
+import { RouterLink } from '@angular/router';
+import { forkJoin, map, of, switchMap } from 'rxjs';
+import {
+  AcademicYearItem, AdminService, CampusAttendanceDay, EnrollmentItem, activeAcademicYear,
+} from '../../../services/admin.service';
+import {
+  Load, PEOPLE_SHARED, byLastName, compareGrades, fullName, keepFilters, matchesWords, personName, plural,
+} from '../_shared';
+import { Carnet, CarnetFaceComponent } from './carnet-face.component';
+import { CARNETS_PER_SHEET, printStudentCarnets } from './print-carnet';
+
+interface Holder extends Carnet {
+  id: string;
+}
 
 @Component({
   selector: 'app-carnets-admin',
   standalone: true,
-  imports: [CommonModule, FormsModule, CarnetFaceComponent, ...ADMIN_SHARED],
+  imports: [FormsModule, RouterLink, CarnetFaceComponent, ...PEOPLE_SHARED],
   templateUrl: './carnets-admin.component.html',
   styleUrl: './carnets-admin.component.css',
 })
 export class CarnetsAdminComponent implements OnInit {
-  loading = signal(true);
-  error = signal('');
-  students = signal<StudentItem[]>([]);
-  preview = signal<StudentItem | null>(null);
+  private readonly admin = inject(AdminService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(EnvironmentInjector);
 
-  private _search = signal('');
-  get searchQuery(): string { return this._search(); }
-  set searchQuery(v: string) { this._search.set(v); }
+  protected readonly plural = plural;
+  protected readonly fullName = fullName;
 
-  private _grade = signal('');
-  get filterGrade(): string { return this._grade(); }
-  set filterGrade(v: string) { this._grade.set(v); }
+  protected readonly state = signal<Load>('loading');
+  protected readonly years = signal<AcademicYearItem[]>([]);
+  private readonly holders = signal<Holder[]>([]);
 
-  availableGrades = computed(() =>
-    Array.from(new Set(this.students().map((s) => s.grade ?? '').filter(Boolean))).sort(),
-  );
+  // ── Qué carnets se ven ──────────────────────────────────────────────────────
+  protected readonly view = signal('');
+  protected readonly grade = signal('');
+  protected readonly query = signal('');
+  protected readonly paper = signal('');
+  private readonly yearName = signal('');
 
-  filtered = computed(() => {
-    const q = this._search().trim().toLowerCase();
-    const grade = this._grade();
-    return this.students().filter((s) => {
-      if (grade && s.grade !== grade) return false;
-      if (s.status && s.status !== 'activo') return false;
-      if (!q) return true;
-      const text = `${s.name ?? ''} ${this.studentCode(s)}`.toLowerCase();
-      return text.includes(q);
-    });
+  protected readonly year = computed(() => this.years().find(y => y.name === this.yearName()) ?? activeAcademicYear(this.years()));
+  protected readonly grades = computed(() => [...new Set(this.holders().map(holder => holder.grade))].filter(Boolean).sort(compareGrades));
+
+  protected readonly views = computed(() => {
+    const all = this.holders();
+    const missing = all.filter(holder => !holder.photo).length;
+    return [
+      { id: '', label: 'Todos', count: all.length },
+      { id: 'con-foto', label: 'Con foto', count: all.length - missing },
+      { id: 'sin-foto', label: 'Sin foto', count: missing, alert: true },
+    ];
   });
 
-  constructor(private admin: AdminService) {}
+  protected readonly shown = computed(() => this.holders().filter(holder =>
+    (!this.view() || !!holder.photo === (this.view() === 'con-foto'))
+    && (!this.grade() || holder.grade === this.grade())
+    && matchesWords(this.query(), holder.firstName, holder.lastName, holder.code),
+  ));
+
+  protected readonly groups = computed(() => {
+    const groups = new Map<string, Holder[]>();
+    for (const holder of this.shown()) groups.set(holder.grade, [...(groups.get(holder.grade) ?? []), holder]);
+    return [...groups].map(([grade, holders]) => ({ grade: grade || 'Sin grado', holders }));
+  });
+
+  // ── Qué se imprime: los elegidos o, si no hay ninguno, los que se ven ───────
+  protected readonly picked = signal<ReadonlySet<string>>(new Set());
+  protected readonly toPrint = computed(() => {
+    const picked = this.picked();
+    return picked.size ? this.holders().filter(holder => picked.has(holder.id)) : this.shown();
+  });
+  protected readonly sheets = computed(() => Math.ceil(this.toPrint().length / CARNETS_PER_SHEET));
+  protected readonly toPrintWithoutPhoto = computed(() => this.toPrint().filter(holder => !holder.photo).length);
+
+  protected readonly opened = signal<Holder | null>(null);
+
+  constructor() {
+    keepFilters({ vista: this.view, grado: this.grade, buscar: this.query, papel: this.paper, anio: this.yearName });
+  }
 
   ngOnInit() {
     this.load();
   }
 
-  @HostListener('document:keydown.escape')
-  onEscape() {
-    if (this.preview()) this.closePreview();
-  }
-
-  private load() {
-    this.admin.getAllStudents().subscribe({
-      next: ({ data }) => {
-        this.students.set(data);
-        this.loading.set(false);
+  /** No usa GET /students: esa consulta puede crear matrículas. Las fotos vienen con el ingreso del día. */
+  protected load() {
+    this.state.set('loading');
+    this.admin.getAcademicYears().pipe(
+      switchMap(years => {
+        this.years.set(years ?? []);
+        const year = this.year();
+        if (!year) return of([]);
+        return forkJoin([this.admin.getAllEnrollments({ year: year.name }), this.admin.getCampusAttendance()])
+          .pipe(map(([enrollments, day]) => holdersOf(enrollments.data, day, year.name)));
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: holders => {
+        this.holders.set(holders);
+        this.state.set('ready');
       },
-      error: () => {
-        this.error.set('No se pudieron cargar los carnets.');
-        this.loading.set(false);
-      },
+      error: () => this.state.set('failed'),
     });
   }
 
-  studentCode(s: StudentItem): string {
-    return (s.code || s.studentCode || s.username || '').trim();
+  protected chooseYear(name: string) {
+    this.yearName.set(name);
+    this.grade.set('');
+    this.picked.set(new Set());
+    this.load();
   }
 
-  fullName(s: StudentItem): string {
-    return (s.name || `${s.user?.firstName ?? ''} ${s.user?.lastName ?? ''}`).trim();
+  protected pick(id: string, chosen: boolean) {
+    const next = new Set(this.picked());
+    if (chosen) next.add(id);
+    else next.delete(id);
+    this.picked.set(next);
   }
 
-  gradeLine(s: StudentItem): string {
-    return [s.grade, s.level].filter(Boolean).join(' · ');
+  protected clearPicked() {
+    this.picked.set(new Set());
   }
 
-  openPreview(s: StudentItem) {
-    if (!this.studentCode(s)) return;
-    this.preview.set(s);
+  protected print(holders: readonly Holder[]) {
+    printStudentCarnets(holders, this.paper() === 'tarjeta' ? 'card' : 'a4', this.injector);
   }
+}
 
-  closePreview() {
-    this.preview.set(null);
+/** Un carnet por alumno que puede ingresar: matriculado y con la cuenta activa. */
+export function holdersOf(enrollments: readonly EnrollmentItem[], day: CampusAttendanceDay, year: string): Holder[] {
+  const photos = new Map([...(day.roster ?? []), ...(day.records ?? [])].map(({ student }) => [student.id, student.photoUrl]));
+  const holders = new Map<string, Holder>();
+  for (const { student, section, status } of enrollments) {
+    if (status !== 'ACTIVE' && status !== 'COMPLETED') continue;
+    if ((student.status ?? 'ACTIVE') !== 'ACTIVE' || !student.studentCode) continue;
+    holders.set(student.id, {
+      ...personName(student), id: student.id, grade: section?.grade ?? '', code: student.studentCode, year,
+      photo: photos.get(student.id) || null,
+    });
   }
-
-  printOne(s: StudentItem) {
-    const data = this.toPrint(s);
-    if (!data) return;
-    printStudentCarnets([data]);
-  }
-
-  printPreview() {
-    const s = this.preview();
-    if (s) this.printOne(s);
-  }
-
-  printVisible() {
-    printStudentCarnets(
-      this.filtered().map((s) => this.toPrint(s)).filter((x): x is CarnetPrintData => !!x),
-    );
-  }
-
-  private toPrint(s: StudentItem): CarnetPrintData | null {
-    const code = this.studentCode(s);
-    if (!code) return null;
-    return {
-      fullName: this.fullName(s),
-      code,
-      grade: s.grade ?? '',
-      level: s.level ?? '',
-      photoUrl: s.photo,
-    };
-  }
+  return [...holders.values()].sort((a, b) => compareGrades(a.grade, b.grade) || byLastName(a, b));
 }

@@ -1,25 +1,31 @@
-<section class="acc" aria-label="Ajustes de la cuenta">
-  <div class="acc__row">
-    <h2>Cuenta</h2>
-    <dl class="acc__facts">
-      <div><dt>Nombre</dt><dd>{{ name() }}</dd></div>
-      <div><dt>Correo</dt><dd>{{ email() }}</dd></div>
-    </dl>
-  </div>
+<div class="acc">
+  <section aria-labelledby="acc-account">
+    <h2 id="acc-account">Cuenta</h2>
+    <div>
+      <p><strong>{{ name() }}</strong></p>
+      <p>{{ email() }}</p>
+    </div>
+  </section>
 
-  <div class="acc__row">
-    <h2>Contraseña</h2>
-    <p>Usa al menos 8 caracteres y no la compartas.</p>
-    <a routerLink="/cambiar-contrasena" class="acc__btn">Cambiar contraseña</a>
-  </div>
+  <section aria-labelledby="acc-password">
+    <h2 id="acc-password">Contraseña</h2>
+    <div>
+      <p>Usa al menos 8 caracteres y no la compartas.</p>
+      <a routerLink="/cambiar-contrasena" class="sml-button sml-button--quiet">Cambiar contraseña</a>
+    </div>
+  </section>
 
-  <div class="acc__row">
-    <h2>Avisos</h2>
-    <p>Los avisos del colegio se ven aquí, en Comunicados. El portal no envía correos ni mensajes de texto.</p>
-  </div>
+  <section aria-labelledby="acc-notices">
+    <h2 id="acc-notices">Avisos</h2>
+    <div>
+      <p>Los avisos del colegio se ven aquí, en Comunicados. El portal no envía correos ni mensajes de texto.</p>
+    </div>
+  </section>
 
-  <div class="acc__row">
-    <h2>Sesión</h2>
-    <button type="button" class="acc__logout" (click)="logout()">Cerrar sesión</button>
-  </div>
-</section>
+  <section aria-labelledby="acc-session">
+    <h2 id="acc-session">Sesión</h2>
+    <div>
+      <button type="button" class="sml-link sml-link--danger" (click)="logout()">Cerrar sesión</button>
+    </div>
+  </section>
+</div>

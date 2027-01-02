@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
+import { gradeWithLevel } from '../shared/utils/grade-label';
 
 export interface Announcement {
   id: string;
@@ -137,11 +138,11 @@ export class AnnouncementService {
       const cn = taRaw.course.name?.trim();
       const g = taRaw.course.grade?.trim();
       const lv = taRaw.course.level?.trim();
-      const gl = [g, lv].filter(Boolean).join(' · ');
+      const gl = gradeWithLevel(g, lv);
       if (cn) courseParts.push(cn);
       if (gl) courseParts.push(gl);
     }
-    const courseLabel = courseParts.length ? courseParts.join(' — ') : '';
+    const courseLabel = courseParts.length ? courseParts.join(', ') : '';
 
     return {
       ...(raw as unknown as Announcement),

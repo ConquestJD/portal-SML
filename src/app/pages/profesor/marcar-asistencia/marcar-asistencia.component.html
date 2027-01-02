@@ -1,227 +1,96 @@
-<div class="prof-page">
+<header class="head">
+  <div class="head__text">
+    <button type="button" class="head__back" (click)="cancel()">← {{ course()?.course?.name ?? 'Curso' }}</button>
+    <h1>Asistencia de hoy</h1>
+    <p class="head__lead">{{ todayLabel() }}@if (courseHeaderSubtitle()) {, {{ courseHeaderSubtitle() }}}@if (activeSlot(); as slot) {, clase de {{ slot.startTime }} a {{ slot.endTime }}}</p>
+  </div>
+</header>
+
+<div class="prof-page__body">
   @if (isLoading()) {
-    <div class="prof-page__body">
-      <p class="feed__empty">Cargando curso y estudiantes…</p>
-    </div>
+    <p class="feed__empty" role="status">Cargando alumnos…</p>
   } @else {
-    <header class="prof-page__hero">
-      <img class="prof-page__hero-photo" src="/images/heroes/attendance.webp" alt="" decoding="async" />
-      <div class="prof-page__hero-veil"></div>
-      <div class="prof-page__hero-content">
-        <img src="/only-logo.png" alt="" class="prof-page__crest" />
-        <div>
-          <h1 class="prof-page__title">Marcar asistencia</h1>
-          @if (course()) {
-            <p class="prof-page__brand">
-              {{ course()!.course?.name ?? 'Curso' }}
-              @if (courseHeaderSubtitle()) {
-                <span> — {{ courseHeaderSubtitle() }}</span>
-              }
-            </p>
-          } @else {
-            <p class="prof-page__brand">Santa María Laura</p>
-          }
-        </div>
-        <div class="prof-page__hero-actions">
-          <button type="button" class="prof-btn prof-btn--ghost" (click)="cancel()">Volver al curso</button>
-        </div>
-      </div>
-    </header>
+    @if (error()) {
+      <p class="prof-alert" role="alert">{{ error() }}</p>
+    }
+    @if (success()) {
+      <p class="prof-alert prof-alert--ok" role="status">{{ success() }}</p>
+    }
+    @if (course() && !withinWindow()) {
+      <p class="prof-alert prof-alert--warn" role="status">
+        Ahora no es hora de clase, por eso no se puede marcar. El horario del curso es: {{ scheduleSummaryText() }}.
+      </p>
+    }
 
-    <div class="prof-page__body">
-
-      @if (error()) {
-        <div class="prof-alert" role="alert">{{ error() }}</div>
+    @if (students().length === 0) {
+      @if (!error()) {
+        <p class="feed__empty">Aún no hay alumnos en este curso.</p>
       }
-      @if (success()) {
-        <div class="prof-alert prof-alert--ok" role="status">{{ success() }}</div>
-      }
-
-      @if (course()?.course?.schedule?.length) {
-        @if (withinWindow()) {
-          <div class="schedule-gate schedule-gate--open">
-            <div>
-              <strong>Horario activo</strong>
-              <p class="schedule-gate__detail">
-                @if (activeSlot(); as slot) {
-                  Puedes registrar asistencia: <strong>{{ slot.day }}</strong> de {{ slot.startTime }} a {{ slot.endTime }} (hora local).
-                } @else {
-                  Estás dentro de una franja de clase de este curso.
-                }
-              </p>
-            </div>
-          </div>
-        } @else {
-          <div class="schedule-gate schedule-gate--closed">
-            <div>
-              <strong>Fuera del horario de clase</strong>
-              <p class="schedule-gate__detail">
-                Solo puedes marcar y guardar asistencia cuando la hora actual coincide con el día y la franja del curso. Horario configurado:
-              </p>
-              <p class="schedule-gate__slots">{{ scheduleSummaryText() }}</p>
-            </div>
-          </div>
-        }
-      } @else {
-        <div class="schedule-gate schedule-gate--warn">
-          <div>
-            <strong>Sin horario en el curso</strong>
-            <p class="schedule-gate__detail">No hay bloques en el calendario de este curso. Puedes marcar asistencia en cualquier momento hasta que se defina un horario.</p>
-          </div>
-        </div>
-      }
-
-      <section class="metrics metrics--5" aria-label="Resumen de asistencia">
-        <div class="metric">
-          <span class="metric__n">{{ attendanceSummary().present }}</span>
-          <span class="metric__l">Presentes</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">{{ attendanceSummary().late }}</span>
-          <span class="metric__l">Tardes</span>
-        </div>
-        <div class="metric metric--alert">
-          <span class="metric__n">{{ attendanceSummary().absent }}</span>
-          <span class="metric__l">Faltas</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">{{ attendanceSummary().justified }}</span>
-          <span class="metric__l">Justificadas</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">{{ attendanceSummary().unmarked }}</span>
-          <span class="metric__l">Sin marcar</span>
-        </div>
-      </section>
-
-      <section class="feed attendance-controls">
-        <div class="date-selector">
-          <label class="form-label">Fecha de la sesión</label>
-          <p class="date-readonly">{{ todayLabel() }}</p>
-          <span class="field-hint">Siempre el día de hoy; coincide con la sesión que impartís en vivo.</span>
-        </div>
-      </section>
-
-      <div class="toolbar quick-actions">
-        <button type="button" class="prof-btn prof-btn--solid prof-btn--sm" (click)="markAllPresent()" [disabled]="!canInteract()">
-          Marcar todos presentes
-        </button>
-        <button type="button" class="prof-btn prof-btn--outline prof-btn--sm" (click)="markAllAbsent()" [disabled]="!canInteract()">
-          Marcar todos faltas
-        </button>
-        <button type="button" class="prof-btn prof-btn--outline prof-btn--sm" (click)="clearAll()" [disabled]="!canInteract()">
-          Limpiar todo
-        </button>
+    } @else {
+      <div class="toolbar">
+        <button type="button" class="prof-btn" (click)="markAllPresent()" [disabled]="!canInteract()">Todos presentes</button>
+        <button type="button" class="prof-btn" (click)="markAllAbsent()" [disabled]="!canInteract()">Todos con falta</button>
+        <button type="button" class="prof-link" (click)="clearAll()" [disabled]="!canInteract()">Borrar lo marcado</button>
       </div>
 
-      @if (students().length === 0) {
-        <section class="feed">
-          <p class="feed__empty">No hay estudiantes en esta nómina. Revisa el curso o el endpoint de alumnos en la API.</p>
-        </section>
-      } @else {
-        <section class="feed" aria-label="Lista de estudiantes">
-          <div class="students-attendance-list">
-            @for (student of students(); track student.id) {
-              @let status = getAttendanceStatus(student.id);
-              <div class="student-attendance-card" [class.is-readonly]="!canInteract()">
-                <div class="student-info">
-                  <div class="student-avatar">{{ student.name.charAt(0) }}</div>
-                  <div class="student-details">
-                    <h3 class="student-name">{{ student.name }}</h3>
-                    <p class="student-code">Código: {{ student.code || '—' }}</p>
-                  </div>
-                </div>
-
-                <div class="attendance-actions">
-                  <div class="status-buttons">
-                    <button
-                      type="button"
-                      class="btn-status"
-                      [class.active]="status === 'presente'"
-                      [class.btn-success]="status === 'presente'"
-                      [disabled]="!canInteract()"
-                      (click)="setAttendance(student.id, 'presente')"
-                    >
-                      Presente
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-status"
-                      [class.active]="status === 'tarde'"
-                      [class.btn-warning]="status === 'tarde'"
-                      [disabled]="!canInteract()"
-                      (click)="setAttendance(student.id, 'tarde')"
-                    >
-                      Tarde
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-status"
-                      [class.active]="status === 'falta'"
-                      [class.btn-danger]="status === 'falta'"
-                      [disabled]="!canInteract()"
-                      (click)="setAttendance(student.id, 'falta')"
-                    >
-                      Falta
-                    </button>
-                    <button
-                      type="button"
-                      class="btn-status"
-                      [class.active]="status === 'justificada'"
-                      [class.btn-info]="status === 'justificada'"
-                      [disabled]="!canInteract()"
-                      (click)="setAttendance(student.id, 'justificada')"
-                    >
-                      Justificada
-                    </button>
-                  </div>
-
-                  @if (status) {
-                    <div class="observation-field">
-                      <input
-                        type="text"
-                        class="form-input observation-input"
-                        placeholder="Observación (opcional)…"
-                        [value]="getObservation(student.id)"
-                        [disabled]="!canInteract()"
-                        (input)="updateObservation(student.id, $any($event.target).value)"
-                      />
-                    </div>
-                  }
-                </div>
-
-                @if (status) {
-                  <div class="status-badge-display">
-                    <span class="badge" [class]="getStatusBadgeClass(status)">{{ getStatusLabel(status) }}</span>
-                  </div>
-                }
-              </div>
+      <ul class="roll">
+        @for (student of students(); track student.id) {
+          @let status = getAttendanceStatus(student.id);
+          <li class="roll__row">
+            <span class="person">
+              <span class="person__face" aria-hidden="true">{{ student.name.charAt(0) }}</span>
+              <span class="person__text">
+                <span class="person__name">{{ student.name }}</span>
+                <span class="person__meta">{{ student.code }}</span>
+              </span>
+            </span>
+            <span class="marks" role="radiogroup" [attr.aria-label]="'Asistencia de ' + student.name">
+              <label class="mark mark--presente" [class.is-on]="status === 'presente'">
+                <input type="radio" [name]="'st-' + student.id" [checked]="status === 'presente'" [disabled]="!canInteract()" (change)="setAttendance(student.id, 'presente')" />
+                Presente
+              </label>
+              <label class="mark mark--tarde" [class.is-on]="status === 'tarde'">
+                <input type="radio" [name]="'st-' + student.id" [checked]="status === 'tarde'" [disabled]="!canInteract()" (change)="setAttendance(student.id, 'tarde')" />
+                Tarde
+              </label>
+              <label class="mark mark--falta" [class.is-on]="status === 'falta'">
+                <input type="radio" [name]="'st-' + student.id" [checked]="status === 'falta'" [disabled]="!canInteract()" (change)="setAttendance(student.id, 'falta')" />
+                Falta
+              </label>
+              <label class="mark mark--justificada" [class.is-on]="status === 'justificada'">
+                <input type="radio" [name]="'st-' + student.id" [checked]="status === 'justificada'" [disabled]="!canInteract()" (change)="setAttendance(student.id, 'justificada')" />
+                Justificada
+              </label>
+            </span>
+            @if (status) {
+              <input
+                type="text"
+                class="roll__note"
+                placeholder="Observación"
+                [attr.aria-label]="'Observación de ' + student.name"
+                [value]="getObservation(student.id)"
+                [disabled]="!canInteract()"
+                (input)="updateObservation(student.id, $any($event.target).value)"
+              />
             }
-          </div>
-        </section>
-      }
+          </li>
+        }
+      </ul>
 
-      <div class="footer-actions">
-        <button type="button" class="prof-btn prof-btn--outline" (click)="cancel()">Cancelar</button>
-        <button
-          type="button"
-          class="prof-btn prof-btn--solid"
-          (click)="saveAttendance()"
-          [disabled]="!canSave() || isSaving() || !withinWindow()"
-        >
-          @if (isSaving()) {
-            Guardando…
-          } @else {
-            Guardar asistencia
+      <div class="savebar">
+        <p aria-live="polite">
+          <strong>{{ attendanceSummary().present }}</strong> presentes,
+          <strong>{{ attendanceSummary().late }}</strong> tarde,
+          <strong>{{ attendanceSummary().absent }}</strong> con falta y
+          <strong>{{ attendanceSummary().justified }}</strong> justificadas.
+          @if (withinWindow() && attendanceSummary().unmarked > 0) {
+            <span class="is-alert">{{ attendanceSummary().unmarked === 1 ? 'Falta marcar a 1 alumno.' : 'Falta marcar a ' + attendanceSummary().unmarked + ' alumnos.' }}</span>
           }
+        </p>
+        <button type="button" class="prof-btn prof-btn--solid" (click)="saveAttendance()" [disabled]="!canSave() || isSaving() || !withinWindow()">
+          {{ isSaving() ? 'Guardando…' : 'Guardar asistencia' }}
         </button>
       </div>
-
-      @if (withinWindow() && attendanceSummary().unmarked > 0 && students().length) {
-        <div class="prof-alert prof-alert--warn">
-          Falta marcar a {{ attendanceSummary().unmarked }} estudiante(s) antes de guardar.
-        </div>
-      }
-    </div>
+    }
   }
 </div>

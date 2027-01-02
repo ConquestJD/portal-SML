@@ -1,7 +1,8 @@
-import { Component, signal, OnInit } from '@angular/core';
+import { Component, computed, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AdminService, AssignmentItem, TeacherItem, CourseItem, SectionItem, AcademicYearItem, activeAcademicYear } from '../../../services/admin.service';
+import { gradeName, onePerGrade } from '../_shared/format';
 import { AdminTeacherSearchComboboxComponent } from '../_shared/components/teacher-search-combobox/admin-teacher-search-combobox.component';
 
 @Component({
@@ -20,6 +21,8 @@ export class AsignacionDocenteComponent implements OnInit {
   teachers = signal<TeacherItem[]>([]);
   courses = signal<CourseItem[]>([]);
   sections = signal<SectionItem[]>([]);
+  /** Un grado por opción; cada uno lleva el id de la sección que el servidor pide. */
+  grades = computed(() => onePerGrade(this.sections()));
   academicYears = signal<AcademicYearItem[]>([]);
 
   currentPage = signal(1);
@@ -67,12 +70,8 @@ export class AsignacionDocenteComponent implements OnInit {
     return `${fn} ${ln}`.trim() || '(sin nombre)';
   }
 
-  sectionDisplay(a: AssignmentItem): string {
-    return a.section?.name ?? '—';
-  }
-
   gradeDisplay(a: AssignmentItem): string {
-    return (a as { grade?: string }).grade ?? a.section?.grade ?? '—';
+    return gradeName((a as { grade?: string }).grade ?? a.section?.grade) || '—';
   }
 
   save() {

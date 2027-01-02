@@ -1,151 +1,446 @@
-<div class="adm-page">
-
-  <header class="adm-page__hero">
-    <img class="adm-page__hero-photo" src="/images/heroes/reports.webp" alt="" decoding="async" />
-    <div class="adm-page__hero-veil"></div>
-    <div class="adm-page__hero-content">
-      <img src="/only-logo.png" alt="" class="adm-page__crest" />
-      <div>
-        <h1 class="adm-page__title">Reportes</h1>
-        <p class="adm-page__brand">Santa María Laura</p>
-      </div>
-      <div class="adm-page__hero-actions no-print">
-        <button type="button" class="adm-btn adm-btn--ghost" (click)="printReport()" [disabled]="!report()">
-          Imprimir
-        </button>
-        <button type="button" class="adm-btn adm-btn--primary" (click)="exportCsv()" [disabled]="!report() || !rowCount()">
-          Exportar CSV
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <div class="adm-page__body">
-
-    <div class="print-masthead" aria-hidden="true">
-      <img src="/only-logo.png" alt="" />
-      <div>
-        <p class="print-masthead__kicker">Colegio Santa María Laura</p>
-        <h2>{{ report()?.title || 'Reporte' }}</h2>
-        <p>
-          {{ selectedYearName() }}
-          @if (report()?.generatedAt) {
-            · {{ report()!.generatedAt | date:'medium' }}
-          }
-        </p>
-      </div>
-    </div>
-
-    <admin-tabs [tabs]="tabs" [activeTab]="selectedType()" (activeTabChange)="setTab($event)"></admin-tabs>
-
-    <p class="rpt-lead">{{ reportHint() }}</p>
-
-    <div class="toolbar no-print">
-      <select [(ngModel)]="grade" name="grade" aria-label="Grado">
-        <option value="">Todos los grados</option>
-        @for (g of grades(); track g) {
-          <option [value]="g">{{ g }}</option>
-        }
-      </select>
-      @if (showStatusFilter()) {
-        <select [(ngModel)]="status" name="status" aria-label="Estado">
-          <option value="">Estado</option>
-          @for (opt of statusOptions(); track opt.value) {
-            <option [value]="opt.value">{{ opt.label }}</option>
-          }
-        </select>
-      }
-      @if (showPeriodFilter()) {
-        <select [(ngModel)]="periodId" name="periodId" aria-label="Periodo">
-          <option value="">Todos los periodos</option>
-          @for (period of periods(); track period.id) {
-            <option [value]="period.id">{{ period.name }}</option>
-          }
-        </select>
-      }
-      @if (showDateFilter()) {
-        <label class="rpt-date">
-          <span>Desde</span>
-          <input type="date" [(ngModel)]="startDate" name="startDate" />
-        </label>
-        <label class="rpt-date">
-          <span>Hasta</span>
-          <input type="date" [(ngModel)]="endDate" name="endDate" />
-        </label>
-      }
-      <span class="toolbar__spacer"></span>
-      <button type="button" class="adm-btn adm-btn--solid" (click)="generateReport()" [disabled]="loading()">
-        {{ loading() ? 'Generando…' : 'Actualizar' }}
-      </button>
-    </div>
-
-    @if (error()) {
-      <p class="adm-alert" role="alert">{{ error() }}</p>
+<admin-page-head heading="Reportes" bare class="no-print">
+  <div headTabs class="views" role="group" aria-label="Qué reporte ver">
+    @for (option of kinds; track option.id) {
+      <button type="button" [attr.aria-pressed]="kind().id === option.id" (click)="chooseKind(option.id)"><admin-icon [name]="option.icon" />{{ option.label }}</button>
     }
+  </div>
+</admin-page-head>
 
-    @if (loading() && !report()) {
-      <p class="feed__empty">Generando reporte…</p>
-    } @else if (report(); as r) {
-      @if (r.summary.length) {
-        <section class="metrics" [class.metrics--3]="r.summary.length === 3" [class.metrics--2]="r.summary.length === 2" aria-label="Indicadores">
-          @for (item of r.summary; track item.label) {
-            <div class="metric" [class.metric--alert]="metricAlert(item.label)">
-              <span class="metric__n">{{ item.value }}</span>
-              <span class="metric__l">{{ item.label }}</span>
-            </div>
-          }
-        </section>
-      }
-
-      @if (rowCount() === 0) {
-        <section class="mod">
-          <p class="mod__empty">No hay datos para estos filtros.</p>
-        </section>
-      } @else {
-        <p class="roster-count">{{ rowCount() }} {{ rowCount() === 1 ? 'registro' : 'registros' }} · {{ r.title }}</p>
-        <div class="roster" aria-label="Resultado del reporte">
-          @for (group of r.groups; track group.title) {
-            <section class="roster-group">
-              <header class="roster-group__head">
-                <div>
-                  <p class="roster-group__kicker">{{ selectedType() === 'payments' ? 'Mes' : selectedType() === 'teachers' ? 'Año lectivo' : 'Grado' }}</p>
-                  <h2 class="roster-group__title">{{ group.title }}</h2>
-                </div>
-                <span class="roster-group__n">{{ group.rows.length }}</span>
-              </header>
-              <div class="roster-table-wrap">
-                <table class="roster-table">
-                  <thead>
-                    <tr>
-                      @for (col of r.columns; track col.key) {
-                        <th>{{ col.label }}</th>
-                      }
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (row of group.rows; track $index) {
-                      <tr>
-                        @for (col of r.columns; track col.key) {
-                          <td>
-                            @if (col.key === 'rate') {
-                              <div class="rate">
-                                <span class="rate__bar" [style.width]="rateWidth(cell(row, col.key))"></span>
-                                <span class="rate__n">{{ cell(row, col.key) }}</span>
-                              </div>
-                            } @else {
-                              {{ cell(row, col.key) }}
-                            }
-                          </td>
-                        }
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            </section>
+<div class="page">
+  <div class="desk desk--index">
+    <section class="sheet options no-print" aria-label="Opciones del reporte">
+      @if (kind().views.length > 1) {
+        <div class="options__views" role="group" aria-label="Qué mostrar">
+          @for (option of kind().views; track option.id) {
+            <button type="button" [attr.aria-pressed]="view().id === option.id" (click)="chooseView(option.id)">{{ option.label }}</button>
           }
         </div>
       }
-    }
+      <div class="options__fields">
+        <div>
+          <label for="report-grade">Grado</label>
+          <select id="report-grade" class="sml-input" name="grade" [ngModel]="grade()" (ngModelChange)="grade.set($event)">
+            <option value="">Todo el colegio</option>
+            @for (group of gradeOptions().levels; track group.level) {
+              <optgroup [label]="group.level">
+                <option [value]="group.level">Toda {{ group.level }}</option>
+                @for (option of group.grades; track option) { <option [value]="option">{{ option }}</option> }
+              </optgroup>
+            }
+            @for (option of gradeOptions().others; track option) { <option [value]="option">{{ option }}</option> }
+          </select>
+        </div>
+        @if (kind().id === 'grades' && scorePeriods().length > 1) {
+          <div>
+            <label for="report-period">Periodo</label>
+            <select id="report-period" class="sml-input" name="period" [ngModel]="period()" (ngModelChange)="choosePeriod($event)">
+              @for (option of scorePeriods(); track option) { <option [value]="option">{{ option }}</option> }
+            </select>
+          </div>
+        }
+        @if (kind().id === 'attendance') {
+          <div>
+            <label for="report-range">Fechas</label>
+            <select id="report-range" class="sml-input" name="range" [ngModel]="rangeId()" (ngModelChange)="rangeId.set($event)">
+              <option value="">Todo el año</option>
+              @if (ranges().periods.length) {
+                <optgroup label="Periodos">@for (option of ranges().periods; track option.id) { <option [value]="option.id">{{ option.label }}</option> }</optgroup>
+              }
+              <optgroup label="Meses">@for (option of ranges().months; track option.id) { <option [value]="option.id">{{ option.label }}</option> }</optgroup>
+            </select>
+          </div>
+        }
+        @if (years().length > 1) {
+          <div>
+            <label for="report-year">Año</label>
+            <select id="report-year" class="sml-input" name="year" [ngModel]="year()?.name" (ngModelChange)="chooseYear($event)">
+              @for (option of years(); track option.id) { <option [value]="option.name">{{ option.name }}</option> }
+            </select>
+          </div>
+        }
+      </div>
+      <div class="options__actions">
+        <button type="button" class="sml-button sml-button--compact" [disabled]="state() !== 'ready' || !table().rows.length" (click)="print()"><admin-icon name="print" />Imprimir</button>
+        <button type="button" class="sml-button sml-button--quiet" [disabled]="state() !== 'ready' || !table().rows.length" (click)="download()"><admin-icon name="download" />Bajar a Excel</button>
+      </div>
+    </section>
+
+    <article class="sheet paper" aria-labelledby="report-title">
+      <header class="paper__head">
+        <img src="/images/login/escudo-sml-400.webp" alt="" width="400" height="487" />
+        <div>
+          <h2 id="report-title">{{ view().title }}</h2>
+          <p>{{ subtitle() }}</p>
+        </div>
+        <p class="paper__stamp">Colegio Santa María Laura<br />{{ today }}</p>
+      </header>
+
+      @if (state() === 'loading') {
+        <div class="waiting" role="status"><span class="visually-hidden">Preparando el reporte</span></div>
+      } @else if (state() === 'failed') {
+        <p class="message alert" role="alert">No se pudo preparar el reporte. <button type="button" class="sml-link" (click)="retry()">Reintentar</button></p>
+      } @else if (!year()) {
+        <p class="message">Todavía no hay un año académico creado. Los reportes empiezan con él.</p>
+      } @else if (!band()) {
+        <p class="message">
+          @switch (kind().id) {
+            @case ('payments') { No hay pensiones con estos datos. Se crean al matricular a cada alumno. }
+            @case ('attendance') { Ningún profesor registró asistencia en estas fechas. }
+            @case ('grades') { Ningún profesor registró notas todavía. }
+            @case ('students') { No hay alumnos matriculados con estos datos. }
+            @default { No hay profesores con estos datos. }
+          }
+        </p>
+      } @else {
+        @let total = band()!;
+        <div class="summary">
+          <div>
+            <p class="figure">@if (total.before) { {{ total.before }} }<strong>{{ total.figure }}</strong></p>
+            <p>{{ total.text }}</p>
+          </div>
+          @if (total.parts.length) {
+            <div>
+              <div class="split" aria-hidden="true">
+                @for (part of total.parts; track part.tone) { @if (part.value) { <span [class]="'is-' + part.tone" [style.flex-grow]="part.value"></span> } }
+              </div>
+              <ul class="split__legend">
+                @for (part of total.parts; track part.tone) { @if (part.value) { <li [class]="'is-' + part.tone">{{ part.label }}</li> } }
+              </ul>
+            </div>
+          }
+        </div>
+
+        @switch (shown()) {
+          <!-- ── Pensiones ── -->
+          @case ('payments') {
+            @if (!debtorGroups().length) {
+              <p class="message state"><admin-icon name="check" />Nadie debe pensiones vencidas.</p>
+            } @else {
+              <table class="roster">
+                <caption class="visually-hidden">Alumnos con pensiones vencidas, por grado</caption>
+                <thead><tr><th scope="col">Alumno</th><th scope="col">Meses que debe</th><th scope="col" class="number">Debe</th><th scope="col">A quién llamar</th></tr></thead>
+                @for (group of debtorGroups(); track group.grade) {
+                  <tbody>
+                    <tr class="group"><th scope="rowgroup" colspan="4"><span>{{ group.grade | gradeName }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small><small>S/ {{ money(group.owed) }}</small></span></th></tr>
+                    @for (row of group.rows; track row.key) {
+                      <tr class="row">
+                        <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /></th>
+                        <td>{{ monthsText(row.late) }}</td>
+                        <td class="number alert nowrap">S/ {{ money(row.owed) }}</td>
+                        <td class="line"><ng-container [ngTemplateOutlet]="contact" [ngTemplateOutletContext]="{ $implicit: row.pupil }" /></td>
+                      </tr>
+                    }
+                  </tbody>
+                }
+              </table>
+            }
+          }
+          @case ('payments-alumnos') {
+            <ul class="marks" aria-label="Qué significa cada marca">
+              <li><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{ $implicit: 'paid' }" />Pagado</li>
+              <li><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{ $implicit: 'late' }" />Debe</li>
+              <li><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{ $implicit: 'due' }" />Por vencer</li>
+              <li><ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{ $implicit: 'waived' }" />No se cobra</li>
+            </ul>
+            <div class="wide" tabindex="0" role="region" aria-label="Pensiones de cada alumno, mes por mes">
+              <table class="matrix">
+                <thead><tr><th scope="col">Alumno</th>@for (month of fees().months; track month) { <th scope="col"><abbr [title]="month">{{ short(month) }}</abbr></th> }<th scope="col" class="number">Debe</th></tr></thead>
+                @for (group of accountGroups(); track group.grade) {
+                  <tbody>
+                    <tr class="matrix__group"><th scope="rowgroup" [attr.colspan]="fees().months.length + 2"><span>{{ group.grade | gradeName }}</span></th></tr>
+                    @for (row of group.rows; track row.key) {
+                      <tr>
+                        <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /></th>
+                        @for (month of fees().months; track month) {
+                          @let state = row.fees.get(month);
+                          <td [class.is-late]="state === 'late'">@if (state) { <ng-container [ngTemplateOutlet]="mark" [ngTemplateOutletContext]="{ $implicit: state }" /><span class="visually-hidden">{{ feeLabel[state] }}</span> }</td>
+                        }
+                        <td class="number nowrap" [class.alert]="row.owed">{{ row.owed ? 'S/ ' + money(row.owed) : '' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                }
+              </table>
+            </div>
+            @if (fees().removed) {
+              <p class="footnote">Lo cobrado incluye S/ {{ money(fees().removed) }} de alumnos que ya no están registrados: por eso no salen en la lista.</p>
+            }
+          }
+          @case ('payments-meses') {
+            <table class="roster bars">
+              <caption class="visually-hidden">Pensiones por mes, en soles</caption>
+              <thead><tr><th scope="col">Mes</th><th scope="col" class="bars__cell"><span class="visually-hidden">Proporción</span></th><th scope="col" class="number">Cobrado</th><th scope="col" class="number">En retraso</th><th scope="col" class="number">Por vencer</th></tr></thead>
+              <tbody>
+                @for (row of feeMonths(); track row.label) {
+                  <tr class="row">
+                    <th scope="row">{{ row.label }}</th>
+                    <td class="bars__cell line"><div class="bar" aria-hidden="true" [style.--share]="(row.done + row.alert + row.rest) / fullMonth()">
+                      @if (row.done) { <i class="bar__done" [style.flex-grow]="row.done"></i> }
+                      @if (row.alert) { <i class="bar__alert" [style.flex-grow]="row.alert"></i> }
+                      @if (row.rest) { <i [style.flex-grow]="row.rest"></i> }
+                    </div></td>
+                    <td class="number nowrap" data-label="Cobrado">{{ money(row.done) }}</td>
+                    <td class="number nowrap" data-label="En retraso" [class.alert]="row.alert">{{ money(row.alert) }}</td>
+                    <td class="number nowrap" data-label="Por vencer">{{ money(row.rest) }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot><tr class="row">
+                <th scope="row">Total en soles</th><td class="bars__cell"></td>
+                <td class="number nowrap" data-label="Cobrado">{{ money(feeTotals().done) }}</td>
+                <td class="number nowrap" data-label="En retraso">{{ money(feeTotals().alert) }}</td>
+                <td class="number nowrap" data-label="Por vencer">{{ money(feeTotals().rest) }}</td>
+              </tr></tfoot>
+            </table>
+          }
+
+          <!-- ── Asistencia ── -->
+          @case ('attendance') {
+            @if (!absentees().length) {
+              <p class="message state"><admin-icon name="check" />Nadie tiene faltas sin justificar en estas fechas.</p>
+            } @else {
+              <table class="roster">
+                <caption class="visually-hidden">Alumnos con faltas sin justificar, de más a menos</caption>
+                <thead><tr><th scope="col">Alumno</th><th scope="col" class="number">Faltas</th><th scope="col" class="number">Tardanzas</th><th scope="col">Asistencia</th><th scope="col">A quién llamar</th></tr></thead>
+                <tbody>
+                  @for (row of absentees(); track row.key) {
+                    <tr class="row">
+                      <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /><span class="note">{{ row.grade | gradeName }}</span></th>
+                      <td class="number alert" data-label="Faltas">{{ row.absent }}</td>
+                      <td class="number" data-label="Tardanzas">{{ row.late }}</td>
+                      <td><ng-container [ngTemplateOutlet]="rate" [ngTemplateOutletContext]="{ $implicit: row }" /></td>
+                      <td class="line"><ng-container [ngTemplateOutlet]="contact" [ngTemplateOutletContext]="{ $implicit: row.pupil }" /></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+            <ng-container [ngTemplateOutlet]="attendanceNote" />
+          }
+          @case ('attendance-grados') {
+            <table class="roster">
+              <caption class="visually-hidden">Asistencia de cada alumno, por grado</caption>
+              <thead><tr><th scope="col">Alumno</th><th scope="col" class="number">Faltas</th><th scope="col" class="number">Justificadas</th><th scope="col" class="number">Tardanzas</th><th scope="col">Asistencia</th></tr></thead>
+              @for (group of attendanceGroups(); track group.grade) {
+                <tbody>
+                  <tr class="group"><th scope="rowgroup" colspan="5"><span>{{ group.grade | gradeName }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small></span></th></tr>
+                  @for (row of group.rows; track row.key) {
+                    <tr class="row">
+                      <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /></th>
+                      <td class="number" data-label="Faltas" [class.alert]="row.absent">{{ row.absent }}</td>
+                      <td class="number" data-label="Justificadas">{{ row.justified }}</td>
+                      <td class="number" data-label="Tardanzas">{{ row.late }}</td>
+                      <td><ng-container [ngTemplateOutlet]="rate" [ngTemplateOutletContext]="{ $implicit: row }" /></td>
+                    </tr>
+                  }
+                </tbody>
+              }
+            </table>
+            <ng-container [ngTemplateOutlet]="attendanceNote" />
+          }
+
+          <!-- ── Notas ── -->
+          @case ('grades') {
+            @if (!failingGroups().length) {
+              <p class="message state"><admin-icon name="check" />Nadie tiene cursos desaprobados en este periodo.</p>
+            } @else {
+              <table class="roster">
+                <caption class="visually-hidden">Alumnos con cursos desaprobados, por grado</caption>
+                <thead><tr><th scope="col">Alumno</th><th scope="col">Cursos desaprobados</th><th scope="col">A quién llamar</th></tr></thead>
+                @for (group of failingGroups(); track group.grade) {
+                  <tbody>
+                    <tr class="group"><th scope="rowgroup" colspan="3"><span>{{ group.grade | gradeName }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small></span></th></tr>
+                    @for (row of group.rows; track row.key) {
+                      <tr class="row">
+                        <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /></th>
+                        <td class="line"><ul class="failed">@for (item of row.failed; track item.course) { <li><b>{{ score(item.score) }}</b>{{ item.course }}</li> }</ul></td>
+                        <td class="line"><ng-container [ngTemplateOutlet]="contact" [ngTemplateOutletContext]="{ $implicit: row.pupil }" /></td>
+                      </tr>
+                    }
+                  </tbody>
+                }
+              </table>
+            }
+            <ng-container [ngTemplateOutlet]="pendingScores" />
+          }
+          @case ('grades-consolidado') {
+            @for (sheet of sheets(); track sheet.grade) {
+              <section class="book" [attr.aria-label]="sheet.grade | gradeName">
+                <h3>{{ sheet.grade | gradeName }}</h3>
+                <div class="wide" tabindex="0" role="region" [attr.aria-label]="'Notas de ' + (sheet.grade | gradeName)">
+                  <table class="matrix matrix--scores">
+                    <thead><tr><th scope="col">Alumno</th>@for (course of sheet.courses; track course.name) { <th scope="col" class="upright"><span>{{ course.name }}</span></th> }<th scope="col" class="upright"><span>Promedio</span></th></tr></thead>
+                    <tbody>
+                      @for (row of sheet.rows; track row.key) {
+                        <tr>
+                          <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: row }" /></th>
+                          @for (value of row.scores; track $index) { <td [class.is-late]="value !== null && value < passing">{{ value === null ? '' : score(value) }}</td> }
+                          <td class="matrix__total">{{ round(row.average) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                    <tfoot>
+                      <tr><th scope="row">Promedio del curso</th>@for (course of sheet.courses; track course.name) { <td>{{ round(course.average) }}</td> }<td></td></tr>
+                      <tr><th scope="row">Desaprobados</th>@for (course of sheet.courses; track course.name) { <td [class.alert]="course.failed">{{ course.failed }}</td> }<td></td></tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </section>
+            }
+            <ng-container [ngTemplateOutlet]="pendingScores" />
+          }
+
+          <!-- ── Matrícula ── -->
+          @case ('students') {
+            <table class="roster list">
+              <caption class="visually-hidden">Alumnos matriculados, por grado y en orden de apellido</caption>
+              <thead><tr><th scope="col" class="number">N.º</th><th scope="col">Alumno</th><th scope="col">Código</th><th scope="col">DNI</th><th scope="col">Apoderado</th><th scope="col">Teléfono</th></tr></thead>
+              @for (group of lists(); track group.title) {
+                <tbody>
+                  <tr class="group"><th scope="rowgroup" colspan="6"><span>{{ group.title }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small></span></th></tr>
+                  @for (pupil of group.rows; track pupil.id) {
+                    <tr class="row">
+                      <td class="number list__number">{{ $index + 1 }}</td>
+                      <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: { name: pupil.name, pupil } }" /></th>
+                      <td class="nowrap">{{ pupil.code }}</td>
+                      <td class="nowrap" data-label="DNI" [class.alert]="!pupil.dni">{{ pupil.dni || 'Falta' }}</td>
+                      <td [class.alert]="!pupil.contact">{{ pupil.contact?.name ?? 'Sin apoderado' }}</td>
+                      <td class="nowrap" [class.alert]="pupil.contact && !pupil.contact.phone">
+                        @if (pupil.contact?.phone) { <a class="quiet-link" [href]="'tel:' + pupil.contact!.phone">{{ pupil.contact!.phone }}</a> } @else if (pupil.contact) { Sin teléfono }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              }
+            </table>
+          }
+          @case ('students-cuadro') {
+            <table class="roster bars">
+              <caption class="visually-hidden">Alumnos matriculados y retirados en cada grado</caption>
+              <thead><tr><th scope="col">Grado</th><th scope="col" class="bars__cell"><span class="visually-hidden">Proporción</span></th><th scope="col" class="number">Matriculados</th><th scope="col" class="number">Retirados</th></tr></thead>
+              <tbody>
+                @for (row of counts(); track row.grade) {
+                  <tr class="row">
+                    <th scope="row">{{ row.grade | gradeName }}</th>
+                    <td class="bars__cell line"><div class="bar" aria-hidden="true" [style.--share]="row.share">@if (row.enrolled) { <i class="bar__done"></i> }</div></td>
+                    <td class="number" data-label="Matriculados">{{ row.enrolled }}</td>
+                    <td class="number" data-label="Retirados">{{ row.left || '' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (left().length) {
+              <section class="extra">
+                <h3>Se retiraron en {{ year()?.name }}</h3>
+                <ul>@for (pupil of left(); track pupil.id) { <li><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: { name: pupil.name, pupil } }" /> <span class="soft">{{ pupil.grade | gradeName }}{{ pupil.leftAt ? ', ' + longDate(pupil.leftAt) : '' }}</span></li> }</ul>
+              </section>
+            }
+            @if (unenrolled().length) {
+              <section class="extra">
+                <h3>Activos sin matrícula en {{ year()?.name }}</h3>
+                <ul>@for (student of unenrolled(); track $index) { <li>{{ student.name }} <span class="soft">{{ student.grade | gradeName }}</span></li> }</ul>
+              </section>
+            }
+          }
+          @case ('students-faltan') {
+            @if (!incompleteGroups().length) {
+              <p class="message state"><admin-icon name="check" />Todos tienen DNI y un apoderado con teléfono.</p>
+            } @else {
+              <table class="roster">
+                <caption class="visually-hidden">Alumnos con datos por completar, por grado</caption>
+                <thead><tr><th scope="col">Alumno</th><th scope="col">Falta registrar</th></tr></thead>
+                @for (group of incompleteGroups(); track group.grade) {
+                  <tbody>
+                    <tr class="group"><th scope="rowgroup" colspan="2"><span>{{ group.grade | gradeName }} <small>{{ plural(group.rows.length, 'alumno', 'alumnos') }}</small></span></th></tr>
+                    @for (pupil of group.rows; track pupil.id) {
+                      <tr class="row">
+                        <th scope="row"><ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ $implicit: { name: pupil.name, pupil } }" /></th>
+                        <td class="alert">{{ sentence(missingData(pupil)) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                }
+              </table>
+            }
+          }
+
+          <!-- ── Profesores ── -->
+          @default {
+            <table class="roster load">
+              <caption class="visually-hidden">Cursos y horas de clase de cada profesor, de más a menos horas</caption>
+              <thead><tr><th scope="col">Profesor</th><th scope="col">Qué dicta</th><th scope="col" class="bars__cell">Horas por semana</th></tr></thead>
+              <tbody>
+                @for (load of loads(); track load.id) {
+                  <tr class="row">
+                    <th scope="row"><a class="name" [routerLink]="['/admin/profesores', load.id]"><b>{{ load.name.lastName }}</b>{{ load.name.firstName ? ', ' + load.name.firstName : '' }}</a></th>
+                    <td class="line" [class.alert]="!load.count">
+                      {{ load.count ? load.courses.join(', ') : 'Sin cursos' }}
+                      @if (load.clashes.length) {
+                        <div class="note alert clashes">
+                          Dos clases a la misma hora:
+                          <ul>@for (clash of load.clashes.slice(0, 2); track clash) { <li>{{ clash }}</li> }</ul>
+                          @if (load.clashes.length > 2) { y {{ plural(load.clashes.length - 2, 'cruce', 'cruces') }} más }
+                        </div>
+                      }
+                    </td>
+                    <td class="bars__cell line">
+                      @if (load.count) {
+                        <div class="bar bar--thin" aria-hidden="true" [style.--share]="load.minutes / fullLoad()">@if (load.minutes) { <i class="bar__done"></i> }</div>
+                        {{ load.minutes ? duration(load.minutes) : '' }}
+                        @if (load.unscheduled) { <span class="note">{{ plural(load.unscheduled, 'curso', 'cursos') }} sin horario</span> }
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        }
+      }
+    </article>
   </div>
 </div>
+
+<ng-template #who let-row>
+  @if (row.pupil) {
+    <a class="name" [routerLink]="['/admin/estudiantes', row.pupil.id]"><b>{{ row.name.lastName }}</b>{{ row.name.firstName ? ', ' + row.name.firstName : '' }}</a>
+  } @else {
+    <span class="name"><b>{{ row.name.lastName }}</b></span>
+  }
+</ng-template>
+
+<ng-template #contact let-pupil>
+  @if (pupil?.contact; as person) {
+    {{ person.name }}
+    @if (person.phone) { <span class="phone"><a class="quiet-link nowrap" [href]="'tel:' + person.phone">{{ person.phone }}</a></span> } @else { <span class="phone alert">Sin teléfono</span> }
+  } @else if (pupil) {
+    <span class="alert">Sin apoderado registrado</span>
+  }
+</ng-template>
+
+<ng-template #rate let-row>
+  <span class="rate">
+    <span class="bar bar--thin" aria-hidden="true" [style.--share]="1"><i class="bar__done" [style.flex-grow]="row.rate"></i><i [style.flex-grow]="1 - row.rate"></i></span>
+    {{ percent(row.rate) }} % <span class="soft">de {{ plural(row.total, 'clase', 'clases') }}</span>
+  </span>
+</ng-template>
+
+<ng-template #mark let-state>
+  <span [class]="'mark mark--' + state" aria-hidden="true">@if (state === 'paid') { <admin-icon name="check" /> } @else if (state === 'late') { <admin-icon name="close" /> }</span>
+</ng-template>
+
+<ng-template #attendanceNote>
+  <p class="footnote">Según la asistencia que toma cada profesor en su clase. Una falta justificada no baja la asistencia.</p>
+</ng-template>
+
+<ng-template #pendingScores>
+  @if (pending().length) {
+    <section class="extra">
+      <h3>Notas que faltan registrar en {{ period() }}</h3>
+      <ul class="extra__wide">
+        @for (item of pending(); track item.grade) { <li><b>{{ item.grade | gradeName }}</b> <span class="soft">{{ item.text }}</span></li> }
+      </ul>
+    </section>
+  }
+  <p class="footnote">Se aprueba con {{ passing }}.</p>
+</ng-template>

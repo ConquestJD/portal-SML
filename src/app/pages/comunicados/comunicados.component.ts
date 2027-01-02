@@ -78,15 +78,6 @@ export class ComunicadosComponent implements OnInit {
     return ['/comunicados', id];
   }
 
-  formatDate(a: Announcement): string {
-    const raw = a.date ?? a.publishedAt;
-    if (!raw) return '—';
-    const d = new Date(raw);
-    return Number.isNaN(d.getTime())
-      ? raw
-      : d.toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' });
-  }
-
   typeLabel(type: string): string {
     const t = (type || '').toUpperCase();
     if (t === 'GENERAL') return 'General';

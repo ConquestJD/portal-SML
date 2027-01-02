@@ -1,49 +1,31 @@
 import { Component, signal, computed, effect, HostListener, OnInit, OnDestroy } from '@angular/core';
-import { RouterLink, RouterLinkActive, Router, NavigationEnd } from '@angular/router';
-import { CommonModule } from '@angular/common';
+import { RouterLink, Router, NavigationEnd } from '@angular/router';
 import { AuthService, UserRole } from '../../../services/auth.service';
 import { NavBadgesService } from '../../../services/nav-badges.service';
 import { filter, Subscription } from 'rxjs';
-import { isTeacherCourseWorkspaceUrl } from '../../../layouts/teacher-course-workspace';
+import { SidebarComponent } from '../sidebar/sidebar.component';
+import type { NavGroup, NavItem } from './nav-item';
 
-interface NavItem {
-  label: string;
-  icon: string;
-  path: string;
-  exact?: boolean;
-}
-
-interface NavGroup {
-  label: string;
-  items: NavItem[];
-}
-
+// Los iconos son los de sidebar-glyphs.ts
 const NAV_ITEMS_BY_ROLE: Record<UserRole, NavGroup[]> = {
   estudiante: [
     {
       label: 'Principal',
       items: [
-        { label: 'Dashboard', icon: 'fas fa-home', path: '/dashboard', exact: true },
-        { label: 'Actividad', icon: 'fas fa-history', path: '/actividad', exact: false }
+        { label: 'Dashboard', icon: 'house', path: '/dashboard', exact: true },
+        { label: 'Actividad', icon: 'history', path: '/actividad', exact: false }
       ]
     },
     {
       label: 'Académico',
       items: [
-        { label: 'Cursos', icon: 'fas fa-book', path: '/cursos', exact: false }
+        { label: 'Cursos', icon: 'book-open', path: '/cursos', exact: false }
       ]
     },
     {
       label: 'Comunicación',
       items: [
-        { label: 'Comunicados', icon: 'fas fa-bullhorn', path: '/comunicados', exact: false }
-      ]
-    },
-    {
-      label: 'Cuenta',
-      items: [
-        { label: 'Perfil', icon: 'fas fa-user', path: '/perfil', exact: false },
-        { label: 'Configuración', icon: 'fas fa-cog', path: '/configuracion', exact: false }
+        { label: 'Comunicados', icon: 'megaphone', path: '/comunicados', exact: false }
       ]
     }
   ],
@@ -51,28 +33,21 @@ const NAV_ITEMS_BY_ROLE: Record<UserRole, NavGroup[]> = {
     {
       label: 'Principal',
       items: [
-        { label: 'Dashboard', icon: 'fas fa-home', path: '/profesor/dashboard', exact: true },
-        { label: 'Actividad', icon: 'fas fa-history', path: '/profesor/actividad', exact: false }
+        { label: 'Dashboard', icon: 'house', path: '/profesor/dashboard', exact: true },
+        { label: 'Actividad', icon: 'history', path: '/profesor/actividad', exact: false }
       ]
     },
     {
       label: 'Académico',
       items: [
-        { label: 'Cursos', icon: 'fas fa-book', path: '/profesor/cursos', exact: false }
+        { label: 'Cursos', icon: 'book-open', path: '/profesor/cursos', exact: false }
       ]
     },
     {
       label: 'Comunicación',
       items: [
-        { label: 'Comunicados', icon: 'fas fa-bullhorn', path: '/profesor/comunicados', exact: false },
-        { label: 'Mensajería', icon: 'fas fa-envelope', path: '/profesor/mensajeria', exact: false }
-      ]
-    },
-    {
-      label: 'Cuenta',
-      items: [
-        { label: 'Perfil', icon: 'fas fa-user', path: '/profesor/perfil', exact: false },
-        { label: 'Configuración', icon: 'fas fa-cog', path: '/profesor/configuracion', exact: false }
+        { label: 'Comunicados', icon: 'megaphone', path: '/profesor/comunicados', exact: false },
+        { label: 'Mensajería', icon: 'mail', path: '/profesor/mensajeria', exact: false }
       ]
     }
   ],
@@ -80,37 +55,30 @@ const NAV_ITEMS_BY_ROLE: Record<UserRole, NavGroup[]> = {
     {
       label: 'Principal',
       items: [
-        { label: 'Dashboard', icon: 'fas fa-home', path: '/admin/dashboard', exact: true }
+        { label: 'Dashboard', icon: 'house', path: '/admin/dashboard', exact: true }
       ]
     },
     {
       label: 'Personas',
       items: [
-        { label: 'Estudiantes', icon: 'fas fa-user-graduate', path: '/admin/estudiantes', exact: false },
-        { label: 'Profesores', icon: 'fas fa-chalkboard-teacher', path: '/admin/profesores', exact: false },
-        { label: 'Padres', icon: 'fas fa-user-friends', path: '/admin/padres', exact: false },
-        { label: 'Administradores', icon: 'fas fa-user-shield', path: '/admin/administradores', exact: false }
+        { label: 'Estudiantes', icon: 'graduation-cap', path: '/admin/estudiantes', exact: false },
+        { label: 'Profesores', icon: 'presentation', path: '/admin/profesores', exact: false },
+        { label: 'Padres', icon: 'users', path: '/admin/padres', exact: false },
+        { label: 'Administradores', icon: 'shield-check', path: '/admin/administradores', exact: false }
       ]
     },
     {
       label: 'Académico',
       items: [
-        { label: 'Cursos', icon: 'fas fa-book', path: '/admin/cursos', exact: false },
-        { label: 'Reportes', icon: 'fas fa-chart-bar', path: '/admin/reportes', exact: false }
+        { label: 'Cursos', icon: 'book-open', path: '/admin/cursos', exact: false },
+        { label: 'Reportes', icon: 'chart-column', path: '/admin/reportes', exact: false }
       ]
     },
     {
       label: 'Ingreso',
       items: [
-        { label: 'Carnets', icon: 'fas fa-id-card', path: '/admin/carnets', exact: false },
-        { label: 'Asistencia', icon: 'fas fa-door-open', path: '/admin/asistencia-ingreso', exact: false }
-      ]
-    },
-    {
-      label: 'Cuenta',
-      items: [
-        { label: 'Perfil', icon: 'fas fa-user', path: '/admin/perfil', exact: false },
-        { label: 'Configuración', icon: 'fas fa-cog', path: '/admin/configuracion', exact: false }
+        { label: 'Carnets', icon: 'id-card', path: '/admin/carnets', exact: false },
+        { label: 'Asistencia', icon: 'door-open', path: '/admin/asistencia-ingreso', exact: false }
       ]
     }
   ],
@@ -118,61 +86,61 @@ const NAV_ITEMS_BY_ROLE: Record<UserRole, NavGroup[]> = {
     {
       label: 'Principal',
       items: [
-        { label: 'Dashboard', icon: 'fas fa-home', path: '/padre/dashboard', exact: true }
+        { label: 'Dashboard', icon: 'house', path: '/padre/dashboard', exact: true }
       ]
     },
     {
       label: 'Información del Hijo',
       items: [
-        { label: 'Perfil Hijo', icon: 'fas fa-user', path: '/padre/perfil-hijo', exact: false }
+        { label: 'Perfil Hijo', icon: 'graduation-cap', path: '/padre/perfil-hijo', exact: false }
       ]
     },
     {
       label: 'Académico',
       items: [
-        { label: 'Cursos', icon: 'fas fa-book', path: '/padre/cursos', exact: false }
+        { label: 'Cursos', icon: 'book-open', path: '/padre/cursos', exact: false }
       ]
     },
     {
       label: 'Comunicación',
       items: [
-        { label: 'Comunicados', icon: 'fas fa-bullhorn', path: '/padre/comunicados', exact: false },
-        { label: 'Mensajería', icon: 'fas fa-envelope', path: '/padre/mensajeria', exact: false }
+        { label: 'Comunicados', icon: 'megaphone', path: '/padre/comunicados', exact: false },
+        { label: 'Mensajería', icon: 'mail', path: '/padre/mensajeria', exact: false }
       ]
     },
     {
       label: 'Servicios',
       items: [
-        { label: 'Pagos', icon: 'fas fa-dollar-sign', path: '/padre/pagos', exact: false }
-      ]
-    },
-    {
-      label: 'Cuenta',
-      items: [
-        { label: 'Mi perfil', icon: 'fas fa-user', path: '/padre/perfil', exact: false },
-        { label: 'Configuración', icon: 'fas fa-cog', path: '/padre/configuracion', exact: false }
+        { label: 'Pagos', icon: 'receipt-text', path: '/padre/pagos', exact: false }
       ]
     }
   ]
 };
 
+/** Lo personal se abre desde el botón del usuario, no desde la navegación. */
+const ACCOUNT_ITEMS_BY_ROLE: Record<UserRole, NavItem[]> = {
+  estudiante: accountItems(''),
+  profesor: accountItems('/profesor'),
+  admin: accountItems('/admin'),
+  padre: accountItems('/padre'),
+};
+
+function accountItems(base: string): NavItem[] {
+  return [
+    { label: 'Perfil', icon: 'circle-user', path: `${base}/perfil` },
+    { label: 'Configuración', icon: 'settings', path: `${base}/configuracion` },
+  ];
+}
+
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive],
+  imports: [RouterLink, SidebarComponent],
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.scss',
-  host: {
-    '[class.course-workspace]': 'courseWorkspace()',
-    '[class.sidebar-collapsed]': 'isCollapsed() && !isMobile()',
-  },
 })
 export class NavbarComponent implements OnInit, OnDestroy {
-  // Estados del sidebar
-  isCollapsed = signal(false);
   isDrawerOpen = signal(false);
-  isUserDropdownOpen = signal(false);
-  courseWorkspace = signal(false);
   
   // Computed signals
   user = computed(() => this.authService.user());
@@ -186,6 +154,11 @@ export class NavbarComponent implements OnInit, OnDestroy {
     const role = this.userRole();
     if (!role) return [];
     return NAV_ITEMS_BY_ROLE[role] || [];
+  });
+
+  accountItems = computed(() => {
+    const role = this.userRole();
+    return role ? ACCOUNT_ITEMS_BY_ROLE[role] : [];
   });
   
   // Labels de rol para mostrar
@@ -209,40 +182,21 @@ export class NavbarComponent implements OnInit, OnDestroy {
     return '/dashboard';
   });
 
-  /** Suma de badges accionables para la campana en barra móvil (profesor / estudiante). */
-  mobileNotificationsTotal = computed(() => {
-    const role = this.userRole();
-    if (role === 'profesor') {
-      return this.navBadges.teacherTareas() + this.navBadges.teacherComunicados();
-    }
-    if (role === 'estudiante') {
-      return (
-        this.navBadges.studentTareas() +
-        this.navBadges.studentActividad() +
-        this.navBadges.studentComunicados()
-      );
-    }
-    return 0;
-  });
-  
   private routerSubscription?: Subscription;
   isMobile = signal(false);
   
   constructor(
     public authService: AuthService,
-    public navBadges: NavBadgesService,
+    private navBadges: NavBadgesService,
     private router: Router
   ) {
     // Detectar tamaño de pantalla
     this.checkMobile();
-    this.courseWorkspace.set(isTeacherCourseWorkspaceUrl(this.router.url));
 
     this.routerSubscription = this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
-      .subscribe((event) => {
-        this.courseWorkspace.set(isTeacherCourseWorkspaceUrl(event.urlAfterRedirects));
+      .subscribe(() => {
         this.isDrawerOpen.set(false);
-        this.isUserDropdownOpen.set(false);
       });
     
     // Efecto para bloquear scroll del body cuando el drawer está abierto
@@ -282,55 +236,23 @@ export class NavbarComponent implements OnInit, OnDestroy {
     this.checkMobile();
   }
   
-  @HostListener('document:click', ['$event'])
-  handleClickOutside(event: MouseEvent) {
-    const target = event.target as HTMLElement;
-    if (!target.closest('.user-dropdown') && !target.closest('.user-dropdown-trigger')) {
-      this.isUserDropdownOpen.set(false);
-    }
-  }
-  
   private checkMobile() {
     if (typeof window !== 'undefined') {
       this.isMobile.set(window.innerWidth < 1024);
-      // En mobile, el sidebar siempre debe estar cerrado por defecto
-      if (window.innerWidth < 1024) {
-        this.isCollapsed.set(false);
-      }
+      // Al girar la tableta con el menú abierto, la página no debe quedarse sin desplazamiento
+      if (window.innerWidth >= 1024) this.isDrawerOpen.set(false);
     }
   }
   
-  closeCourse() {
-    const path = this.router.url.split('?')[0].split('#')[0];
-    if (this.userRole() === 'profesor') {
-      void this.router.navigateByUrl('/profesor/cursos');
-      return;
-    }
-    if (/^\/tareas\/[^/]+/.test(path)) {
-      void this.router.navigateByUrl('/cursos');
-      return;
-    }
-    void this.router.navigateByUrl('/cursos');
-  }
-
-  toggleSidebar() {
-    if (this.isMobile()) {
-      this.isDrawerOpen.update(v => !v);
-    } else {
-      this.isCollapsed.update(v => !v);
-    }
+  toggleDrawer() {
+    this.isDrawerOpen.update(open => !open);
   }
   
   closeDrawer() {
     this.isDrawerOpen.set(false);
   }
   
-  toggleUserDropdown() {
-    this.isUserDropdownOpen.update(v => !v);
-  }
-  
   logout() {
-    this.isUserDropdownOpen.set(false);
     this.authService.logout();
   }
   

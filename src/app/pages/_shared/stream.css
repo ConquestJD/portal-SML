@@ -1,0 +1,129 @@
+/* Actividad: lo último del aula, por día */
+
+.act-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  margin-bottom: 2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.act-toolbar .view-toggle {
+  margin-bottom: -1px;
+  border-bottom: 0;
+}
+
+.act-select {
+  padding-bottom: 0.5rem;
+}
+
+.act-select select {
+  height: 2.75rem;
+  min-width: 16rem;
+  max-width: 100%;
+  padding: 0 0.875rem;
+  border: 1px solid var(--sml-line-control);
+  border-radius: var(--sml-radius);
+  background: var(--sml-paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.act-select select:focus {
+  border-color: var(--navy);
+  outline: 2px solid var(--navy);
+  outline-offset: 0;
+}
+
+.stream {
+  display: grid;
+  grid-template-columns: minmax(0, 50rem);
+  gap: 2.25rem;
+}
+
+.stream__date {
+  margin: 0 0 0.5rem;
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.stream__date::first-letter {
+  text-transform: uppercase;
+}
+
+.stream__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stream__item {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1.125rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.stream__dot {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--sml-face);
+  color: var(--navy);
+  font-size: 0.9375rem;
+}
+
+.stream__item:is([data-kind='announcement'], [data-kind='late']) .stream__dot {
+  background: var(--sml-red-wash);
+  color: var(--crimson);
+}
+
+.stream__item:is([data-kind='graded'], [data-kind='period-grade'], [data-kind='exam-grade']) .stream__dot {
+  background: var(--good-wash);
+  color: var(--good);
+}
+
+.stream__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.stream__kind {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.stream__time {
+  margin-left: auto;
+}
+
+.stream__headline {
+  margin: 0.125rem 0 0;
+  color: var(--navy);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.stream__detail {
+  margin: 0.125rem 0 0;
+  color: var(--muted);
+}
+
+@media (max-width: 767px) {
+  .act-select,
+  .act-select select {
+    width: 100%;
+    min-width: 0;
+  }
+}

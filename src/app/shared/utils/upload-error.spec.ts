@@ -56,7 +56,7 @@ describe('Motivo del rechazo en pantalla', () => {
     http.expectOne((r) => r.method === 'POST').flush(cuerpo(MOTIVO), { status: 400, statusText: 'Bad Request' });
     fixture.detectChanges();
 
-    const aviso = () => fixture.nativeElement.querySelector('.modal-card [role=alert]')?.textContent;
+    const aviso = () => fixture.nativeElement.querySelector('dialog [role=alert]')?.textContent;
     expect(aviso()).toContain(MOTIVO);
     expect(c.isUploading()).toBe(false);
 

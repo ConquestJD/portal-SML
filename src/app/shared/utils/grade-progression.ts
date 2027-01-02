@@ -5,6 +5,10 @@ export const GRADE_ORDER = [
   '1ro Secundaria', '2do Secundaria', '3ro Secundaria', '4to Secundaria', '5to Secundaria',
 ] as const;
 
+/** Los tres niveles del colegio, cada uno con sus grados. */
+export const SCHOOL_GRADES = (['Inicial', 'Primaria', 'Secundaria'] as const)
+  .map(level => ({ level, grades: GRADE_ORDER.filter(grade => gradeLevel(grade) === level) as readonly string[] }));
+
 function position(grade: string | null | undefined): number {
   const wanted = (grade ?? '').trim().toLowerCase();
   return GRADE_ORDER.findIndex(g => g.toLowerCase() === wanted);

@@ -1,182 +1,140 @@
-<div class="prof-page dossier">
-
-  @if (isLoading()) {
-    <div class="prof-page__body">
-      <p class="feed__empty">Cargando perfil…</p>
-    </div>
-  } @else if (!profile() && error()) {
-    <div class="prof-page__body">
-      <div class="prof-alert" role="alert"><p>{{ error() }}</p></div>
-    </div>
-  } @else {
-
-    <header class="dossier__mast">
-      <p class="dossier__kicker">Docente · Santa María Laura</p>
-      <div class="dossier__who">
-        <div
-          class="dossier__portrait"
-          [class.is-over]="photoDragOver()"
-          (click)="browsePhoto($event)"
-          (dragover)="onPhotoDragOver($event)"
-          (dragenter)="onPhotoDragOver($event)"
-          (dragleave)="onPhotoDragLeave($event)"
-          (drop)="onPhotoDrop($event)"
-        >
-          @if (photoUrl() && !photoBroken()) {
-            <img [src]="photoUrl()" [alt]="fullName()" (error)="onPhotoError()" />
-          } @else {
-            <span>{{ initials() }}</span>
-          }
-          <em>Elegir o arrastrar foto</em>
-        </div>
-        <div>
-          <h1 class="dossier__name">{{ fullName() }}</h1>
-          @if (profile()?.teacherCode) {
-            <p class="dossier__code">{{ profile()?.teacherCode }}</p>
-          }
-          <p class="dossier__mail">{{ profile()?.user?.email }}</p>
-          <button type="button" class="dossier__browse" (click)="browsePhoto($event)">Examinar foto</button>
-          <input #photoInput type="file" class="visually-hidden" (change)="onPhotoSelected($event)" />
-        </div>
-      </div>
-    </header>
-
-    <div class="prof-page__body">
-
-      @if (error()) {
-        <div class="prof-alert" role="alert"><p>{{ error() }}</p></div>
+@if (isLoading()) {
+  <div class="skel" aria-busy="true" aria-label="Cargando tu perfil"></div>
+} @else if (!profile() && error()) {
+  <header class="head"><div class="head__text"><h1>Mi perfil</h1></div></header>
+  <div class="prof-page__body">
+    <p class="prof-alert" role="alert">{{ error() }}</p>
+  </div>
+} @else {
+  <header class="head head--person">
+    <button
+      type="button"
+      class="portrait"
+      [class.is-over]="photoDragOver()"
+      (click)="browsePhoto($event)"
+      (dragover)="onPhotoDragOver($event)"
+      (dragenter)="onPhotoDragOver($event)"
+      (dragleave)="onPhotoDragLeave($event)"
+      (drop)="onPhotoDrop($event)"
+    >
+      @if (photoUrl() && !photoBroken()) {
+        <img [src]="photoUrl()" alt="" (error)="onPhotoError()" />
+      } @else {
+        <span aria-hidden="true">{{ initials() }}</span>
       }
-      @if (success()) {
-        <div class="prof-alert prof-alert--ok" role="status"><p>{{ success() }}</p></div>
-      }
+      <span class="portrait__change">Cambiar foto</span>
+    </button>
+    <input #photoInput type="file" class="visually-hidden" tabindex="-1" aria-hidden="true" (change)="onPhotoSelected($event)" />
+    <div class="head__text">
+      <h1>{{ fullName() }}</h1>
+      <p class="head__lead">Docente@if (profile()?.teacherCode) { · {{ profile()?.teacherCode }}}</p>
+    </div>
+  </header>
 
-      <div class="dossier__split">
+  <div class="prof-page__body">
+    @if (error()) {
+      <p class="prof-alert" role="alert">{{ error() }}</p>
+    }
+    @if (success()) {
+      <p class="prof-alert prof-alert--ok" role="status">{{ success() }}</p>
+    }
 
-        <section class="sheet">
-          <header class="mod-head">
-            <div>
-              <p class="mod-head__kicker">Ficha</p>
-              <h2 class="mod-head__title">Datos de contacto</h2>
+    <div class="split">
+      <section class="sheet" aria-labelledby="contact-title">
+        <header class="mod-head">
+          <h2 id="contact-title" class="mod-head__title">Tus datos</h2>
+          @if (!editing()) {
+            <button type="button" class="prof-link" (click)="startEditing()">Editar</button>
+          }
+        </header>
+
+        @if (editing()) {
+          <div class="edit">
+            <label class="field">
+              <span class="field__label">Teléfono</span>
+              <input type="tel" [ngModel]="phone()" (ngModelChange)="phone.set($event)" name="phone" autocomplete="tel" />
+            </label>
+            <label class="field">
+              <span class="field__label">Sobre ti</span>
+              <textarea rows="6" [ngModel]="bio()" (ngModelChange)="bio.set($event)" name="bio"></textarea>
+              <span class="field__hint">Una nota breve sobre tu labor en el colegio.</span>
+            </label>
+            <div class="edit__end">
+              <button type="button" class="prof-btn prof-btn--solid" (click)="saveProfile()" [disabled]="isSaving()">
+                {{ isSaving() ? 'Guardando…' : 'Guardar' }}
+              </button>
+              <button type="button" class="prof-btn" (click)="cancelEditing()" [disabled]="isSaving()">Cancelar</button>
             </div>
-            @if (!editing()) {
-              <button type="button" class="prof-btn prof-btn--solid prof-btn--sm" (click)="startEditing()">Editar</button>
-            } @else {
-              <div class="sheet__actions">
-                <button type="button" class="prof-link" (click)="cancelEditing()" [disabled]="isSaving()">Cancelar</button>
-                <button type="button" class="prof-btn prof-btn--solid prof-btn--sm" (click)="saveProfile()" [disabled]="isSaving()">
-                  {{ isSaving() ? 'Guardando…' : 'Guardar' }}
-                </button>
-              </div>
-            }
-          </header>
-
+          </div>
+        } @else {
           <dl class="facts">
-            <div>
-              <dt>Correo</dt>
-              <dd>{{ profile()?.user?.email || '—' }}</dd>
-            </div>
-            <div>
-              <dt>Teléfono</dt>
-              <dd>
-                @if (editing()) {
-                  <input
-                    type="tel"
-                    class="facts__input"
-                    [ngModel]="phone()"
-                    (ngModelChange)="phone.set($event)"
-                    name="phone"
-                    placeholder="Número de contacto"
-                  />
-                } @else {
-                  {{ phone() || '—' }}
-                }
-              </dd>
-            </div>
+            <div><dt>Correo</dt><dd>{{ profile()?.user?.email || '—' }}</dd></div>
+            <div><dt>Teléfono</dt><dd>{{ phone() || '—' }}</dd></div>
+            <div><dt>Sobre ti</dt><dd class="bio">{{ bio().trim() || '—' }}</dd></div>
           </dl>
+        }
+      </section>
 
-          <h3 class="sheet__sub">Biografía</h3>
-          @if (editing()) {
-            <textarea
-              class="facts__bio"
-              rows="6"
-              [ngModel]="bio()"
-              (ngModelChange)="bio.set($event)"
-              name="bio"
-              placeholder="Una nota breve sobre tu labor en el colegio."
-            ></textarea>
-          } @else if (bio().trim()) {
-            <p class="sheet__bio">{{ bio() }}</p>
+      <div class="side">
+        <section class="side__block" aria-labelledby="courses-title">
+          <h2 id="courses-title">Cursos a tu cargo</h2>
+          @if (courses().length === 0) {
+            <p class="side__hint">No hay cursos activos en este año.</p>
           } @else {
-            <p class="feed__empty">Aún no hay una biografía. Edita el perfil para añadirla.</p>
+            <ul class="side__list">
+              @for (c of courses(); track c.id) {
+                <li><a [routerLink]="['/profesor/cursos', c.id]">{{ c.label }}</a></li>
+              }
+            </ul>
           }
         </section>
 
-        <aside class="side">
-          <section class="side__block">
-            <h2>Cursos</h2>
-            @if (courses().length === 0) {
-              <p class="side__hint">No hay cursos activos en este año.</p>
-            } @else {
-              <ul class="side__list">
-                @for (c of courses(); track c.id) {
-                  <li>
-                    <a [routerLink]="['/profesor/cursos', c.id]">{{ c.label }}</a>
-                  </li>
-                }
-              </ul>
-            }
-          </section>
+        <section class="side__block" aria-labelledby="password-title">
+          <h2 id="password-title">Cambiar contraseña</h2>
 
-          <section class="side__block">
-            <h2>Contraseña</h2>
-            <p class="side__hint">Cámbiala desde aquí. Mínimo 8 caracteres.</p>
+          @if (passwordError()) {
+            <p class="prof-alert" role="alert">{{ passwordError() }}</p>
+          }
+          @if (passwordSuccess()) {
+            <p class="prof-alert prof-alert--ok" role="status">{{ passwordSuccess() }}</p>
+          }
 
-            @if (passwordError()) {
-              <div class="prof-alert" role="alert"><p>{{ passwordError() }}</p></div>
-            }
-            @if (passwordSuccess()) {
-              <div class="prof-alert prof-alert--ok" role="status"><p>{{ passwordSuccess() }}</p></div>
-            }
-
-            <form (ngSubmit)="changePassword()" class="pass">
-              <label class="visually-hidden" for="currentPassword">Contraseña actual</label>
+          <form (ngSubmit)="changePassword()" class="pass">
+            <label class="field">
+              <span class="field__label">Contraseña actual</span>
               <input
-                id="currentPassword"
                 type="password"
-                class="facts__input"
                 [ngModel]="changePasswordForm().currentPassword"
                 (ngModelChange)="setCurrentPassword($event)"
                 name="currentPassword"
-                placeholder="Contraseña actual"
                 autocomplete="current-password"
               />
-              <label class="visually-hidden" for="newPassword">Nueva contraseña</label>
+            </label>
+            <label class="field">
+              <span class="field__label">Contraseña nueva</span>
               <input
-                id="newPassword"
                 type="password"
-                class="facts__input"
                 [ngModel]="changePasswordForm().newPassword"
                 (ngModelChange)="setNewPassword($event)"
                 name="newPassword"
-                placeholder="Nueva contraseña"
                 autocomplete="new-password"
               />
-              <label class="visually-hidden" for="confirmPassword">Confirmar</label>
+              <span class="field__hint">Mínimo 8 caracteres.</span>
+            </label>
+            <label class="field">
+              <span class="field__label">Repite la nueva</span>
               <input
-                id="confirmPassword"
                 type="password"
-                class="facts__input"
                 [ngModel]="changePasswordForm().confirmPassword"
                 (ngModelChange)="setConfirmPassword($event)"
                 name="confirmPassword"
-                placeholder="Confirmar nueva"
                 autocomplete="new-password"
               />
-              <button type="submit" class="prof-btn prof-btn--solid">Cambiar contraseña</button>
-            </form>
-          </section>
-        </aside>
+            </label>
+            <button type="submit" class="prof-btn">Cambiar contraseña</button>
+          </form>
+        </section>
       </div>
     </div>
-  }
-</div>
+  </div>
+}

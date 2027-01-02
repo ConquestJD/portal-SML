@@ -1,0 +1,135 @@
+<!-- Perfil, configuración y salida. En la computadora va junto al escudo; en el celular, al pie del menú -->
+<ng-template #accountBlock>
+  <div #account class="account" (keydown.escape)="escapeAccount($event)" (focusout)="closeAccountFrom($event)">
+    <button
+      #accountButton
+      type="button"
+      class="account__who"
+      [attr.aria-expanded]="accountOpen()"
+      aria-controls="menu-cuenta"
+      (click)="accountOpen.set(!accountOpen())"
+    >
+      @if (photo()) {
+        <img class="account__face" [src]="photo()" alt="" />
+      } @else {
+        <span class="account__face" aria-hidden="true">{{ initials() }}</span>
+      }
+      <span class="account__text">
+        <span class="account__name">{{ userName() }}</span>
+        <span class="account__role">{{ roleLabel() }}</span>
+      </span>
+      <svg class="glyph account__more" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs['chevron-down']" /></svg>
+    </button>
+    <ul id="menu-cuenta" class="account__menu" aria-label="Tu cuenta" [hidden]="!accountOpen()">
+      @for (item of accountItems(); track item.path) {
+        <li>
+          <a
+            class="account__link"
+            [routerLink]="item.path"
+            routerLinkActive="account__link--here"
+            ariaCurrentWhenActive="page"
+            (click)="accountOpen.set(false); closed.emit()"
+          >
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs[item.icon]" /></svg>
+            {{ item.label }}
+          </a>
+        </li>
+      }
+      <li>
+        <button type="button" class="account__link" (click)="signedOut.emit()">
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs['log-out']" /></svg>
+          Cerrar sesión
+        </button>
+      </li>
+    </ul>
+  </div>
+</ng-template>
+
+@if (mobile()) {
+  <header class="bar" [attr.inert]="open() ? '' : null">
+    <button
+      #menuButton
+      type="button"
+      class="icon-button"
+      (click)="toggled.emit()"
+      [attr.aria-expanded]="open()"
+      aria-controls="menu-principal"
+      [attr.aria-label]="pendingTotal() ? 'Abrir menú, ' + pendingTotal() + ' pendientes' : 'Abrir menú'"
+    >
+      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs['menu']" /></svg>
+      @if (pendingTotal()) {
+        <span class="count" aria-hidden="true">{{ badges.formatCount(pendingTotal()) }}</span>
+      }
+    </button>
+    <a class="bar__brand" [routerLink]="homeRoute()">
+      <img src="/images/login/escudo-sml-400.webp" alt="" width="400" height="487" />
+      <span>Santa María Laura</span>
+    </a>
+  </header>
+
+  @if (open()) {
+    <div class="veil" (click)="closed.emit()"></div>
+  }
+}
+
+<div
+  #panel
+  id="menu-principal"
+  class="top"
+  [class.top--drawer]="mobile()"
+  [class.top--open]="open()"
+  [attr.inert]="mobile() && !open() ? '' : null"
+  [attr.role]="mobile() ? 'dialog' : 'banner'"
+  [attr.aria-modal]="mobile() ? 'true' : null"
+  [attr.aria-label]="mobile() ? 'Menú' : null"
+  (keydown.escape)="mobile() && closed.emit()"
+  (keydown.tab)="keepFocusInside($event)"
+  (keydown.shift.tab)="keepFocusInside($event)"
+>
+  <div class="top__row">
+    <a class="brand" [routerLink]="homeRoute()" (click)="closed.emit()">
+      <img class="brand__crest" src="/images/login/escudo-sml-400.webp" alt="" width="400" height="487" />
+      <span class="brand__name"><span class="brand__kind">Colegio</span> Santa María Laura</span>
+    </a>
+    @if (mobile()) {
+      <button #closeButton type="button" class="icon-button" (click)="closed.emit()" aria-label="Cerrar menú">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs['x']" /></svg>
+      </button>
+    } @else {
+      <ng-container [ngTemplateOutlet]="accountBlock" />
+    }
+  </div>
+
+  <nav class="menu" aria-label="Navegación principal">
+    @for (group of groups(); track group.label; let g = $index) {
+      <div class="menu__group">
+        <p class="menu__label" [id]="'menu-grupo-' + g">{{ group.label }}</p>
+        <ul class="menu__list" [attr.aria-labelledby]="'menu-grupo-' + g">
+          @for (item of group.items; track item.path) {
+            @let pending = badges.badgeForPath(item.path);
+            <li>
+              <a
+                class="row"
+                [routerLink]="item.path"
+                routerLinkActive="row--here"
+                [routerLinkActiveOptions]="{ exact: item.exact !== false }"
+                ariaCurrentWhenActive="page"
+                (click)="closed.emit()"
+              >
+                <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="glyphs[item.icon]" /></svg>
+                {{ item.label }}
+                @if (pending) {
+                  <span class="count">{{ badges.formatCount(pending) }}<span class="count__unit"> pendientes</span></span>
+                }
+              </a>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+  </nav>
+
+  @if (mobile()) {
+    <ng-container [ngTemplateOutlet]="accountBlock" />
+  }
+</div>

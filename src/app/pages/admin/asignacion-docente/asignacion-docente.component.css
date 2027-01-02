@@ -1,18 +1,5 @@
 @import '../_shared/admin-editorial.css';
 
-.wl-assign {
-  display: grid;
-  grid-template-columns: 6px 1fr;
-  margin-bottom: 1.35rem;
-  overflow: hidden;
-}
-
-.wl-assign__rail {
-  background: linear-gradient(180deg, var(--navy) 0%, var(--navy-deep) 100%);
-}
-
-.wl-assign__content { padding: 1.2rem 1.35rem 1.35rem; }
-
 .wl-assign__title {
   margin: 0;
   font-family: var(--font-display);
@@ -23,10 +10,9 @@
 
 .wl-assign__hint {
   margin: .2rem 0 1rem;
-  font-size: .82rem;
+  font-size: .9375rem;
   color: var(--muted);
   font-family: var(--font-display);
-  font-style: italic;
 }
 
 .wl-assign__form {
@@ -40,10 +26,8 @@
 
 .wl-label {
   display: block;
-  font-size: .72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .04em;
+  font-size: .875rem;
+  font-weight: 600;
   color: var(--muted);
   margin-bottom: .35rem;
 }
@@ -51,18 +35,18 @@
 .wl-input {
   width: 100%;
   padding: .65rem .75rem;
-  border: none;
-  border-bottom: 2px solid var(--line);
-  background: #f7f9fb;
+  border: 1px solid var(--sml-line-control);
+  border-radius: var(--sml-radius);
+  background: #fff;
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: .95rem;
 }
 
 .wl-input:focus {
-  outline: none;
-  border-bottom-color: var(--navy);
-  background: var(--surface);
+  border-color: var(--navy);
+  outline: 2px solid var(--navy);
+  outline-offset: -1px;
 }
 
 .wl-assign__actions {
@@ -83,29 +67,24 @@
 
 .wl-matrix { padding: 0; }
 
+.wl-matrix .feed__head {
+  margin: 0;
+  padding: 1.25rem 1.15rem .875rem;
+}
+
 .wl-matrix__legend {
   display: flex;
   gap: 1.25rem;
   padding: .75rem 1.15rem;
   border-bottom: 1px solid var(--line);
-  background:
-    repeating-linear-gradient(
-      90deg,
-      transparent,
-      transparent 11px,
-      rgba(20 32 51 / .04) 11px,
-      rgba(20 32 51 / .04) 12px
-    );
 }
 
 .wl-matrix__key {
   display: flex;
   align-items: center;
   gap: .4rem;
-  font-size: .72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .05em;
+  font-size: .875rem;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -131,18 +110,15 @@
 .wl-matrix__table th {
   text-align: left;
   padding: .7rem 1rem;
-  font-size: .7rem;
-  text-transform: uppercase;
-  letter-spacing: .05em;
+  font-size: .875rem;
   color: var(--muted);
-  border-bottom: 2px solid var(--line);
-  background: #f4f6f9;
+  border-bottom: 1px solid var(--line);
 }
 
 .wl-matrix__table td {
   padding: .75rem 1rem;
   border-bottom: 1px solid var(--line);
-  font-size: .92rem;
+  font-size: .9375rem;
   vertical-align: middle;
 }
 
@@ -165,17 +141,6 @@
 
 .wl-course { font-weight: 600; color: var(--ink); }
 
-.wl-section-chip {
-  display: inline-block;
-  min-width: 1.75rem;
-  text-align: center;
-  padding: .15rem .45rem;
-  border: 1px solid var(--navy);
-  color: var(--navy);
-  font-weight: 700;
-  font-size: .85rem;
-  font-family: var(--font-display);
-}
 
 .wl-col-num {
   text-align: center;

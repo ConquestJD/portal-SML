@@ -1,464 +1,461 @@
-<div class="adm-page">
-
-  <header class="adm-page__hero">
-    <img class="adm-page__hero-photo" src="/images/heroes/students.webp" alt="" decoding="async" />
-    <div class="adm-page__hero-veil"></div>
-    <div class="adm-page__hero-content">
-      <img src="/only-logo.png" alt="" class="adm-page__crest" />
-      <div>
-        <h1 class="adm-page__title">{{ getFullName() || 'Estudiante' }}</h1>
-        <p class="adm-page__brand">Santa María Laura</p>
-      </div>
-      <div class="adm-page__hero-actions">
-        <a routerLink="/admin/estudiantes" class="adm-btn adm-btn--ghost">Volver</a>
-        @if (student()) {
-          <a [routerLink]="['/admin/estudiantes', student().id, 'editar']" class="adm-btn adm-btn--primary">Editar</a>
-        }
-      </div>
+<admin-page-head person [heading]="fullName() || 'Estudiante'" [back]="{ label: 'Estudiantes', path: '/admin/estudiantes' }"
+                 [photo]="student()?.photo" [initials]="initials()">
+  @if (student(); as s) {
+    {{ place() || 'Sin grado' }}, código {{ s.code || s.username }}
+  }
+  @if (student(); as s) {
+    <a headAction [routerLink]="['/admin/estudiantes', s.id, 'editar']" class="sml-button sml-button--quiet"><admin-icon name="edit" />Editar datos</a>
+  }
+  @if (student()) {
+    <div headTabs class="views" role="group" aria-label="Partes de la ficha">
+      @for (option of tabs; track option.id) {
+        <button type="button" [attr.aria-pressed]="tab() === option.id" (click)="selectTab(option.id)">{{ option.label }}</button>
+      }
     </div>
-  </header>
+  }
+</admin-page-head>
 
-  <div class="adm-page__body">
-    <admin-breadcrumb [items]="[
-      { label: 'Estudiantes', link: '/admin/estudiantes' },
-      { label: getFullName() || 'Estudiante' }
-    ]"></admin-breadcrumb>
+<div class="page">
+  @if (failed()) {
+    <div class="desk desk--single"><p class="sheet message alert" role="alert">
+      No se pudo cargar la ficha del estudiante.
+      <button type="button" class="sml-link" (click)="loadStudent()">Reintentar</button>
+    </p></div>
+  } @else if (student(); as s) {
+    @switch (tab()) {
+      @case ('ficha') {
+        <div class="desk">
+          <div class="desk__column">
+            <section class="sheet">
+              <div class="sheet__head"><h2>Datos personales</h2></div>
+              <dl class="sheet__body facts">
+                <div><admin-icon name="id" /><dt>DNI</dt><dd [class.soft]="!s.dni">{{ s.dni || 'Sin registrar' }}</dd></div>
+                <div><admin-icon name="cake" /><dt>Fecha de nacimiento</dt><dd [class.soft]="!born()">{{ born() || 'Sin registrar' }}</dd></div>
+                <div><admin-icon name="person" /><dt>Sexo</dt><dd [class.soft]="!gender()">{{ gender() || 'Sin registrar' }}</dd></div>
+                <div><admin-icon name="phone" /><dt>Teléfono</dt><dd [class.soft]="!s.phone">@if (s.phone) {<a class="quiet-link" [href]="'tel:' + s.phone">{{ s.phone }}</a>} @else {Sin registrar}</dd></div>
+                <div><admin-icon name="mail" /><dt>Correo</dt><dd [class.soft]="!s.email">@if (s.email) {<admin-email [value]="s.email" />} @else {Sin registrar}</dd></div>
+                <div><admin-icon name="pin" /><dt>Dirección</dt><dd [class.soft]="!s.address">{{ s.address || 'Sin registrar' }}</dd></div>
+                @if (s.bloodType) { <div><admin-icon name="heart" /><dt>Grupo sanguíneo</dt><dd>{{ s.bloodType }}</dd></div> }
+                @if (s.medicalNotes) { <div class="facts__wide"><admin-icon name="alert" /><dt>Notas médicas</dt><dd>{{ s.medicalNotes }}</dd></div> }
+              </dl>
+            </section>
 
-    @if (loading()) {
-      <p class="feed__empty">Cargando ficha…</p>
-    } @else if (error()) {
-      <p class="adm-alert" role="alert">{{ error() }}</p>
-    } @else if (student()) {
-
-      <div class="id-strip">
-        <div class="id-strip__code">
-          <span class="id-strip__kicker">Usuario</span>
-          <strong>{{ studentCode() }}</strong>
-        </div>
-        <div class="id-strip__meta">
-          <p class="id-strip__grade">{{ getStudentSubtitle() }}</p>
-          <span class="enroll-badge" [attr.data-kind]="student().enrollmentKind || 'none'">
-            {{ enrollmentKindLabel() }}
-          </span>
-          <admin-status-badge [value]="student().status"></admin-status-badge>
-        </div>
-      </div>
-
-      <admin-tabs [tabs]="tabs" [activeTab]="activeTab()" (activeTabChange)="setTab($event)"></admin-tabs>
-
-      @if (activeTab() === 'ficha') {
-        <div class="mod-grid">
-          <section class="mod">
-            <header class="mod__head">
-              <h2>Identidad</h2>
-            </header>
-            <dl class="facts">
-              <div>
-                <dt>DNI</dt>
-                <dd>{{ student().dni || '—' }}</dd>
+            <section class="sheet">
+              <div class="sheet__head">
+                <h2>Familia</h2>
+                <button type="button" class="sml-button sml-button--quiet" (click)="openLink()"><admin-icon name="plus" />Vincular padre o apoderado</button>
               </div>
-              <div>
-                <dt>Contraseña</dt>
-                <dd><button type="button" class="adm-link" (click)="onResetPassword()">Resetear</button></dd>
-              </div>
-              <div>
-                <dt>Email</dt>
-                <dd>{{ student().email || '—' }}</dd>
-              </div>
-              <div>
-                <dt>Teléfono</dt>
-                <dd>{{ student().phone || student().emergencyPhone || '—' }}</dd>
-              </div>
-              @if (student().address) {
-                <div class="facts--wide">
-                  <dt>Dirección</dt>
-                  <dd>{{ student().address }}</dd>
-                </div>
-              }
-              @if (student().status === 'suspendido' && student().suspendReason) {
-                <div class="facts--wide">
-                  <dt>Motivo de suspensión</dt>
-                  <dd>{{ student().suspendReason }}</dd>
-                </div>
-              }
-              <div class="facts--wide">
-                <dt>Matrícula {{ student().academicYearName || '2026' }}</dt>
-                <dd>
-                  {{ enrollmentKindLabel() }}
-                  @if (student().enrollmentKind === 'late' && student().enrolledAt) {
-                    · ingresó el {{ student().enrolledAt | date:'mediumDate' }}
-                  }
-                  @if (student().enrollmentKind === 'none') {
-                    · aún no figura en el año académico vigente
-                  }
-                </dd>
-              </div>
-            </dl>
-          </section>
-
-          <section class="mod">
-            <header class="mod__head">
-              <h2>Familia</h2>
-              <button type="button" class="adm-link" (click)="openAssignParentModal()">Vincular</button>
-            </header>
-            @if (familyError()) {
-              <p class="adm-alert" role="alert">{{ familyError() }}</p>
-            }
-            @if (parents().length === 0) {
-              <p class="mod__empty">Sin apoderados vinculados.</p>
-            } @else {
-              <ul class="family">
-                @for (p of parents(); track p.id) {
-                  <li class="family__row">
-                    <a [routerLink]="['/admin/padres', p.id]" class="family__name">{{ p.name }}</a>
-                    <span class="family__rel">{{ p.relationship | relationshipLabel }}</span>
-                    <span class="family__meta">{{ p.phone || p.email || '—' }}</span>
-                    <button type="button" class="adm-link adm-link--danger" (click)="removeParent(p)">Quitar</button>
-                  </li>
-                }
-              </ul>
-            }
-          </section>
-        </div>
-      }
-
-      @if (activeTab() === 'estudios') {
-        <div class="mod-stack">
-          <section class="mod">
-            <header class="mod__head">
-              <h2>Matrículas</h2>
-            </header>
-            @if (academicHistory().length === 0) {
-              <p class="mod__empty">Aún no hay historial de matrícula.</p>
-            } @else {
-              <ol class="timeline">
-                @for (record of academicHistory(); track record.id) {
-                  <li>
-                    <strong>{{ record.year }}</strong>
-                    <span>{{ record.grade }}{{ record.section ? ' · ' + record.section : '' }}</span>
-                    <em>{{ getEnrollmentStatusLabel(record.status) }}</em>
-                  </li>
-                }
-              </ol>
-            }
-          </section>
-
-          <section class="mod">
-            <header class="mod__head">
-              <h2>Notas</h2>
-              <span class="mod__hint">Toca un curso para ver el detalle</span>
-            </header>
-            @if (grades().length === 0) {
-              <p class="mod__empty">Sin notas registradas.</p>
-            } @else {
-              <ul class="grade-list">
-                @for (grade of grades(); track grade.course) {
-                  <li>
-                    <button type="button" class="grade-row" (click)="toggleCourse(grade.course)" [class.is-open]="expandedCourse() === grade.course">
-                      <span class="grade-row__body">
-                        <span class="grade-row__title">{{ grade.course }}</span>
-                        @if (grade.teacher) {
-                          <span class="grade-row__meta">{{ grade.teacher }}</span>
-                        }
-                      </span>
-                      <span class="grade-row__avg">{{ grade.average | number:'1.0-1' }}</span>
-                    </button>
-                    @if (expandedCourse() === grade.course) {
-                      <ul class="grade-detail">
-                        @for (ev of grade.evaluations; track ev.name) {
-                          <li>
-                            <span>{{ ev.name }}</span>
-                            <strong>{{ ev.score | number:'1.0-1' }}</strong>
-                          </li>
-                        }
-                      </ul>
-                    }
-                  </li>
-                }
-              </ul>
-            }
-          </section>
-        </div>
-      }
-
-      @if (activeTab() === 'asistencia') {
-        <div class="mod-stack">
-          <section class="metrics metrics--3" aria-label="Resumen de asistencia">
-            <div class="metric">
-              <span class="metric__n">{{ attendanceStats().percentage }}%</span>
-              <span class="metric__l">Asistencia</span>
-            </div>
-            <div class="metric">
-              <span class="metric__n">{{ attendanceStats().late }}</span>
-              <span class="metric__l">Tardanzas</span>
-            </div>
-            <div class="metric metric--alert">
-              <span class="metric__n">{{ attendanceStats().absent }}</span>
-              <span class="metric__l">Faltas</span>
-            </div>
-          </section>
-
-          <section class="mod">
-            <header class="mod__head">
-              <h2>Registro</h2>
-            </header>
-            @if (attendance().length === 0) {
-              <p class="mod__empty">Sin registros de asistencia.</p>
-            } @else {
-              <ul class="log">
-                @for (record of attendance(); track record.id) {
-                  <li>
-                    <span class="log__date">{{ record.date | date:'mediumDate' }}</span>
-                    <span class="log__course">{{ record.course || '—' }}</span>
-                    <span class="log__status" [attr.data-status]="record.status">{{ getStatusLabel(record.status) }}</span>
-                  </li>
-                }
-              </ul>
-            }
-          </section>
-        </div>
-      }
-
-      @if (activeTab() === 'pagos') {
-        <div class="mod-stack">
-          <section class="metrics metrics--2" aria-label="Resumen de pagos">
-            <div class="metric">
-              <span class="metric__n">S/ {{ totalPaidAmount | number:'1.0-0' }}</span>
-              <span class="metric__l">Pagado · {{ paidCount }}</span>
-            </div>
-            <div class="metric metric--alert">
-              <span class="metric__n">S/ {{ totalPendingAmount | number:'1.0-0' }}</span>
-              <span class="metric__l">Pendiente · {{ pendingCount }}</span>
-            </div>
-          </section>
-
-          <p class="enroll-line">
-            Matrícula {{ student().academicYearName || '' }}:
-            {{ enrollmentKindLabel() }}
-            @if (student().enrollmentKind === 'late' && student().enrolledAt) {
-              · ingreso el {{ student().enrolledAt | date:'mediumDate' }}
-            }
-            @if (getCurrentEnrollment()?.withdrawnAt) {
-              · retiro el {{ getCurrentEnrollment()?.withdrawnAt | date:'mediumDate' }}
-            }
-          </p>
-
-          @if (overdueMonthsLabel()) {
-            <p class="pay-overdue">Retraso en {{ overdueMonthsLabel() }}</p>
-          }
-
-          @if (paymentSuccess()) {
-            <p class="adm-alert adm-alert--ok">{{ paymentSuccess() }}</p>
-          }
-          @if (paymentError()) {
-            <p class="adm-alert">{{ paymentError() }}</p>
-          }
-
-          <section class="mod">
-            <header class="mod__head">
-              <h2>Pensiones mensuales</h2>
-              <button type="button" class="adm-link" (click)="togglePaymentForm()">
-                {{ showPaymentForm() ? 'Cerrar' : 'Registrar otro pago' }}
-              </button>
-            </header>
-            <p class="mod__hint">Se generan desde el inicio del año. Si el alumno ingresó después, omite los meses anteriores.</p>
-
-            @if (showPaymentForm()) {
-              <div class="pay-form">
-                <label>
-                  Concepto *
-                  <input class="stu-like" [ngModel]="paymentForm().concept" (ngModelChange)="updatePaymentField('concept', $event)" name="paymentConcept">
-                </label>
-                <label>
-                  Monto (S/) *
-                  <input class="stu-like" type="number" min="0" step="0.01" [ngModel]="paymentForm().amount" (ngModelChange)="updatePaymentField('amount', $event)" name="paymentAmount">
-                </label>
-                <label>
-                  Estado
-                  <select class="stu-like" [ngModel]="paymentForm().status" (ngModelChange)="updatePaymentField('status', $event)" name="paymentStatus">
-                    <option value="PAID">Pagado</option>
-                    <option value="PENDING">Pendiente</option>
-                    <option value="OVERDUE">Vencido</option>
-                    <option value="CANCELLED">Omitido</option>
-                  </select>
-                </label>
-                <label>
-                  Categoría
-                  <select class="stu-like" [ngModel]="paymentForm().category" (ngModelChange)="updatePaymentField('category', $event)" name="paymentCategory">
-                    <option value="matricula">Matrícula</option>
-                    <option value="pension">Pensión</option>
-                    <option value="materiales">Materiales</option>
-                    <option value="actividades">Actividades</option>
-                    <option value="otros">Otros</option>
-                  </select>
-                </label>
-                <div class="pay-form__actions">
-                  <button type="button" class="adm-btn adm-btn--solid" (click)="registerPayment()" [disabled]="paymentsLoading()">Guardar</button>
-                </div>
-              </div>
-            }
-
-            @if (paymentsLoading()) {
-              <p class="mod__empty">Cargando pagos…</p>
-            } @else if (studentPayments().length === 0) {
-              <p class="mod__empty">
-                @if (student().enrollmentKind === 'none') {
-                  Este alumno aún no tiene matrícula en el año vigente. Al matricularlo se generan las pensiones mensuales.
+              <div class="sheet__body">
+                @if (familyState() === 'loading') {
+                  <p class="soft" role="status">Cargando…</p>
+                } @else if (familyState() === 'failed') {
+                  <p class="alert" role="alert">No se pudo cargar la familia. <button type="button" class="sml-link" (click)="loadTab()">Reintentar</button></p>
+                } @else if (!family().length) {
+                  <p>No tiene padres ni apoderados vinculados: nadie de su familia puede ver su información en el portal.</p>
                 } @else {
-                  No hay pensiones ni pagos registrados.
+                  <ul class="people">
+                    @for (member of family(); track member.id) {
+                      <li>
+                        <admin-avatar [initials]="member.initials" />
+                        <div>
+                          <a class="name" [routerLink]="['/admin/padres', member.id]"><b>{{ member.name }}</b></a>
+                          <span class="note">{{ member.relationship }}{{ member.isPrimary ? ', apoderado principal' : '' }}</span>
+                        </div>
+                        <button type="button" class="sml-link sml-link--danger" [attr.aria-label]="'Quitar a ' + member.name" (click)="removeParent(member)">Quitar</button>
+                        @if (member.phone || member.email) {
+                          <p class="contact">
+                            @if (member.phone) { <span><admin-icon name="phone" /><a class="quiet-link" [href]="'tel:' + member.phone">{{ member.phone }}</a></span> }
+                            @if (member.email) { <span><admin-icon name="mail" /><admin-email [value]="member.email" /></span> }
+                          </p>
+                        }
+                      </li>
+                    }
+                  </ul>
                 }
-              </p>
+              </div>
+            </section>
+          </div>
+
+          <div class="desk__column">
+            <section class="sheet place">
+              <h2>Matrícula{{ s.enrollmentKind !== 'none' && s.academicYearName ? ' ' + s.academicYearName : '' }}</h2>
+              @switch (s.enrollmentKind) {
+                @case ('none') {
+                  <p class="place__name">Sin matrícula</p><p>No está matriculado en el año vigente.</p>
+                  <a class="sml-button sml-button--compact" routerLink="/admin/matricula">Matricular</a>
+                }
+                @case ('withdrawn') { <p class="place__name">Retirado</p><p>Se retiró de {{ place() }}{{ withdrawnAt() ? ' el ' + withdrawnAt() : '' }}.</p> }
+                @case ('late') { <p class="place__name">{{ place() }}</p><p>Ingresó con el año ya empezado, el {{ momentDate(s.enrolledAt) }}.</p> }
+                @default { <p class="place__name">{{ place() }}</p><p>Matriculado el {{ momentDate(s.enrolledAt) }}.</p> }
+              }
+            </section>
+
+            <admin-account [name]="fullName()" [username]="s.username || s.code || ''" [userId]="s.user.id"
+                           [status]="s.status" [reason]="s.suspendReason" [createdAt]="s.createdAt" />
+          </div>
+        </div>
+      }
+
+      @case ('estudios') {
+        <div class="desk">
+          <div class="desk__column">
+            @if (gradesState() === 'failed') {
+              <p class="sheet message alert" role="alert">No se pudieron cargar las notas. <button type="button" class="sml-link" (click)="loadTab()">Reintentar</button></p>
+            } @else if (gradesState() === 'loading') {
+              <p class="sheet message soft" role="status">Cargando notas…</p>
             } @else {
-              @for (group of paymentsByYear(); track group.year) {
-                <h3 class="pay-year">{{ group.year }}</h3>
-                <div class="pay-table-wrap">
-                  <table class="pay-table">
+              @for (group of gradeYears(); track $index) {
+                <section class="sheet">
+                  <div class="summary">
+                    <div>
+                      <h2>Notas {{ group.year }}</h2>
+                      <p class="figure"><strong>{{ group.low }}</strong> de {{ plural(group.courses.length, 'curso', 'cursos') }}</p>
+                      <p>con promedio menor de {{ passing }}</p>
+                    </div>
+                  </div>
+                  <table class="roster scores">
                     <thead>
                       <tr>
-                        <th>Mes</th>
-                        <th>Vence</th>
-                        <th>Monto</th>
-                        <th>Estado</th>
-                        <th></th>
+                        <th scope="col">Curso</th>
+                        @for (period of group.periods; track $index) { <th scope="col">{{ period }}</th> }
+                        <th scope="col">Promedio</th>
                       </tr>
                     </thead>
                     <tbody>
-                      @for (payment of group.payments; track payment.id) {
-                        <tr [class.is-overdue]="payment.status === 'OVERDUE'" [class.is-omitted]="payment.status === 'CANCELLED'">
-                          <td class="pay-table__concept">
-                            {{ payment.concept }}
-                            @if (payment.notes && payment.status === 'CANCELLED') {
-                              <small class="pay-note">{{ payment.notes }}</small>
-                            }
-                          </td>
-                          <td>{{ payment.dueDate ? (payment.dueDate | date:'mediumDate') : '—' }}</td>
-                          <td>S/ {{ payment.amount | number:'1.2-2' }}</td>
-                          <td>
-                            <admin-status-badge [value]="payment.status" kind="payment"></admin-status-badge>
-                          </td>
-                          <td class="roster-actions">
-                            @if (isOpenInstallment(payment)) {
-                              <button
-                                type="button"
-                                class="adm-link"
-                                [disabled]="markingPaymentId() === payment.id"
-                                (click)="markPaymentPaid(payment)">
-                                Marcar pagado
-                              </button>
-                              <button
-                                type="button"
-                                class="adm-link"
-                                [disabled]="markingPaymentId() === payment.id"
-                                (click)="omitPayment(payment)">
-                                Omitir
-                              </button>
-                            }
-                            @if (payment.status === 'CANCELLED') {
-                              <button
-                                type="button"
-                                class="adm-link"
-                                [disabled]="markingPaymentId() === payment.id"
-                                (click)="restorePayment(payment)">
-                                Restaurar
-                              </button>
-                            }
+                      @for (course of group.courses; track $index) {
+                        <tr class="row">
+                          <th scope="row"><span class="name"><b>{{ course.name }}</b></span></th>
+                          @for (score of course.scores; track $index) {
+                            <td [class.alert]="score !== null && score < passing" [attr.data-label]="score === null ? null : group.periods[$index]">{{ score === null ? '' : (score | number: '1.0-1') }}</td>
+                          }
+                          <td class="average" [class.alert]="course.average < passing" data-label="Promedio">
+                            {{ course.average | number: '1.0-1' }}
+                            <span class="meter"><span [style.width.%]="course.average / 20 * 100"></span></span>
                           </td>
                         </tr>
                       }
                     </tbody>
                   </table>
-                </div>
+                </section>
+              } @empty {
+                <section class="sheet">
+                  <div class="sheet__head"><h2>Notas</h2></div>
+                  <div class="sheet__body"><p>Sus profesores todavía no han registrado notas.</p></div>
+                </section>
               }
             }
+          </div>
+          <section class="sheet">
+            <div class="sheet__head"><h2>Años en el colegio</h2></div>
+            <div class="sheet__body">
+              @if (historyState() === 'failed') {
+                <p class="alert" role="alert">No se pudieron cargar sus matrículas. <button type="button" class="sml-link" (click)="loadTab()">Reintentar</button></p>
+              } @else if (historyState() === 'loading') {
+                <p class="soft" role="status">Cargando…</p>
+              } @else if (!history().length) {
+                <p>Todavía no tiene matrículas.</p>
+              } @else {
+                <ol class="years">
+                  @for (year of history(); track year.id) {
+                    <li><strong>{{ year.year }}</strong><div><b>{{ year.place }}</b><span class="note">{{ year.state }}{{ year.date ? ' el ' + year.date : '' }}</span></div></li>
+                  }
+                </ol>
+              }
+            </div>
           </section>
         </div>
       }
 
-      @if (activeTab() === 'documentos') {
-        <section class="mod">
-          <header class="mod__head">
-            <h2>Archivo</h2>
-            <button type="button" class="adm-link" (click)="openUploadModal()">Subir</button>
-          </header>
-          @if (documentError()) {
-            <p class="adm-alert" role="alert">{{ documentError() }}</p>
-          }
-          @if (documents().length === 0) {
-            <p class="mod__empty">Sin documentos.</p>
+      @case ('asistencia') {
+        <div class="desk desk--single">
+          @if (attendanceState() === 'failed') {
+            <p class="sheet message alert" role="alert">No se pudo cargar la asistencia. <button type="button" class="sml-link" (click)="loadTab()">Reintentar</button></p>
+          } @else if (attendanceState() === 'loading') {
+            <p class="sheet message soft" role="status">Cargando asistencia…</p>
           } @else {
-            <ul class="log">
-              @for (doc of documents(); track doc.id) {
-                <li>
-                  <span class="log__date">{{ doc.name }}</span>
-                  <span class="log__course">{{ formatFileSize(doc.size) }}</span>
-                  <span class="roster-actions">
-                    <button type="button" class="adm-link" (click)="downloadDocument(doc)">Bajar</button>
-                    <button type="button" class="adm-link adm-link--danger" (click)="deleteDocument(doc)">Quitar</button>
-                  </span>
-                </li>
-              }
-            </ul>
-          }
-        </section>
-      }
-
-      @if (showUploadModal()) {
-        <div class="modal-overlay" (click)="closeUploadModal()">
-          <div class="modal-card" (click)="$event.stopPropagation()">
-            <header class="modal-card__head">
-              <h3>Subir documento</h3>
-              <button type="button" class="adm-link" (click)="closeUploadModal()">Cerrar</button>
-            </header>
-            <div class="pay-form">
-              <label>
-                Archivo *
-                <input type="file" (change)="onFileSelected($event)" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
-              </label>
-              @if (selectedFile(); as file) {
-                <p class="mod__hint">{{ file.name }} · {{ formatFileSize(file.size) }}</p>
-              }
-            </div>
-            @if (uploadError()) {
-              <p class="adm-alert" role="alert">{{ uploadError() }}</p>
+            @for (group of attendanceYears(); track group.year) {
+              @let onTime = group.attended - group.late;
+              <section class="sheet">
+                <div class="summary">
+                  <div>
+                    <h2>Asistencia a clases {{ group.year }}</h2>
+                    <p class="figure"><strong>{{ group.attended }}</strong> de {{ plural(group.rows.length, 'clase', 'clases') }}</p>
+                    <p>a las que asistió</p>
+                  </div>
+                  <div>
+                    <div class="split" aria-hidden="true">
+                      @if (onTime) { <span class="is-good" [style.flex-grow]="onTime"></span> }
+                      @if (group.late) { <span [style.flex-grow]="group.late"></span> }
+                      @if (group.absent) { <span class="is-late" [style.flex-grow]="group.absent"></span> }
+                      @if (group.justified) { <span class="is-soft" [style.flex-grow]="group.justified"></span> }
+                    </div>
+                    <ul class="split__legend">
+                      <li class="is-good">{{ onTime }} a tiempo</li>
+                      <li>{{ plural(group.late, 'tardanza', 'tardanzas') }}</li>
+                      <li class="is-late">{{ plural(group.absent, 'falta', 'faltas') }}{{ group.justified ? ' sin justificar' : '' }}</li>
+                      @if (group.justified) { <li class="is-soft">{{ plural(group.justified, 'falta justificada', 'faltas justificadas') }}</li> }
+                    </ul>
+                  </div>
+                </div>
+                @let rows = showAllClasses() ? group.rows : group.incidents;
+                <div class="sheet__head">
+                  <h3>{{ showAllClasses() ? 'Todas las clases' : 'Faltas y tardanzas' }}</h3>
+                  @if (group.incidents.length !== group.rows.length) {
+                    <button type="button" class="sml-button sml-button--quiet" (click)="showAllClasses.set(!showAllClasses())">{{ showAllClasses() ? 'Ver solo faltas y tardanzas' : 'Ver todas las clases' }}</button>
+                  }
+                </div>
+                @if (!rows.length) {
+                  <div class="sheet__body"><p>No tiene faltas ni tardanzas.</p></div>
+                } @else {
+                  <table class="roster" style="--row-actions: 1.125rem">
+                    <thead><tr><th scope="col">Día</th><th scope="col">Curso</th><th scope="col">Asistencia</th><th scope="col">Observación</th></tr></thead>
+                    <tbody>
+                      @for (row of rows; track row.id) {
+                        <tr class="row">
+                          <th scope="row">{{ dayAndMonth(row.date, true) }}</th>
+                          <td>{{ row.course }}</td>
+                          <td [class.alert]="row.status === 'ABSENT'"><span class="state"><admin-icon [name]="row.status === 'ABSENT' ? 'alert' : row.status === 'LATE' ? 'clock' : 'check'" />{{ row.label }}</span></td>
+                          <td>{{ row.notes }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                }
+              </section>
+            } @empty {
+              <p class="sheet message">Sus profesores todavía no han marcado su asistencia a clases.</p>
             }
-            <div class="modal-card__foot">
-              <button type="button" class="adm-btn adm-btn--solid" (click)="uploadDocument()" [disabled]="!selectedFile() || isUploading()">
-                {{ isUploading() ? 'Subiendo…' : 'Subir' }}
-              </button>
-            </div>
-          </div>
+          }
         </div>
       }
 
-      @if (showAssignParentModal()) {
-        <div class="modal-overlay" (click)="closeAssignParentModal()">
-          <div class="modal-card" (click)="$event.stopPropagation()">
-            <header class="modal-card__head">
-              <h3>Vincular apoderado</h3>
-              <button type="button" class="adm-link" (click)="closeAssignParentModal()">Cerrar</button>
-            </header>
-            <div class="pay-form">
-              <label>
-                Padre de familia
-                <select class="stu-like" [(ngModel)]="selectedParentId" name="parentId">
-                  <option value="">Seleccionar</option>
-                  @for (parent of availableParentsForAssignment(); track parent.id) {
-                    <option [value]="parent.id">{{ parent.name }}</option>
+      @case ('pagos') {
+        <div class="desk desk--single">
+          @if (paymentsState() === 'failed') {
+            <p class="sheet message alert" role="alert">No se pudieron cargar los pagos. <button type="button" class="sml-link" (click)="loadTab()">Reintentar</button></p>
+          } @else if (paymentsState() === 'loading') {
+            <p class="sheet message soft" role="status">Cargando pagos…</p>
+          } @else {
+            @for (group of paymentYears(); track group.year) {
+              <section class="sheet payments">
+                <div class="summary">
+                  <div>
+                    <h2>{{ group.year ? 'Pagos ' + group.year : 'Pagos sin fecha de vencimiento' }}</h2>
+                    <p class="figure">S/ <strong>{{ money(group.overdue) }}</strong></p>
+                    <p>en retraso{{ group.overdueCount ? ', ' + plural(group.overdueCount, 'pago', 'pagos') : '' }}</p>
+                  </div>
+                  <div>
+                    @if (group.paid || group.overdue || group.upcoming) {
+                      <div class="split" aria-hidden="true">
+                        @if (group.paid) { <span class="is-good" [style.flex-grow]="group.paid"></span> }
+                        @if (group.overdue) { <span class="is-late" [style.flex-grow]="group.overdue"></span> }
+                        @if (group.upcoming) { <span [style.flex-grow]="group.upcoming"></span> }
+                      </div>
+                    }
+                    <ul class="split__legend">
+                      <li class="is-good">S/ {{ money(group.paid) }} pagados</li>
+                      @if (group.overdue) { <li class="is-late">S/ {{ money(group.overdue) }} en retraso</li> }
+                      @if (group.upcoming) { <li>S/ {{ money(group.upcoming) }} por cobrar</li> }
+                    </ul>
+                  </div>
+                </div>
+                @if ($first) {
+                  <div class="sheet__head">
+                    <h3>Cobros del año</h3>
+                    <button type="button" class="sml-button sml-button--quiet" (click)="openPayment()"><admin-icon name="plus" />Registrar otro pago</button>
+                  </div>
+                }
+                <table class="roster">
+                  <thead>
+                    <tr><th scope="col">Concepto</th><th scope="col">Vence</th><th scope="col" class="number">Monto</th><th scope="col">Estado</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr>
+                  </thead>
+                  <tbody>
+                    @for (payment of group.payments; track payment.id) {
+                      <tr class="row">
+                        <th scope="row"><span class="name"><b>{{ payment.concept }}</b></span></th>
+                        <td class="nowrap line" [attr.data-label]="payment.dueDate ? 'Vence el' : null">{{ payment.dueDate ? dayAndMonth(payment.dueDate) : '' }}</td>
+                        <td class="nowrap number amount">S/ {{ money(payment.amount) }}</td>
+                        <td [class.alert]="payment.status === 'OVERDUE'">
+                          <span class="state"><admin-icon [name]="payment.status === 'PAID' ? 'check' : payment.status === 'OVERDUE' ? 'alert' : 'clock'" />{{ paymentState(payment) }}</span>
+                          @if (payment.status === 'CANCELLED' && payment.notes && payment.notes !== 'Omitido') { <span class="note">{{ payment.notes }}</span> }
+                        </td>
+                        <td class="actions">
+                          @if (isOpen(payment)) {
+                            <button type="button" class="sml-button sml-button--quiet sml-button--small" [disabled]="busyPayment() === payment.id" [attr.aria-label]="'Marcar pagado: ' + payment.concept" (click)="markPaid(payment)">Marcar pagado</button>
+                            <admin-row-menu [label]="'Más acciones para ' + payment.concept" [disabled]="busyPayment() === payment.id">
+                              <button type="button" class="sml-menu-item" (click)="askOmit(payment)">Omitir este cobro</button>
+                            </admin-row-menu>
+                          } @else if (payment.status === 'CANCELLED') {
+                            <button type="button" class="sml-button sml-button--quiet sml-button--small" [disabled]="busyPayment() === payment.id" [attr.aria-label]="'Volver a cobrar: ' + payment.concept" (click)="restore(payment)">Volver a cobrar</button>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </section>
+            } @empty {
+              <section class="sheet">
+                <div class="sheet__head">
+                  <h2>Pagos</h2>
+                  <button type="button" class="sml-button sml-button--quiet" (click)="openPayment()"><admin-icon name="plus" />Registrar un pago</button>
+                </div>
+                <div class="sheet__body">
+                  @if (s.enrollmentKind === 'none') {
+                    <p>Las pensiones se crean al matricularlo en el año vigente. <a class="sml-link" routerLink="/admin/matricula">Matricular</a></p>
+                  } @else {
+                    <p>No tiene pensiones ni pagos registrados.</p>
                   }
-                </select>
-              </label>
-              @if (availableParentsForAssignment().length === 0) {
-                <p class="mod__empty">No hay apoderados disponibles.</p>
-              }
+                </div>
+              </section>
+            }
+          }
+        </div>
+      }
+
+      @case ('documentos') {
+        <div class="desk desk--single">
+          <section class="sheet">
+            <div class="sheet__head">
+              <h2>Documentos</h2>
+              <button type="button" class="sml-button sml-button--quiet" (click)="openUploadModal()"><admin-icon name="plus" />Subir un documento</button>
             </div>
-            <div class="modal-card__foot">
-              <button type="button" class="adm-btn adm-btn--solid" (click)="assignParent()" [disabled]="!selectedParentId">Vincular</button>
-            </div>
-          </div>
+            @if (documentsState() === 'failed') {
+              <div class="sheet__body"><p class="alert" role="alert">No se pudieron cargar los documentos. <button type="button" class="sml-link" (click)="loadTab()">Reintentar</button></p></div>
+            } @else if (documentsState() === 'loading') {
+              <div class="sheet__body"><p class="soft" role="status">Cargando documentos…</p></div>
+            } @else if (!documents().length) {
+              <div class="sheet__body"><p>No hay documentos guardados de este estudiante.</p></div>
+            } @else {
+              <table class="roster" style="--row-actions: 1.125rem">
+                <thead><tr><th scope="col">Documento</th><th scope="col">Subido</th><th scope="col">Tamaño</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
+                <tbody>
+                  @for (doc of documents(); track doc.id) {
+                    <tr class="row">
+                      <th scope="row"><span class="file"><admin-icon name="file" /><span class="name"><b>{{ doc.name }}</b></span></span></th>
+                      <td class="nowrap">{{ doc.date }}</td>
+                      <td class="nowrap">{{ doc.size }}</td>
+                      <td class="actions below">
+                        <button type="button" class="sml-button sml-button--quiet sml-button--small" [attr.aria-label]="'Descargar ' + doc.name" (click)="download(doc)"><admin-icon name="download" />Descargar</button>
+                        <button type="button" class="sml-link sml-link--danger" [attr.aria-label]="'Borrar ' + doc.name" (click)="deleteDocument(doc)">Borrar</button>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
+          </section>
         </div>
       }
     }
-  </div>
+  } @else {
+    <div class="desk desk--single"><div class="sheet waiting" role="status"><span class="visually-hidden">Cargando la ficha</span></div></div>
+  }
 </div>
 
-<admin-access-dialog [access]="access()" (closed)="access.set(null)"></admin-access-dialog>
+@if (linking()) {
+  <admin-dialog heading="Vincular padre o apoderado" (closed)="linking.set(false)">
+    <p class="dialog-lead">Podrá ver en el portal las notas, la asistencia y los pagos de {{ fullName() }}.</p>
+    @if (parentsState() === 'failed') {
+      <p class="alert" role="alert">No se pudo cargar la lista de padres. <button type="button" class="sml-link" (click)="openLink()">Reintentar</button></p>
+    } @else {
+      <form (ngSubmit)="linkParent()">
+        <div class="sml-field">
+          <label class="sml-field__label" for="parent-search">Buscar</label>
+          <div class="sml-field__control">
+            <input id="parent-search" class="sml-input" type="search" name="parentQuery" autocomplete="off" placeholder="Nombre, teléfono o correo"
+                   [ngModel]="parentQuery()" (ngModelChange)="parentQuery.set($event)" />
+          </div>
+        </div>
+        <div class="choices" role="radiogroup" aria-label="Padres y apoderados">
+          @if (parentsState() === 'loading') {
+            <p class="soft" role="status">Cargando…</p>
+          } @else {
+            @for (parent of parentOptions(); track parent.id) {
+              <label class="choice">
+                <input type="radio" name="parentId" [value]="parent.id" [ngModel]="parentId()" (ngModelChange)="parentId.set($event)" />
+                <span><b>{{ parent.name.lastName }}</b>{{ parent.name.firstName ? ', ' + parent.name.firstName : '' }} <span class="note">{{ parent.phone || parent.email }}</span></span>
+              </label>
+            } @empty {
+              <p>{{ parentQuery().trim() ? 'Nadie coincide con lo que buscas.' : 'Todos los padres registrados ya están vinculados.' }}
+                <a class="sml-link" routerLink="/admin/padres/nuevo">Registrar padre o apoderado</a></p>
+            }
+          }
+        </div>
+        @if (linkError()) { <p class="alert" role="alert">{{ linkError() }}</p> }
+        <div class="dialog-actions"><button type="submit" class="sml-button sml-button--compact" [disabled]="saving()">Vincular</button></div>
+      </form>
+    }
+  </admin-dialog>
+}
+
+@if (omitting(); as payment) {
+  <admin-dialog heading="Omitir un cobro" (closed)="omitting.set(null)">
+    <p class="dialog-lead">{{ payment.concept }} no se cobrará ni contará como retraso. Sirve, por ejemplo, para los meses anteriores al ingreso del estudiante.</p>
+    <form (ngSubmit)="omit()">
+      <div class="sml-field">
+        <label class="sml-field__label" for="omit-reason">Motivo <span class="optional">(opcional)</span></label>
+        <div class="sml-field__control">
+          <input id="omit-reason" class="sml-input" name="omitReason" autocomplete="off" placeholder="Ingreso tardío" [ngModel]="omitReason()" (ngModelChange)="omitReason.set($event)" />
+        </div>
+      </div>
+      <div class="dialog-actions"><button type="submit" class="sml-button sml-button--compact" [disabled]="!!busyPayment()">Omitir cobro</button></div>
+    </form>
+  </admin-dialog>
+}
+
+@if (adding()) {
+  <admin-dialog heading="Registrar un pago" (closed)="adding.set(false)">
+    <p class="dialog-lead">Las pensiones de cada mes ya se crean solas. Usa esto para la matrícula, los materiales u otros cobros.</p>
+    <form (ngSubmit)="registerPayment()">
+      <div class="fields">
+        <div class="sml-field fields__wide">
+          <label class="sml-field__label" for="pay-concept">Concepto</label>
+          <div class="sml-field__control"><input id="pay-concept" class="sml-input" name="concept" autocomplete="off" [ngModel]="payment().concept" (ngModelChange)="updatePayment('concept', $event)" /></div>
+        </div>
+        <div class="sml-field">
+          <label class="sml-field__label" for="pay-amount">Monto en soles</label>
+          <div class="sml-field__control"><input id="pay-amount" class="sml-input" type="number" min="0" step="0.01" inputmode="decimal" name="amount" [ngModel]="payment().amount" (ngModelChange)="updatePayment('amount', $event)" /></div>
+        </div>
+        <div class="sml-field">
+          <label class="sml-field__label" for="pay-status">Estado</label>
+          <div class="sml-field__control">
+            <select id="pay-status" class="sml-input" name="status" [ngModel]="payment().status" (ngModelChange)="updatePayment('status', $event)">
+              <option value="PAID">Pagado</option>
+              <option value="PENDING">Pendiente</option>
+              <option value="OVERDUE">En retraso</option>
+            </select>
+          </div>
+        </div>
+        <div class="sml-field fields__wide">
+          <label class="sml-field__label" for="pay-category">Tipo</label>
+          <div class="sml-field__control">
+            <select id="pay-category" class="sml-input" name="category" [ngModel]="payment().category" (ngModelChange)="updatePayment('category', $event)">
+              <option value="matricula">Matrícula</option>
+              <option value="pension">Pensión</option>
+              <option value="materiales">Materiales</option>
+              <option value="actividades">Actividades</option>
+              <option value="otros">Otros</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      @if (paymentError()) { <p class="alert" role="alert">{{ paymentError() }}</p> }
+      <div class="dialog-actions"><button type="submit" class="sml-button sml-button--compact" [disabled]="saving()">Registrar pago</button></div>
+    </form>
+  </admin-dialog>
+}
+
+@if (showUploadModal()) {
+  <admin-dialog heading="Subir un documento" (closed)="showUploadModal.set(false)">
+    <p class="dialog-lead">PDF, Word o imagen. Solo lo ven los administradores.</p>
+    <form (ngSubmit)="uploadDocument()">
+      <label class="visually-hidden" for="upload-file">Archivo</label>
+      <input id="upload-file" class="file-input" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" (change)="onFileSelected($event)" />
+      @if (uploadError()) { <p class="alert" role="alert">{{ uploadError() }}</p> }
+      <div class="dialog-actions"><button type="submit" class="sml-button sml-button--compact" [disabled]="isUploading()">{{ isUploading() ? 'Subiendo…' : 'Subir' }}</button></div>
+    </form>
+  </admin-dialog>
+}
+
+<admin-toast [notice]="notice()" (closed)="notice.set(null)" />

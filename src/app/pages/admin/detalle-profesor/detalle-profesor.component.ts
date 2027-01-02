@@ -1,422 +1,262 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
-import { RouterLink, ActivatedRoute } from '@angular/router';
+import { Location } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import {
-  AdminService,
-  TeacherItem,
-  CourseItem,
-  SectionItem,
-  AcademicYearItem,
-  activeAcademicYear,
+  AcademicYearItem, AdminService, CourseItem, SectionItem, TeacherItem, activeAcademicYear,
 } from '../../../services/admin.service';
-import { ADMIN_SHARED, AccessInfo } from '../_shared';
-import type { AdminTab } from '../_shared/components/tabs/admin-tabs.component';
+import {
+  AdminAccountComponent, Load, Notice, PEOPLE_SHARED, compareGrades, fullName, gradeName, initials, onePerGrade, personName, plural, rememberTab,
+  serverMessage, takeNotice,
+} from '../_shared';
 
-interface CourseView {
+interface CourseRow {
+  /** Id de la asignación: lo que se quita. */
   id: string;
   courseId: string;
-  sectionId: string;
   name: string;
-  code: string;
-  level: string;
   grade: string;
-  section: string;
-  academicYear: string;
+  year: string;
   students: number;
-  classroom: string;
   isActive: boolean;
-  createdAt?: string;
-  schedule: { day: string; time: string }[];
+  schedule: Slot[];
+}
+
+interface Slot {
+  day: string;
+  start: string;
+  end: string;
+}
+
+const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+
+interface RawCourse {
+  id?: string;
+  courseId?: string;
+  isActive?: boolean;
+  course?: { id?: string; name?: string; grade?: string; schedule?: { day?: string; startTime?: string; endTime?: string }[] | null } | null;
+  section?: { name?: string; grade?: string; academicYear?: { name?: string }; _count?: { enrollments?: number } } | null;
+  academicYear?: { name?: string } | null;
 }
 
 @Component({
   selector: 'app-detalle-profesor',
   standalone: true,
-  imports: [CommonModule, RouterLink, DatePipe, FormsModule, ...ADMIN_SHARED],
+  imports: [FormsModule, RouterLink, AdminAccountComponent, ...PEOPLE_SHARED],
   templateUrl: './detalle-profesor.component.html',
-  styleUrl: './detalle-profesor.component.css'
+  styleUrl: './detalle-profesor.component.css',
 })
 export class DetalleProfesorComponent implements OnInit {
-  loading = signal(true);
-  error = signal('');
-  activeTab = signal('ficha');
-  teacherId = '';
+  private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
+  private readonly admin = inject(AdminService);
+  private teacherId = '';
 
-  readonly tabs: AdminTab[] = [
-    { id: 'ficha',     label: 'Ficha' },
-    { id: 'cursos',    label: 'Cursos' },
-    { id: 'historial', label: 'Historial' },
-  ];
+  protected readonly tabs = [{ id: 'ficha', label: 'Ficha' }, { id: 'historial', label: 'Cursos por año' }];
+  protected readonly tab = signal('ficha');
+  protected readonly teacher = signal<TeacherItem | null>(null);
+  protected readonly failed = signal(false);
+  protected readonly notice = signal<Notice | null>(takeNotice());
+  protected readonly plural = plural;
 
-  teacher = signal<TeacherItem | null>(null);
-  activeCourses = signal<CourseView[]>([]);
-  coursesLoading = signal(false);
-  courseHistory = signal<CourseView[]>([]);
-  historyLoading = signal(false);
-  showAssignCourseModal = signal(false);
-  catalogCourses = signal<CourseItem[]>([]);
-  sections = signal<SectionItem[]>([]);
-  academicYears = signal<AcademicYearItem[]>([]);
-  assignSaving = signal(false);
-  assignError = signal('');
+  private readonly name = computed(() => personName(this.teacher()));
+  protected readonly fullName = computed(() => fullName(this.name()));
+  protected readonly initials = computed(() => this.teacher() ? initials(this.name()) : '');
 
-  private _historyYear = signal('');
-  get historyYear(): string { return this._historyYear(); }
-  set historyYear(v: string) { this._historyYear.set(v); }
-
-  private _historyStatus = signal('');
-  get historyStatus(): string { return this._historyStatus(); }
-  set historyStatus(v: string) { this._historyStatus.set(v); }
-
-  private _coursesGrade = signal('');
-  get coursesGrade(): string { return this._coursesGrade(); }
-  set coursesGrade(v: string) { this._coursesGrade.set(v); }
-
-  private _selectedCourseId = signal('');
-  get selectedCourseId(): string { return this._selectedCourseId(); }
-  set selectedCourseId(v: string) { this._selectedCourseId.set(v); }
-
-  private _selectedYearId = signal('');
-  get selectedYearId(): string { return this._selectedYearId(); }
-  set selectedYearId(v: string) { this._selectedYearId.set(v); }
-
-  availableCoursesForAssignment = computed(() => {
-    const assigned = new Set(this.activeCourses().map(c => c.courseId).filter(Boolean));
-    return this.catalogCourses().filter(c => c.id && !assigned.has(c.id));
+  /** Código que puso el colegio. El que crea el sistema (TCH- y la fecha en números) no le dice nada a nadie. */
+  protected readonly ownCode = computed(() => {
+    const code = this.teacher()?.teacherCode ?? '';
+    return /^TCH-\d{10,}$/.test(code) ? '' : code;
   });
 
-  private _selectedSectionId = signal('');
-  set selectedSectionId(v: string) { this._selectedSectionId.set(v); }
-  /** La sección elegida o, si el grado tiene una sola, esa. Vacía cuando hay que elegir. */
-  get selectedSectionId(): string {
-    const options = this.courseSections();
-    const chosen = this._selectedSectionId();
-    if (options.some(s => s.id === chosen)) return chosen;
-    return options.length === 1 ? options[0].id : '';
-  }
+  // ── Cursos ──────────────────────────────────────────────────────────────────
 
-  /** Secciones del grado del curso elegido en el año vigente. */
-  courseSections = computed(() => {
-    const grade = (this.selectedCourse()?.grade ?? '').trim().toLowerCase();
-    if (!grade) return [];
-    return this.sections().filter(s =>
-      (s.grade ?? '').trim().toLowerCase() === grade && s.academicYear?.id === this._selectedYearId()
-    );
+  private readonly activeCourses = signal<CourseRow[]>([]);
+  protected readonly coursesState = signal<Load>('loading');
+  protected readonly courses = computed(() => sortCourses(this.activeCourses()));
+  protected readonly currentYear = computed(() => this.activeCourses().find(course => course.year)?.year ?? '');
+
+  /** Sus clases de lunes a viernes, en orden de hora. El sábado u otro día solo aparece si tiene clases. */
+  protected readonly week = computed(() => {
+    const slots = this.courses().flatMap(course =>
+      course.schedule.map(slot => ({ ...slot, course: course.name, place: course.grade })));
+    if (!slots.length) return [];
+    return [...new Set([...WEEKDAYS, ...slots.map(slot => slot.day)])].map(name => ({
+      name,
+      slots: slots.filter(slot => slot.day === name).sort((a, b) => a.start.localeCompare(b.start))
+        .map(({ course, place, start, end }) => ({ course, place, time: start && end ? `${start} a ${end}` : 'Sin hora' })),
+    }));
   });
 
-  selectedCourse = computed(() =>
-    this.availableCoursesForAssignment().find(c => c.id === this._selectedCourseId()) ?? null
-  );
-
-  canAssign = computed(() =>
-    !!this._selectedCourseId() && !!this._selectedYearId() && !this.assignSaving()
-  );
-
-  historyYears = computed(() =>
-    Array.from(new Set(this.courseHistory().map(c => c.academicYear).filter(Boolean))).sort((a, b) => b.localeCompare(a, 'es'))
-  );
-
-  filteredHistory = computed(() => {
-    const year = this._historyYear();
-    const status = this._historyStatus();
-    return this.courseHistory().filter(c => {
-      if (year && c.academicYear !== year) return false;
-      if (status === 'vigente' && !c.isActive) return false;
-      if (status === 'cerrado' && c.isActive) return false;
-      return true;
-    });
+  private readonly pastCourses = signal<CourseRow[]>([]);
+  protected readonly historyState = signal<Load>('loading');
+  protected readonly history = computed(() => {
+    const years = new Map<string, CourseRow[]>();
+    for (const course of this.pastCourses()) years.set(course.year, [...(years.get(course.year) ?? []), course]);
+    return [...years]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .map(([year, courses]) => ({ year, courses: sortCourses(courses) }));
   });
-
-  historyByYear = computed(() => {
-    const groups = new Map<string, CourseView[]>();
-    for (const course of this.filteredHistory()) {
-      const key = course.academicYear || 'Sin año';
-      const list = groups.get(key) ?? [];
-      list.push(course);
-      groups.set(key, list);
-    }
-    return Array.from(groups.entries())
-      .sort((a, b) => b[0].localeCompare(a[0], 'es'))
-      .map(([year, courses]) => ({ year, courses }));
-  });
-
-  historyYearCount = computed(() => this.historyYears().length);
-  historyActiveCount = computed(() => this.courseHistory().filter(c => c.isActive).length);
-
-  courseGrades = computed(() =>
-    Array.from(new Set(this.activeCourses().map(c => c.grade).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'))
-  );
-
-  filteredActiveCourses = computed(() => {
-    const grade = this._coursesGrade();
-    return this.activeCourses().filter(c => !grade || c.grade === grade);
-  });
-
-  coursesByGrade = computed(() => {
-    const groups = new Map<string, CourseView[]>();
-    for (const course of this.filteredActiveCourses()) {
-      const key = course.grade || 'Sin grado';
-      const list = groups.get(key) ?? [];
-      list.push(course);
-      groups.set(key, list);
-    }
-    return Array.from(groups.entries())
-      .sort((a, b) => a[0].localeCompare(b[0], 'es'))
-      .map(([grade, courses]) => ({ grade, courses }));
-  });
-
-  activeCourseCount = computed(() => this.activeCourses().length);
-  activeGradeCount = computed(() => this.courseGrades().length);
-  activeStudentCount = computed(() =>
-    this.activeCourses().reduce((sum, c) => sum + (c.students || 0), 0)
-  );
-  fichaLoadPreview = computed(() => this.activeCourses().slice(0, 6));
-
-  constructor(private route: ActivatedRoute, private adminService: AdminService) {}
 
   ngOnInit() {
     this.teacherId = this.route.snapshot.paramMap.get('id') ?? '';
     this.loadTeacher();
-    this.loadActiveCourses();
+    this.loadCourses();
+    const tab = this.route.snapshot.queryParamMap?.get('tab');
+    if (tab) this.setTab(tab);
   }
 
-  loadTeacher() {
-    this.loading.set(true);
-    this.adminService.getTeacher(this.teacherId).subscribe({
-      next: (data) => { this.teacher.set(data); this.loading.set(false); },
-      error: () => { this.error.set('No se pudo cargar el profesor'); this.loading.set(false); }
+  protected loadTeacher() {
+    this.failed.set(false);
+    this.admin.getTeacher(this.teacherId).subscribe({
+      next: teacher => this.teacher.set(teacher),
+      error: () => this.failed.set(true),
     });
   }
 
-  setTab(tab: string) {
-    this.activeTab.set(tab);
-    if (tab === 'cursos') this.loadActiveCourses();
-    if (tab === 'historial') this.loadCourseHistory();
+  setTab(id: string) {
+    const tab = this.tabs.some(t => t.id === id) ? id : 'ficha';
+    this.tab.set(tab);
+    rememberTab(this.location, tab, 'ficha');
+    if (tab === 'historial') this.loadHistory();
   }
 
-  loadActiveCourses() {
-    this.coursesLoading.set(true);
-    this.adminService.getTeacherActiveCourses(this.teacherId).subscribe({
-      next: (data) => {
-        this.activeCourses.set(this.normalizeCourses(data as Record<string, unknown>[]));
-        this.coursesLoading.set(false);
+  protected loadCourses() {
+    this.admin.getTeacherActiveCourses(this.teacherId).subscribe({
+      next: data => {
+        this.activeCourses.set((data as RawCourse[]).map(toCourse));
+        this.coursesState.set('ready');
       },
-      error: () => this.coursesLoading.set(false),
+      error: () => this.coursesState.set('failed'),
     });
   }
 
-  loadCourseHistory() {
-    this.historyLoading.set(true);
-    this.adminService.getTeacherCourseHistory(this.teacherId).subscribe({
-      next: (data) => {
-        this.courseHistory.set(this.normalizeCourses(data as Record<string, unknown>[]));
-        this.historyLoading.set(false);
+  protected loadHistory() {
+    this.admin.getTeacherCourseHistory(this.teacherId).subscribe({
+      next: data => {
+        this.pastCourses.set((data as RawCourse[]).map(toCourse));
+        this.historyState.set('ready');
       },
-      error: () => this.historyLoading.set(false),
+      error: () => this.historyState.set('failed'),
     });
   }
 
-  private normalizeCourses(raw: Record<string, unknown>[]): CourseView[] {
-    return (raw ?? []).map(c => {
-      const course = (c['course'] as Record<string, unknown> | undefined) ?? c;
-      const section = c['section'] as Record<string, unknown> | undefined;
-      const year = (c['academicYear'] as Record<string, unknown> | undefined)
-        ?? (section?.['academicYear'] as Record<string, unknown> | undefined);
-      const count = section?.['_count'] as { enrollments?: number } | undefined;
-      const schedule = (course['schedule'] ?? c['schedule'] ?? []) as Record<string, unknown>[];
-      const assignmentId = String(c['id'] ?? '');
-      const courseId = String(course['id'] ?? c['courseId'] ?? '');
-      return {
-        id: assignmentId || courseId,
-        courseId,
-        sectionId: String(c['sectionId'] ?? section?.['id'] ?? ''),
-        name: String(course['name'] ?? '(sin nombre)'),
-        code: String(course['code'] ?? ''),
-        level: String(section?.['level'] ?? course['level'] ?? ''),
-        grade: String(section?.['grade'] ?? course['grade'] ?? ''),
-        section: String(section?.['name'] ?? ''),
-        academicYear: String(year?.['name'] ?? course['academicYear'] ?? ''),
-        students: Number(count?.enrollments ?? c['students'] ?? course['students'] ?? 0),
-        classroom: String(course['classroom'] ?? c['classroom'] ?? ''),
-        isActive: c['isActive'] !== false,
-        createdAt: c['createdAt'] ? String(c['createdAt']) : undefined,
-        schedule: Array.isArray(schedule) ? schedule.map(s => ({
-          day: String(s['day'] ?? ''),
-          time: String(s['time'] ?? (s['startTime'] && s['endTime'] ? `${s['startTime']} – ${s['endTime']}` : '')),
-        })) : [],
-      };
+  protected unassign(course: CourseRow) {
+    if (!confirm(`¿Quitar ${course.name}, ${gradeName(course.grade)}, a ${this.fullName()}? El curso quedará sin este profesor.`)) return;
+    this.notice.set(null);
+    this.admin.unassignCourseFromTeacher(this.teacherId, course.id).subscribe({
+      next: () => this.loadCourses(),
+      error: err => this.notice.set({ text: serverMessage(err) || 'No se pudo quitar el curso. Vuelve a intentarlo.', error: true }),
     });
   }
 
-  getFullName(): string {
-    const t = this.teacher();
-    if (!t) return '';
-    return (t.name ?? `${t.user?.firstName ?? ''} ${t.user?.lastName ?? ''}`).trim();
-  }
+  // ── Asignar un curso ────────────────────────────────────────────────────────
 
-  firstName(): string {
-    const t = this.teacher();
-    return t?.user?.firstName || this.getFullName().split(' ')[0] || '—';
-  }
+  protected readonly assigning = signal(false);
+  protected readonly assignState = signal<Load>('loading');
+  protected readonly assignSaving = signal(false);
+  protected readonly assignError = signal('');
+  private readonly catalog = signal<CourseItem[]>([]);
+  private readonly sections = signal<SectionItem[]>([]);
+  private readonly year = signal<AcademicYearItem | null>(null);
 
-  lastName(): string {
-    const t = this.teacher();
-    if (t?.user?.lastName) return t.user.lastName;
-    const parts = this.getFullName().split(' ').slice(1);
-    return parts.join(' ') || '—';
-  }
+  private readonly courseId = signal('');
+  get selectedCourseId(): string { return this.courseId(); }
+  set selectedCourseId(id: string) { this.courseId.set(id); }
 
-  teacherEmail(): string {
-    const t = this.teacher();
-    return t?.email || t?.user?.email || '—';
-  }
+  /** Cursos que aún no dicta, agrupados por grado para encontrarlos rápido. */
+  private readonly available = computed(() => {
+    const assigned = new Set(this.activeCourses().map(course => course.courseId));
+    return this.catalog().filter(course => course.id && !assigned.has(course.id));
+  });
+  protected readonly courseGroups = computed(() => {
+    const grades = new Map<string, CourseItem[]>();
+    for (const course of this.available()) {
+      const grade = course.grade || 'Sin grado';
+      grades.set(grade, [...(grades.get(grade) ?? []), course]);
+    }
+    return [...grades]
+      .sort((a, b) => compareGrades(a[0], b[0]))
+      .map(([grade, courses]) => ({ grade, courses: courses.sort((a, b) => a.name.localeCompare(b.name, 'es')) }));
+  });
+  private readonly selectedCourse = computed(() => this.available().find(course => course.id === this.courseId()) ?? null);
 
-  teacherDni(): string {
-    return this.teacher()?.dni || this.teacher()?.user?.dni || '';
-  }
-
-  teacherStatusValue(): string {
-    const t = this.teacher();
-    return (t?.user?.status || t?.status || '').trim();
-  }
-
-  teacherStatusLabel(): string {
-    const raw = this.teacherStatusValue();
-    const map: Record<string, string> = {
-      ACTIVE: 'Activo',
-      INACTIVE: 'Inactivo',
-      SUSPENDED: 'Suspendido',
-      ON_LEAVE: 'De licencia',
-      activo: 'Activo',
-      inactivo: 'Inactivo',
-      suspendido: 'Suspendido',
-      'de licencia': 'De licencia',
-    };
-    return map[raw] || raw || '—';
-  }
-
-  getLevelLabel(level: string | undefined): string {
-    const m: Record<string, string> = { inicial: 'Inicial', primaria: 'Primaria', secundaria: 'Secundaria' };
-    return m[(level ?? '').toLowerCase()] ?? (level ?? '');
-  }
-
-  /** Une los datos que existan. Va aquí porque una plantilla no puede usar `filter(Boolean)`: falla al pintar. */
-  joinParts(...parts: (string | undefined)[]): string {
-    return parts.filter(Boolean).join(' · ');
-  }
-
-  courseMeta(course: CourseView): string {
-    return [
-      course.code,
-      this.getLevelLabel(course.level),
-      course.grade,
-      course.academicYear,
-    ].filter(Boolean).join(' · ');
-  }
-
-  scheduleLabel(course: CourseView): string {
-    if (!course.schedule.length) return '—';
-    return course.schedule
-      .map(s => [s.day, s.time].filter(Boolean).join(' '))
-      .filter(Boolean)
-      .join(' · ');
-  }
-
-  assignmentStatus(course: CourseView): string {
-    return course.isActive ? 'Vigente' : 'Cerrado';
-  }
-
-  courseOptionLabel(course: CourseItem): string {
-    return [course.name, course.grade, course.code].filter(Boolean).join(' · ');
-  }
-
-  /** Datos de acceso recién restablecidos, mientras el administrador los copia. */
-  access = signal<AccessInfo | null>(null);
-
-  onResetPassword() {
-    const userId = this.teacher()?.user?.id;
-    if (!userId) return;
-    this.adminService.resetUserPassword(userId).subscribe({
-      next: (res) => this.access.set({
-        title: 'Contraseña restablecida',
-        username: this.teacherEmail(),
-        password: res.tempPassword,
-      }),
-      error: () => alert('No se pudo resetear la contraseña'),
-    });
-  }
-
-  unassignCourse(course: CourseView) {
-    const label = [course.name, course.grade].filter(Boolean).join(' · ');
-    if (!confirm(`¿Quitar ${label} de la carga de este docente?`)) return;
-    this.adminService.unassignCourseFromTeacher(this.teacherId, course.id).subscribe({
-      next: () => this.loadActiveCourses(),
-      error: () => alert('No se pudo quitar el curso.'),
-    });
-  }
+  /** El servidor pide una sección al asignar; el colegio solo tiene grados, así que se usa la del grado. */
+  private readonly sectionId = computed(() => {
+    const grade = (this.selectedCourse()?.grade ?? '').trim().toLowerCase();
+    return onePerGrade(this.sections().filter(section =>
+      !!grade && (section.grade ?? '').trim().toLowerCase() === grade && section.academicYear?.id === this.year()?.id))[0]?.id ?? '';
+  });
 
   openAssignCourseModal() {
-    this.showAssignCourseModal.set(true);
+    this.courseId.set('');
     this.assignError.set('');
     this.assignSaving.set(false);
-    this._selectedCourseId.set('');
-    this._selectedSectionId.set('');
+    this.assignState.set('loading');
+    this.assigning.set(true);
     forkJoin({
-      courses: this.adminService.getAllCourses(),
-      sections: this.adminService.getSections(),
-      years: this.adminService.getAcademicYears(),
+      courses: this.admin.getAllCourses(),
+      sections: this.admin.getSections(),
+      years: this.admin.getAcademicYears(),
     }).subscribe({
       next: ({ courses, sections, years }) => {
-        this.catalogCourses.set(courses.data);
+        this.catalog.set(courses.data);
         this.sections.set(sections.data);
-        this.academicYears.set(years);
-        const active = activeAcademicYear(years);
-        this.selectedYearId = active?.id ?? '';
+        this.year.set(activeAcademicYear(years) ?? null);
+        this.assignState.set('ready');
       },
-      error: () => this.assignError.set('No se pudieron cargar los datos para asignar.'),
+      error: () => this.assignState.set('failed'),
     });
-  }
-
-  closeAssignCourseModal() {
-    this.showAssignCourseModal.set(false);
-    this._selectedCourseId.set('');
-    this._selectedSectionId.set('');
-    this.assignError.set('');
-    this.assignSaving.set(false);
   }
 
   assignCourse() {
-    if (!this.canAssign() || !this.selectedCourse()) return;
-    const sectionId = this.selectedSectionId;
+    const year = this.year();
+    if (this.assignSaving() || !year) return;
+    if (!this.selectedCourse()) return this.assignError.set('Elige un curso.');
+    const sectionId = this.sectionId();
     if (!sectionId) {
-      this.assignError.set(
-        this.courseSections().length
-          ? 'Este grado tiene varias secciones. Elige una.'
-          : 'El grado de este curso no tiene secciones en el año lectivo vigente.'
-      );
-      return;
+      return this.assignError.set(`Ese grado aún no tiene alumnos en ${year.name}. Elige al profesor desde el curso, en Cursos.`);
     }
     this.assignSaving.set(true);
     this.assignError.set('');
-    this.adminService.assignCourseToTeacher(this.teacherId, {
-      courseId: this.selectedCourseId,
-      sectionId,
-      academicYearId: this.selectedYearId,
+    this.admin.assignCourseToTeacher(this.teacherId, {
+      courseId: this.courseId(), sectionId, academicYearId: year.id,
     }).subscribe({
       next: () => {
         this.assignSaving.set(false);
-        this.closeAssignCourseModal();
-        this.loadActiveCourses();
+        this.assigning.set(false);
+        this.loadCourses();
       },
-      error: (err) => {
+      error: err => {
         this.assignSaving.set(false);
-        const msg = err?.error?.message;
-        this.assignError.set(
-          Array.isArray(msg) ? msg.join('. ') : (msg || 'No se pudo asignar el curso.')
-        );
+        // El aviso del servidor habla de secciones, que el colegio no tiene.
+        this.assignError.set(err?.status === 409
+          ? 'Este profesor ya tiene ese curso.'
+          : serverMessage(err) || 'No se pudo asignar el curso. Vuelve a intentarlo.');
       },
     });
   }
+
+  protected readonly noYear = computed(() => this.assignState() === 'ready' && !this.year());
+}
+
+function toCourse(raw: RawCourse): CourseRow {
+  const { course, section } = raw;
+  const grade = section?.grade ?? course?.grade ?? '';
+  return {
+    id: raw.id ?? '',
+    courseId: course?.id ?? raw.courseId ?? '',
+    name: course?.name ?? 'Curso',
+    grade,
+    year: raw.academicYear?.name ?? section?.academicYear?.name ?? '',
+    students: section?._count?.enrollments ?? 0,
+    isActive: raw.isActive !== false,
+    schedule: (course?.schedule ?? []).map(({ day = '', startTime = '', endTime = '' }) => ({ day, start: startTime, end: endTime })),
+  };
+}
+
+function sortCourses(courses: CourseRow[]): CourseRow[] {
+  return [...courses].sort((a, b) =>
+    compareGrades(a.grade, b.grade) || a.name.localeCompare(b.name, 'es'));
 }

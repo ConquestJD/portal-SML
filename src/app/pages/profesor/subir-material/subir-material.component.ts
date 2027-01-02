@@ -12,6 +12,7 @@ import {
   materialFolderTitle,
 } from '../../../services/teacher.service';
 import { pickLocalFiles } from '../_utils/pick-local-files';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 interface MaterialLink {
   id: string;
@@ -65,12 +66,6 @@ export class SubirMaterialComponent implements OnInit {
 
   canSaveEdit = computed(() => this.publishKind() !== 'folder' || this.title().trim().length > 0);
 
-  fileCount = computed(() =>
-    this.isEditMode()
-      ? (this.existingMaterial()?.files?.length ?? 0)
-      : this.selectedFiles().length,
-  );
-
   constructor(
     private route: ActivatedRoute,
     private router: Router,
@@ -89,7 +84,7 @@ export class SubirMaterialComponent implements OnInit {
         const name = tc.course?.name ?? '';
         const grade = (tc.course?.grade ?? '').trim();
         const level = (tc.course?.level ?? '').trim();
-        this.courseLabel.set([name, [grade, level].filter(Boolean).join(' · ')].filter(Boolean).join(' · '));
+        this.courseLabel.set([name, gradeWithLevel(grade, level)].filter(Boolean).join(' · '));
 
         this.teacherService.getCoursePeriods(cId).subscribe({
           next: (periods) => {
@@ -320,18 +315,6 @@ export class SubirMaterialComponent implements OnInit {
   destLabel(): string {
     if (!this.destId() || this.destId() === 'suelto') return 'Fuera de bimestres';
     return this.periods().find(p => p.id === this.destId())?.name ?? 'Bimestre';
-  }
-
-  kindHint(): string {
-    const dest = this.destLabel();
-    if (this.publishKind() === 'folder') {
-      return dest === 'Fuera de bimestres'
-        ? 'Se crea una carpeta fuera de los bimestres, con los archivos dentro.'
-        : `Se crea una carpeta dentro de ${dest}, con los archivos dentro.`;
-    }
-    return dest === 'Fuera de bimestres'
-      ? 'Los archivos quedan sueltos, fuera de los bimestres.'
-      : `Los archivos quedan dentro de ${dest}, sin una carpeta extra.`;
   }
 
   private applyDestFromQuery(periods: AcademicPeriod[]) {

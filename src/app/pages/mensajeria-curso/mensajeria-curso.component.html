@@ -1,171 +1,120 @@
-<div class="prof-page desk">
-
-  <header class="desk__mast">
-    <p class="desk__kicker">{{ courseKicker() }}</p>
-    <div class="desk__mast-row">
-      <h1 class="desk__title">Mensajería</h1>
-      @if (unreadTotal() > 0) {
-        <span class="desk__pill">{{ unreadTotal() }} sin leer</span>
-      }
-    </div>
-  </header>
-
-  <div class="desk__body">
-
-    @if (isLoading()) {
-      <p class="feed__empty">Cargando correspondencia…</p>
-    } @else {
-
-      @if (error()) {
-        <div class="prof-alert" role="alert"><p>{{ error() }}</p></div>
-      }
-
-      <div
-        class="desk__layout"
-        [class.is-open]="!!selectedConversation()"
-        [class.is-solo]="userRole() !== 'profesor'"
-      >
-
-        @if (userRole() === 'profesor') {
-          <aside class="inbox">
-            <header class="inbox__head">
-              <h2>Correspondencia</h2>
-              <span>{{ conversations().length }}</span>
-            </header>
-            <label class="inbox__search">
-              <span class="visually-hidden">Buscar conversación</span>
-              <input
-                type="search"
-                [ngModel]="convoQuery()"
-                (ngModelChange)="convoQuery.set($event)"
-                placeholder="Buscar por nombre o mensaje…"
-              />
-            </label>
-            @if (visibleConversations().length === 0) {
-              <p class="inbox__empty">
-                @if (convoQuery()) {
-                  No hay coincidencias.
-                } @else {
-                  Cuando un alumno o apoderado te escriba, aparecerá aquí.
-                }
-              </p>
-            } @else {
-              <ul class="inbox__list">
-                @for (conversation of visibleConversations(); track conversation.id) {
-                  <li>
-                    <button
-                      type="button"
-                      class="letter"
-                      [class.is-on]="selectedConversation()?.id === conversation.id"
-                      [class.is-new]="conversation.unreadCount > 0"
-                      (click)="selectConversation(conversation)"
-                    >
-                      <span class="letter__avatar">{{ getInitials(conversation.participantName) }}</span>
-                      <span class="letter__body">
-                        <span class="letter__row">
-                          <span class="letter__name">{{ conversation.participantName }}</span>
-                          <time class="letter__when">{{ formatTime(conversation.lastMessageTime) }}</time>
-                        </span>
-                        <span class="letter__preview">
-                          <span class="letter__text">{{ conversation.lastMessage || 'Sin mensajes aún' }}</span>
-                          @if (conversation.unreadCount > 0) {
-                            <span class="letter__badge">{{ conversation.unreadCount }}</span>
-                          }
-                        </span>
-                        <span class="letter__role">{{ roleLabel(conversation.participantRole) }}</span>
-                      </span>
-                    </button>
-                  </li>
-                }
-              </ul>
-            }
-          </aside>
-        }
-
-        <section class="thread">
-          @if (selectedConversation(); as conv) {
-            <header class="thread__head">
-              @if (userRole() === 'profesor') {
-                <button type="button" class="thread__back" (click)="closeConversation()">← Correspondencia</button>
-              }
-              <span class="thread__avatar">{{ getInitials(conv.participantName) }}</span>
-              <div class="thread__who">
-                <h2>{{ conv.participantName }}</h2>
-                <p>{{ roleLabel(conv.participantRole) }}</p>
-              </div>
-            </header>
-
-            <div class="thread__scroll" #threadEl>
-              @for (block of threadBlocks(); track trackBlock(block)) {
-                @if (block.type === 'day') {
-                  <p class="thread__day">{{ block.label }}</p>
-                } @else {
-                  <article
-                    class="bubble"
-                    [class.is-mine]="block.message.senderRole === userRole()"
-                    [class.is-unread]="!block.message.read && block.message.senderRole !== userRole()"
-                  >
-                    <div class="bubble__card">
-                      <div class="bubble__meta">
-                        <span>{{ block.message.senderName }}</span>
-                        <time [attr.datetime]="block.message.timestamp">{{ formatMessageDate(block.message.timestamp) }}</time>
-                      </div>
-                      <p class="bubble__text">{{ block.message.content }}</p>
-                      @if (block.message.attachments?.length) {
-                        <ul class="bubble__files">
-                          @for (attachment of block.message.attachments; track attachment.id) {
-                            <li>
-                              <a [href]="attachment.url" target="_blank" rel="noopener noreferrer">
-                                {{ attachment.name }}
-                                @if (attachment.size) {
-                                  <span>{{ attachment.size }}</span>
-                                }
-                              </a>
-                            </li>
-                          }
-                        </ul>
-                      }
-                    </div>
-                  </article>
-                }
-              }
-            </div>
-
-            <form (ngSubmit)="sendMessage()" class="composer">
-              <label class="visually-hidden" for="msg-input">Mensaje</label>
-              <textarea
-                id="msg-input"
-                class="composer__input"
-                [ngModel]="newMessageText()"
-                (ngModelChange)="newMessageText.set($event)"
-                placeholder="Escribe un mensaje…"
-                rows="2"
-                name="newMessageText"
-                (keydown.enter)="onMessageEnter($event)"
-              ></textarea>
-              <button
-                type="submit"
-                class="prof-btn prof-btn--solid"
-                [disabled]="!newMessageText().trim() || isSending()"
-              >
-                {{ isSending() ? 'Enviando…' : 'Enviar' }}
-              </button>
-            </form>
-          } @else {
-            <div class="thread__idle">
-              @if (userRole() === 'profesor') {
-                <p class="thread__idle-kicker">Correspondencia</p>
-                <p class="thread__idle-title">Elige una conversación</p>
-                <p class="thread__idle-copy">Los mensajes con alumnos y apoderados se leen aquí, como un boletín de ida y vuelta.</p>
-              } @else {
-                <p class="thread__idle-kicker">Mensajería</p>
-                <p class="thread__idle-title">Aún no hay mensajes</p>
-                <p class="thread__idle-copy">Cuando tu docente te escriba, la conversación aparecerá en esta página.</p>
-              }
-            </div>
-          }
-        </section>
-      </div>
+<header class="head">
+  <div class="head__text">
+    @if (courseId()) {
+      <a [routerLink]="[userRole() === 'profesor' ? '/profesor/cursos' : '/cursos', courseId()]" class="head__back">← Curso</a>
+    }
+    <h1>Mensajería</h1>
+    @if (courseLine()) {
+      <p class="head__lead">{{ courseLine() }}</p>
     }
   </div>
+</header>
+
+<div class="prof-page__body">
+  @if (error()) {
+    <p class="prof-alert" role="alert">{{ error() }}</p>
+  }
+
+  @if (isLoading()) {
+    <p class="feed__empty" role="status">Cargando mensajes…</p>
+  } @else {
+    <div class="desk" [class.is-open]="!!selectedConversation()" [class.is-solo]="userRole() !== 'profesor'">
+      @if (userRole() === 'profesor') {
+        <section class="inbox" aria-label="Conversaciones">
+          <label class="inbox__search">
+            <span class="visually-hidden">Buscar conversación</span>
+            <input type="search" [ngModel]="convoQuery()" (ngModelChange)="convoQuery.set($event)" placeholder="Nombre o mensaje" />
+          </label>
+          @if (visibleConversations().length === 0) {
+            <p class="inbox__empty">{{ convoQuery() ? 'No hay conversaciones con esa búsqueda.' : 'Cuando un padre te escriba, lo verás aquí.' }}</p>
+          } @else {
+            <ul class="inbox__list">
+              @for (conversation of visibleConversations(); track conversation.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="letter"
+                    [class.is-on]="selectedConversation()?.id === conversation.id"
+                    [class.is-new]="conversation.unreadCount > 0"
+                    [attr.aria-current]="selectedConversation()?.id === conversation.id || null"
+                    (click)="selectConversation(conversation)"
+                  >
+                    <span class="face" aria-hidden="true">{{ getInitials(conversation.participantName) }}</span>
+                    <span class="letter__body">
+                      <span class="letter__row">
+                        <span class="letter__name">{{ conversation.participantName }}</span>
+                        <time class="letter__when">{{ formatTime(conversation.lastMessageTime) }}</time>
+                      </span>
+                      <span class="letter__about">{{ roleLabel(conversation.participantRole) }}</span>
+                      <span class="letter__row">
+                        <span class="letter__text">{{ conversation.lastMessage || 'Sin mensajes' }}</span>
+                        @if (conversation.unreadCount > 0) {
+                          <span class="letter__new">{{ conversation.unreadCount }} sin leer</span>
+                        }
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+
+      <section class="thread" aria-label="Conversación abierta">
+        @if (selectedConversation(); as conv) {
+          <header class="thread__head">
+            @if (userRole() === 'profesor') {
+              <button type="button" class="thread__back" aria-label="Volver a las conversaciones" (click)="closeConversation()">←</button>
+            }
+            <span class="face" aria-hidden="true">{{ getInitials(conv.participantName) }}</span>
+            <div class="thread__who">
+              <h2>{{ conv.participantName }}</h2>
+              <p>{{ roleLabel(conv.participantRole) }}</p>
+            </div>
+          </header>
+
+          <div class="thread__scroll" #threadEl tabindex="0" role="log" aria-label="Mensajes">
+            @for (block of threadBlocks(); track trackBlock(block)) {
+              @if (block.type === 'day') {
+                <p class="thread__day">{{ block.label }}</p>
+              } @else {
+                <article class="bubble" [class.is-mine]="block.message.senderRole === userRole()">
+                  <span class="visually-hidden">{{ block.message.senderRole === userRole() ? 'Tú' : block.message.senderName }}:</span>
+                  <p class="bubble__text">{{ block.message.content }}</p>
+                  @if (block.message.attachments?.length) {
+                    <ul>
+                      @for (attachment of block.message.attachments; track attachment.id) {
+                        <li><a [href]="attachment.url" target="_blank" rel="noopener noreferrer" class="prof-link">{{ attachment.name }}</a></li>
+                      }
+                    </ul>
+                  }
+                  <time [attr.datetime]="block.message.timestamp">{{ formatMessageDate(block.message.timestamp) }}</time>
+                </article>
+              }
+            }
+          </div>
+
+          <form (ngSubmit)="sendMessage()" class="composer">
+            <label class="visually-hidden" for="msg-input">Mensaje</label>
+            <textarea
+              id="msg-input"
+              class="composer__input"
+              [ngModel]="newMessageText()"
+              (ngModelChange)="newMessageText.set($event)"
+              placeholder="Escribe un mensaje"
+              rows="1"
+              name="newMessageText"
+              (keydown.enter)="onMessageEnter($event)"
+            ></textarea>
+            <button type="submit" class="prof-btn prof-btn--solid" [disabled]="!newMessageText().trim() || isSending()">
+              {{ isSending() ? 'Enviando…' : 'Enviar' }}
+            </button>
+          </form>
+        } @else {
+          <p class="thread__idle">{{ userRole() === 'profesor' ? 'Elige una conversación para leerla.' : 'Aún no tienes mensajes de este docente.' }}</p>
+        }
+      </section>
+    </div>
+  }
 </div>

@@ -1,9 +1,9 @@
 import { Component, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { FileDownloadService } from '../../../services/file-download.service';
 import { ParentService, Child, ParentPayment } from '../../../services/parent.service';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
+import { tileDay, tileMonth } from '../../../shared/utils/date-tile';
 
 export type PaymentStatusVm = 'completado' | 'pendiente' | 'proximo' | 'vencido';
 
@@ -13,17 +13,15 @@ export interface PaymentRowVm {
   description: string;
   amount: number;
   status: PaymentStatusVm;
-  category: string;
   dueDate: string | null;
   paymentDate: string | null;
-  paymentMethod: string;
   receiptNumber: string;
 }
 
 @Component({
   selector: 'app-pagos',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule],
   templateUrl: './pagos.component.html',
   styleUrl: './pagos.component.css',
 })
@@ -33,27 +31,23 @@ export class PagosComponent implements OnInit {
   readonly isLoading = this.loading;
   selectedChildId = signal('');
   filterStatus = signal<'todos' | PaymentStatusVm>('todos');
-  filterCategory = signal('todos');
-  searchQuery = signal('');
   children = signal<Child[]>([]);
   payments = signal<ParentPayment[]>([]);
 
-  selectedChild = computed(() => this.children().find((c) => c.id === this.selectedChildId()) ?? null);
+  readonly tileDay = tileDay;
+  readonly tileMonth = tileMonth;
 
-  paymentRows = computed(() => this.payments().map((p) => this.mapPayment(p)));
+  /** Un pago anulado no se debe: no aparece ni suma */
+  paymentRows = computed(() =>
+    this.payments()
+      .filter((p) => String(p.status).toUpperCase() !== 'CANCELLED')
+      .map((p) => this.mapPayment(p)),
+  );
 
   filteredPayments = computed(() => {
     let rows = this.paymentRows();
-    const q = this.searchQuery().trim().toLowerCase();
-    if (q) {
-      rows = rows.filter(
-        (r) => r.concept.toLowerCase().includes(q) || r.description.toLowerCase().includes(q),
-      );
-    }
     const st = this.filterStatus();
     if (st !== 'todos') rows = rows.filter((r) => r.status === st);
-    const cat = this.filterCategory();
-    if (cat !== 'todos') rows = rows.filter((r) => r.category === cat);
     const rank: Record<PaymentStatusVm, number> = {
       vencido: 0,
       pendiente: 1,
@@ -73,7 +67,6 @@ export class PagosComponent implements OnInit {
       rows.filter((r) => r.status === status).reduce((acc, r) => acc + r.amount, 0);
     const count = (status: PaymentStatusVm) => rows.filter((r) => r.status === status).length;
     return {
-      total: rows.reduce((acc, r) => acc + r.amount, 0),
       completado: sum('completado'),
       pendiente: sum('pendiente'),
       proximo: sum('proximo'),
@@ -83,6 +76,19 @@ export class PagosComponent implements OnInit {
       proximosCount: count('proximo'),
       vencidosCount: count('vencido'),
     };
+  });
+
+  /** «Próximo» casi nunca llega del servidor: solo se ofrece cuando hay alguno */
+  statusTabs = computed(() => {
+    const s = this.summary();
+    const tabs: { id: 'todos' | PaymentStatusVm; label: string; count: number }[] = [
+      { id: 'todos', label: 'Todos', count: this.paymentRows().length },
+      { id: 'vencido', label: 'Vencidos', count: s.vencidosCount },
+      { id: 'pendiente', label: 'Por vencer', count: s.pendientesCount },
+      { id: 'proximo', label: 'Próximos', count: s.proximosCount },
+      { id: 'completado', label: 'Pagados', count: s.completadosCount },
+    ];
+    return tabs.filter((t) => t.id !== 'proximo' || t.count > 0);
   });
 
   constructor(private parentService: ParentService, private downloads: FileDownloadService) {}
@@ -126,19 +132,6 @@ export class PagosComponent implements OnInit {
     });
   }
 
-  setFilterStatus(status: 'todos' | PaymentStatusVm) {
-    this.filterStatus.set(this.filterStatus() === status && status !== 'todos' ? 'todos' : status);
-  }
-
-  setFilterCategory(category: string) {
-    this.filterCategory.set(category);
-  }
-
-  onSearchInput(event: Event) {
-    const el = event.target as HTMLInputElement;
-    this.searchQuery.set(el.value);
-  }
-
   downloadReceipt(payment: PaymentRowVm) {
     const childId = this.selectedChildId();
     if (!childId) return;
@@ -156,49 +149,43 @@ export class PagosComponent implements OnInit {
   getChildGrade(c: Child): string {
     const grade = c.grade ?? c.enrollments?.[0]?.section?.grade ?? '';
     const level = c.level ?? c.enrollments?.[0]?.section?.level ?? '';
-    return [grade, level].filter(Boolean).join(' · ');
+    return gradeWithLevel(grade, level);
   }
 
   childPhoto(c: Child): string | null {
     return c.photo || c.user?.avatarUrl || null;
   }
 
-  dueDay(raw: string | null): string {
-    const d = this.asDate(raw);
-    return d ? String(d.getDate()) : '—';
+  getChildInitial(c: Child): string {
+    return ((c.user?.firstName?.charAt(0) ?? '') + (c.user?.lastName?.charAt(0) ?? '')).toUpperCase() || '?';
   }
 
-  dueMonth(raw: string | null): string {
-    const d = this.asDate(raw);
-    if (!d) return 's/f';
-    return d.toLocaleDateString('es-PE', { month: 'short' }).replace('.', '');
+  /** Qué pasa con este pago y cuándo, en una frase */
+  whenLabel(payment: PaymentRowVm): string {
+    if (payment.status === 'completado') {
+      const paid = this.asDate(payment.paymentDate);
+      return paid ? `Pagado el ${this.longDay(paid)}` : 'Pagado';
+    }
+    const due = this.asDate(payment.dueDate);
+    if (!due) return 'Sin fecha de vencimiento';
+    return `${payment.status === 'vencido' ? 'Venció' : 'Vence'} el ${this.longDay(due)}`;
   }
 
-  dueLabel(raw: string | null): string {
-    const d = this.asDate(raw);
-    if (!d) return 'Sin fecha';
-    return d.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
+  private longDay(d: Date): string {
+    // «septiembre», como lo escribe el servidor en el nombre de la pensión
+    return d.toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' }).replace('setiembre', 'septiembre');
   }
 
   getCategoryLabel(category: string): string {
     const map: Record<string, string> = {
       matricula: 'Matrícula',
       mensualidad: 'Mensualidad',
+      pension: 'Pensión',
       materiales: 'Materiales',
       actividades: 'Actividades',
       otros: 'Otros',
     };
     return map[category] ?? category;
-  }
-
-  paymentStatusLabel(status: PaymentStatusVm): string {
-    const map: Record<PaymentStatusVm, string> = {
-      completado: 'Completado',
-      pendiente: 'Pendiente',
-      proximo: 'Próximo',
-      vencido: 'Vencido',
-    };
-    return map[status];
   }
 
   private dueMs(raw: string | null): number {
@@ -208,7 +195,7 @@ export class PagosComponent implements OnInit {
 
   private asDate(raw: string | Date | null): Date | null {
     if (!raw) return null;
-    const d = raw instanceof Date ? raw : new Date(raw);
+    const d = raw instanceof Date ? raw : new Date(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T00:00:00` : raw);
     return Number.isNaN(d.getTime()) ? null : d;
   }
 
@@ -216,16 +203,17 @@ export class PagosComponent implements OnInit {
     const raw = p as unknown as Record<string, unknown>;
     const status = this.normalizeStatus(String(p.status ?? ''));
     const category = String(p.category ?? 'otros').toLowerCase();
+    // El servidor guarda el nombre del pago en `description` y la fecha en `paidAt`
+    const concept = String(p.concept ?? '').trim();
+    const description = String(p.description ?? '').trim();
     return {
       id: String(p.id),
-      concept: String(p.concept ?? ''),
-      description: String(p.description ?? ''),
+      concept: concept || description || this.getCategoryLabel(category),
+      description: concept ? description : '',
       amount: Number(p.amount) || 0,
       status,
-      category,
-      dueDate: p.dueDate ?? null,
-      paymentDate: (raw['paymentDate'] as string) ?? null,
-      paymentMethod: String(raw['paymentMethod'] ?? '—'),
+      dueDate: p.dueDate?.slice(0, 10) ?? null,
+      paymentDate: (raw['paymentDate'] as string) ?? (raw['paidAt'] as string) ?? null,
       receiptNumber: String(raw['receiptNumber'] ?? raw['receiptUrl'] ?? ''),
     };
   }

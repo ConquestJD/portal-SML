@@ -14,6 +14,7 @@ import {
   formatScheduleSummary,
   CourseScheduleSlot,
 } from '../_utils/course-attendance-window.util';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 type UiStatus = 'presente' | 'tarde' | 'falta' | 'justificada';
 
@@ -90,10 +91,7 @@ export class MarcarAsistenciaComponent implements OnInit, OnDestroy {
   courseHeaderSubtitle = computed(() => {
     const c = this.course();
     if (!c?.course) return '';
-    const g = (c.course.grade ?? '').trim();
-    const l = (c.course.level ?? '').trim();
-    if (g && l) return `${g} · ${l}`;
-    return g || l || '';
+    return gradeWithLevel(c.course.grade, c.course.level);
   });
 
   canInteract = computed(() => this.withinWindow() && this.students().length > 0);
@@ -296,20 +294,6 @@ export class MarcarAsistenciaComponent implements OnInit, OnDestroy {
       }
       return next;
     });
-  }
-
-  getStatusBadgeClass(status: UiStatus): string {
-    if (status === 'presente') return 'badge-success';
-    if (status === 'tarde') return 'badge-warning';
-    if (status === 'justificada') return 'badge-info';
-    return 'badge-error';
-  }
-
-  getStatusLabel(status: UiStatus): string {
-    if (status === 'presente') return 'Presente';
-    if (status === 'tarde') return 'Tarde';
-    if (status === 'justificada') return 'Justificada';
-    return 'Falta';
   }
 
   cancel() {

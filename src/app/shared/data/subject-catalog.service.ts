@@ -93,7 +93,7 @@ export class SubjectCatalogService {
     const name = String(raw.name ?? '').trim();
     const id = String(raw.id ?? '').trim() || this.slug(name);
     const levels = (raw.levels ?? []).filter((l): l is SchoolLevel =>
-      l === 'primaria' || l === 'secundaria'
+      l === 'inicial' || l === 'primaria' || l === 'secundaria'
     );
     const incomingCover = raw.coverKey ?? '';
     const coverKey = isCourseCoverKey(incomingCover)

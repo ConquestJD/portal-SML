@@ -7,6 +7,7 @@ import {
   TeacherCourse,
   TeacherService,
 } from '../../../services/teacher.service';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
 
 type StreamFilter = 'todos' | 'entregas' | 'publicaciones';
 
@@ -96,11 +97,17 @@ export class ActividadProfesorComponent implements OnInit {
     this.load();
   }
 
+  /** Curso y grado; el servidor manda el nivel repetido: "3ro Secundaria · Secundaria". */
+  courseLine(item: TeacherActivityItem): string {
+    const [grade, level] = (item.courseMeta ?? '').split(' · ');
+    return [item.courseName, gradeWithLevel(grade, level)].filter(Boolean).join(' · ');
+  }
+
   courseLabel(c: TeacherCourse): string {
     const name = c.course?.name ?? c.name ?? 'Curso';
     const grade = (c.course?.grade ?? c.grade ?? '').trim();
     const level = (c.course?.level ?? '').trim();
-    const meta = [grade, level].filter(Boolean).join(' · ');
+    const meta = gradeWithLevel(grade, level);
     return meta ? `${name} · ${meta}` : name;
   }
 

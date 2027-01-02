@@ -13,6 +13,9 @@ import {
   isSafeHttpUrl,
   parseMaterialNotes,
 } from '../../../shared/utils/material-notes';
+import { resolveCourseCoverUrl } from '../../../shared/utils/course-cover';
+import { gradeWithLevel } from '../../../shared/utils/grade-label';
+import { ActiveTabInViewDirective } from '../../../shared/directives/active-tab-in-view.directive';
 
 type TabType = 'informacion' | 'materiales' | 'tareas';
 type TaskFilter = 'all' | 'pendiente' | 'entregada' | 'vencida';
@@ -81,7 +84,7 @@ interface MaterialBin {
 @Component({
   selector: 'app-curso-detalle-padre',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, ActiveTabInViewDirective],
   templateUrl: './curso-detalle-padre.component.html',
   styleUrl: './curso-detalle-padre.component.css',
 })
@@ -94,9 +97,6 @@ export class CursoDetallePadreComponent implements OnInit {
   childId = '';
   courseId = '';
   activeTab = signal<TabType>('informacion');
-
-  readonly weekDays = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-  readonly weekDayShort = ['L', 'M', 'X', 'J', 'V', 'S'];
 
   courseVm = signal<ParentCourseDetailVm | null>(null);
   periods = signal<ParentPeriod[]>([]);
@@ -196,9 +196,6 @@ export class CursoDetallePadreComponent implements OnInit {
   );
   overdueTasksCount = computed(
     () => this.tasks().filter((t) => t.status === 'vencida').length,
-  );
-  submittedTasksCount = computed(
-    () => this.tasks().filter((t) => t.status === 'entregada').length,
   );
   filteredTasks = computed((): ParentCourseTaskRow[] => {
     const f = this.taskFilter();
@@ -352,12 +349,6 @@ export class CursoDetallePadreComponent implements OnInit {
     );
   }
 
-  folderKindLabel(kind: FolderContentEntry['kind']): string {
-    if (kind === 'link') return 'Enlace';
-    if (kind === 'text') return 'Texto';
-    return 'Archivo';
-  }
-
   safeLink(url?: string | null): string | null {
     return isSafeHttpUrl(url) ? url! : null;
   }
@@ -428,8 +419,8 @@ export class CursoDetallePadreComponent implements OnInit {
     });
   }
 
-  dayHasClass(c: ParentCourseDetailVm, day: string): boolean {
-    return c.schedule.some((s) => this.normalizeDay(s.day) === day);
+  coverUrl(name: string): string {
+    return resolveCourseCoverUrl({ name });
   }
 
   setTaskFilter(filter: TaskFilter) {
@@ -454,12 +445,6 @@ export class CursoDetallePadreComponent implements OnInit {
     const d = this.asDate(raw);
     if (!d) return 's/f';
     return d.toLocaleDateString('es-PE', { month: 'short' }).replace('.', '');
-  }
-
-  taskDueLabel(raw: string | Date | null): string {
-    const d = this.asDate(raw);
-    if (!d) return 'Sin fecha límite';
-    return d.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
   }
 
   private taskDueMs(raw: string | Date | null): number {
@@ -507,7 +492,7 @@ export class CursoDetallePadreComponent implements OnInit {
       name: (course['name'] as string) ?? '—',
       code: (course['code'] as string) ?? '—',
       description,
-      gradeLine: [grade, level].filter(Boolean).join(' · '),
+      gradeLine: gradeWithLevel(grade, level),
       academicYear: String(academicYearObj['name'] ?? '—'),
       hours,
       average: avg,

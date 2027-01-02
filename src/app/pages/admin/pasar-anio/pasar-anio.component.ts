@@ -1,31 +1,17 @@
-import { Component, HostListener, OnInit, computed, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnInit, computed, effect, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import {
   AcademicYearItem, AdminService, AssignmentItem, EnrollmentItem, isActiveAcademicYear,
 } from '../../../services/admin.service';
-import { GRADE_ORDER, gradeLevel, isLastGrade, nextGrade } from '../../../shared/utils/grade-progression';
+import { GRADE_ORDER, gradeLevel } from '../../../shared/utils/grade-progression';
+import { AdminIconComponent, AdminPageHeadComponent, GradeNamePipe, formatMoney, joinWords, limaToday, matchesWords, plural } from '../_shared';
+import { Fees, feesOf, followingYear } from '../configuracion-admin/configuracion.data';
+import { GRADUATES, LEAVES, Outcome, PENDING, PromotionRow, isGrade, outcomeOf, planByGrade, suggestedDestination } from './pasar-anio.data';
 
-/** Destinos que no son un grado. Vacío: el alumno se queda como está y sigue en la lista. */
-const PENDING = '';
-const GRADUATES = 'EGRESA';
-const LEAVES = 'SE_RETIRA';
-
-export interface PromotionRow {
-  enrollmentId: string;
-  studentId: string;
-  name: string;
-  code: string;
-  grade: string;
-  section: string;
-  /** Con la cuenta suspendida no se matricula: el servidor dejaría la ficha activa y el acceso cerrado. */
-  suspended: boolean;
-  /** Ya tiene matrícula en el año nuevo; solo falta cerrar la anterior. */
-  enrolledIn: string;
-  destination: string;
-}
+/** Con pocos alumnos a la vista no hace falta abrir grado por grado. */
+const FEW = 20;
 
 interface PromotionResult {
   promoted: number;
@@ -42,12 +28,12 @@ class InterruptedError extends Error {}
 @Component({
   selector: 'app-pasar-anio',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AdminIconComponent, AdminPageHeadComponent, GradeNamePipe],
   templateUrl: './pasar-anio.component.html',
   styleUrl: './pasar-anio.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PasarAnioComponent implements OnInit {
-  readonly grades = GRADE_ORDER;
   readonly GRADUATES = GRADUATES;
   readonly LEAVES = LEAVES;
 
@@ -55,6 +41,8 @@ export class PasarAnioComponent implements OnInit {
   error = signal('');
   running = signal(false);
   progress = signal('');
+  /** Parte ya hecha, de 0 a 100. */
+  advance = signal(0);
   result = signal<PromotionResult | null>(null);
 
   fromYear = signal<AcademicYearItem | null>(null);
@@ -68,7 +56,10 @@ export class PasarAnioComponent implements OnInit {
   /** Secciones del año nuevo por grado y nombre. */
   private sections = signal(new Map<string, string>());
 
-  promoting = computed(() => this.rows().filter(r => this.isGrade(r.destination)));
+  /** Lo elegido a mano: si algo falla y la lista se vuelve a cargar, no se pierde. */
+  private readonly chosen = new Map<string, string>();
+
+  promoting = computed(() => this.rows().filter(r => isGrade(r.destination)));
   leaving = computed(() => this.rows().filter(r => r.destination === GRADUATES || r.destination === LEAVES));
   pending = computed(() => this.rows().filter(r => r.destination === PENDING));
 
@@ -77,7 +68,78 @@ export class PasarAnioComponent implements OnInit {
     && (this.pending().length < this.rows().length || (this.removeCourses() && this.oldAssignments().length > 0))
   );
 
-  constructor(private adminService: AdminService) {}
+  // ── Lo que se ve ────────────────────────────────────────────────────────────
+
+  protected readonly plural = plural;
+  protected readonly view = signal<Outcome | ''>('');
+  protected readonly query = signal('');
+  protected readonly views = computed(() => {
+    const count = (outcome: Outcome) => this.rows().filter(r => outcomeOf(r) === outcome).length;
+    return [
+      { id: '' as const, label: 'Todos', count: this.rows().length, alert: false },
+      { id: 'decidir' as const, label: 'Por decidir', count: count('decidir'), alert: true },
+      { id: 'suben' as const, label: 'Suben de grado', count: count('suben'), alert: false },
+      { id: 'repiten' as const, label: 'Repiten', count: count('repiten'), alert: false },
+      { id: 'salen' as const, label: 'Egresan o se retiran', count: count('salen'), alert: false },
+    ];
+  });
+  /** Quien cambia de destino sigue a la vista hasta cambiar de pestaña: se puede corregir ahí mismo. */
+  private readonly touched = signal<ReadonlySet<string>>(new Set());
+  protected readonly shown = computed(() => this.rows().filter(r =>
+    (!this.view() || outcomeOf(r) === this.view() || this.touched().has(r.enrollmentId)) && matchesWords(this.query(), r.name, r.code)));
+  protected readonly plan = computed(() => planByGrade(this.shown()));
+  /** Grados que se abrieron o cerraron a mano. */
+  private readonly toggled = signal<ReadonlySet<string>>(new Set());
+  private readonly allOpen = computed(() => !!this.view() || !!this.query().trim() || this.rows().length <= FEW);
+  protected readonly suspended = computed(() => this.shown().filter(r => r.suspended && r.destination === PENDING).length);
+
+  protected isOpen = (grade: string) => this.allOpen() !== this.toggled().has(grade);
+
+  protected toggle(grade: string) {
+    this.toggled.update(set => {
+      const next = new Set(set);
+      if (!next.delete(grade)) next.add(grade);
+      return next;
+    });
+  }
+
+  protected show(view: Outcome | '') {
+    this.view.set(view);
+    this.touched.set(new Set());
+    this.toggled.set(new Set());
+  }
+
+  protected search(query: string) {
+    this.query.set(query);
+    this.toggled.set(new Set());
+  }
+
+  /** El año que hay que abrir si todavía no hay a cuál pasar. */
+  protected readonly missingYear = computed(() => followingYear(this.toYear(), limaToday()).name);
+
+  // ── Lo que cambia al pasar ──────────────────────────────────────────────────
+
+  /** Pensiones sin pagar del año anterior. `null` si no se pudieron contar. */
+  protected readonly unpaid = signal<Fees | null>(null);
+  protected readonly money = (amount: number) => `S/\u00a0${formatMoney(amount)}`;
+  protected readonly teachers = computed(() => new Set(this.oldAssignments().map(a => a.teacher?.id)).size);
+  /** "118 pasan a 2027, 11 egresan o se retiran y 4 se quedan en 2026." */
+  protected readonly outcome = computed(() => {
+    const [promoting, leaving, pending] = [this.promoting().length, this.leaving().length, this.pending().length];
+    const parts = [
+      promoting && `${promoting} ${promoting === 1 ? 'pasa' : 'pasan'} a ${this.toYear()?.name}`,
+      leaving && `${leaving} ${leaving === 1 ? 'egresa o se retira' : 'egresan o se retiran'}`,
+      pending && `${pending} ${pending === 1 ? 'se queda' : 'se quedan'} en ${this.fromYear()?.name} por ahora`,
+    ].filter(Boolean) as string[];
+    return parts.length ? `${joinWords(parts)}.` : '';
+  });
+
+  private readonly resultTitle = viewChild<ElementRef<HTMLElement>>('resultTitle');
+
+  constructor(private adminService: AdminService) {
+    // El resultado sale arriba y el botón puede estar abajo: el foco va a lo que pasó.
+    effect(() => this.resultTitle()?.nativeElement.focus());
+  }
 
   ngOnInit() { this.load(); }
 
@@ -125,8 +187,16 @@ export class PasarAnioComponent implements OnInit {
             .sort((a, b) => this.gradeRank(a.grade) - this.gradeRank(b.grade) || a.name.localeCompare(b.name, 'es')),
         );
         this.loading.set(false);
+        if (this.rows().length) this.countFees(from);
       },
       error: () => this.failLoading(),
+    });
+  }
+
+  private countFees(from: AcademicYearItem) {
+    this.adminService.getReport('payments', { academicYearId: from.id }).subscribe({
+      next: report => this.unpaid.set(feesOf([report])),
+      error: () => this.unpaid.set(null),
     });
   }
 
@@ -138,32 +208,29 @@ export class PasarAnioComponent implements OnInit {
   private toRow(e: EnrollmentItem, current?: EnrollmentItem): PromotionRow {
     const suspended = !!e.student.status && e.student.status !== 'ACTIVE';
     const grade = e.section?.grade ?? '';
-    const suggested = nextGrade(grade) ?? (isLastGrade(grade) ? GRADUATES : PENDING);
+    const lastName = e.student.user?.lastName?.trim() ?? '';
+    const firstName = e.student.user?.firstName?.trim() ?? '';
+    const chosen = this.chosen.get(e.id);
+    const suggested = chosen !== undefined && !(suspended && isGrade(chosen)) ? chosen : suspended ? PENDING : suggestedDestination(grade);
     return {
       enrollmentId: e.id,
       studentId: e.student.id,
-      name: `${e.student.user?.lastName ?? ''}, ${e.student.user?.firstName ?? ''}`.replace(/^, |, $/g, ''),
+      name: `${lastName}, ${firstName}`.replace(/^, |, $/g, ''),
+      lastName,
+      firstName,
       code: e.student.studentCode,
       grade,
       section: e.section?.name?.trim() || 'A',
       suspended,
-      enrolledIn: current ? `${current.section?.grade} ${current.section?.name}` : '',
-      destination: current ? current.section.grade : suspended ? PENDING : suggested,
+      enrolledIn: current?.section?.grade ?? '',
+      destination: current ? current.section.grade : suggested,
     };
   }
 
   choose(enrollmentId: string, destination: string) {
+    this.chosen.set(enrollmentId, destination);
+    this.touched.update(set => new Set(set).add(enrollmentId));
     this.rows.update(rows => rows.map(r => r.enrollmentId === enrollmentId ? { ...r, destination } : r));
-  }
-
-  /** La sección del año nuevo todavía no existe: se creará al pasar al alumno. */
-  isNewSection(row: PromotionRow): boolean {
-    return !row.enrolledIn && this.isGrade(row.destination)
-      && !this.sections().has(this.sectionKey(row.destination, row.section));
-  }
-
-  isGrade(destination: string): boolean {
-    return destination !== PENDING && destination !== GRADUATES && destination !== LEAVES;
   }
 
   async run() {
@@ -178,19 +245,23 @@ export class PasarAnioComponent implements OnInit {
     };
     this.result.set(null);
     this.error.set('');
+    this.advance.set(0);
     this.running.set(true);
+    const total = chosen.length + courses.length;
 
     // De uno en uno: así cada sección se crea una sola vez y se sabe con quién falló.
     try {
       for (const [i, row] of chosen.entries()) {
+        this.advance.set(Math.round(i / total * 100));
         this.progress.set(`Alumno ${i + 1} de ${chosen.length}: ${row.name}`);
         await this.attempt(row.name, result, async () => {
           await this.moveStudent(row, from, to, result);
-          if (this.isGrade(row.destination)) result.promoted++;
+          if (isGrade(row.destination)) result.promoted++;
           else result.left++;
         });
       }
       for (const [i, a] of courses.entries()) {
+        this.advance.set(Math.round((chosen.length + i) / total * 100));
         this.progress.set(`Curso ${i + 1} de ${courses.length}: ${a.course?.name ?? ''}`);
         await this.attempt(`Curso ${a.course?.name ?? ''}`, result, async () => {
           await firstValueFrom(this.adminService.updateTeacherAssignment(a.id, { isActive: false }));
@@ -216,7 +287,7 @@ export class PasarAnioComponent implements OnInit {
   private async moveStudent(
     row: PromotionRow, from: AcademicYearItem, to: AcademicYearItem, result: PromotionResult,
   ) {
-    if (this.isGrade(row.destination)) {
+    if (isGrade(row.destination)) {
       if (!row.enrolledIn) {
         const sectionId = await this.sectionFor(row.destination, row.section, to.id);
         await firstValueFrom(this.adminService.createEnrollment({

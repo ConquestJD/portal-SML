@@ -1,199 +1,21 @@
-@if (authenticated()) {
-  @if (courseWorkspace()) {
-    <aside class="course-rail" aria-label="Curso abierto">
-      <button
-        type="button"
-        class="course-rail__close"
-        (click)="closeCourse()"
-        aria-label="Cerrar curso"
-        title="Cerrar curso"
-      >
-        <i class="fas fa-times" aria-hidden="true"></i>
-      </button>
-      <img src="/only-logo.png" alt="" class="course-rail__crest" />
-    </aside>
-  } @else {
-  <!-- Mobile Top Bar -->
-  @if (isMobile()) {
-  <header class="mobile-top-bar">
-    <button 
-      class="mobile-menu-button" 
-      (click)="toggleSidebar()"
-      [attr.aria-expanded]="isDrawerOpen()"
-      aria-label="Abrir menú"
-      type="button">
-      <i class="fas fa-bars"></i>
-    </button>
-    
-    <a [routerLink]="dashboardRoute()" class="mobile-logo">
-      <img src="/only-logo.png" alt="Santa María Laura" class="mobile-logo-image">
-        <span class="mobile-logo-text">Santa María Laura</span>
-    </a>
-    
-    <div class="mobile-actions">
-      <button 
-        class="mobile-notifications" 
-        aria-label="Notificaciones"
-        type="button">
-        <i class="fas fa-bell"></i>
-        @if (mobileNotificationsTotal() > 0) {
-          <span class="notification-badge">{{ navBadges.formatCount(mobileNotificationsTotal()) }}</span>
-        }
-      </button>
-      
-      <button 
-        class="mobile-user-trigger"
-        (click)="toggleUserDropdown()"
-        [attr.aria-expanded]="isUserDropdownOpen()"
-        aria-label="Menú de usuario"
-        type="button">
-        @if (userPhoto()) {
-          <img [src]="userPhoto()" [alt]="userName()" class="mobile-avatar">
-        } @else {
-          <div class="mobile-avatar-placeholder">
-            {{ getInitials(userName()) }}
-          </div>
-        }
-      </button>
-    </div>
-  </header>
-  }
-
-  <!-- Drawer Overlay (Mobile) -->
-  @if (isMobile() && isDrawerOpen()) {
-    <div 
-      class="drawer-overlay" 
-      (click)="closeDrawer()"
-      [attr.aria-hidden]="!isDrawerOpen()">
-    </div>
-  }
-
-  <!-- Sidebar -->
-  <aside 
-    class="sidebar"
-    [class.collapsed]="!isMobile() && isCollapsed()"
-    [class.drawer-open]="isMobile() && isDrawerOpen()"
-    [attr.aria-hidden]="isMobile() && !isDrawerOpen()">
-    
-    <!-- Sidebar Header -->
-    <div class="sidebar-header">
-      <a [routerLink]="dashboardRoute()" class="logo-link" (click)="closeDrawer()">
-        <img src="/only-logo.png" alt="Santa María Laura" class="logo-image">
-        <span class="logo-brand">
-          <span class="logo-kicker">Colegio</span>
-          <span class="logo-text">
-            <span>Santa María</span>
-            <span>Laura</span>
-          </span>
-        </span>
-      </a>
-      
-      @if (!isMobile()) {
-        <button 
-          class="sidebar-toggle" 
-          (click)="toggleSidebar()"
-          [attr.aria-label]="isCollapsed() ? 'Expandir menú' : 'Colapsar menú'"
-          [attr.aria-expanded]="!isCollapsed()"
-          type="button">
-          <i [class]="isCollapsed() ? 'fas fa-chevron-right' : 'fas fa-chevron-left'"></i>
-        </button>
-      } @else {
-        <button 
-          class="sidebar-close" 
-          (click)="closeDrawer()"
-          aria-label="Cerrar menú"
-          type="button">
-          <i class="fas fa-times"></i>
-        </button>
-      }
-    </div>
-
-    <!-- User Section -->
-    <div class="user-section">
-      @if (userPhoto()) {
-        <img [src]="userPhoto()" [alt]="userName()" class="user-avatar">
-      } @else {
-        <div class="user-avatar-placeholder">
-          {{ getInitials(userName()) }}
-        </div>
-      }
-      
-      <div class="user-info" [class.hidden]="isCollapsed() && !isMobile()">
-        <span class="user-name">{{ userName() }}</span>
-        <span class="user-role-chip" [attr.data-role]="userRole()">
-          {{ roleLabel() }}
-        </span>
-      </div>
-    </div>
-
-    <!-- Navigation -->
-    <nav class="sidebar-nav" role="navigation" aria-label="Navegación principal">
-      @for (group of navigationGroups(); track group.label) {
-        <div class="nav-group" [class.hidden]="isCollapsed() && !isMobile()">
-          <h3 class="nav-group-label">{{ group.label }}</h3>
-        </div>
-        
-        @for (item of group.items; track item.path) {
-          <a 
-            [routerLink]="item.path" 
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{exact: item.exact !== false}"
-            class="nav-link"
-            (click)="closeDrawer()"
-            [attr.aria-current]="false">
-            <i [class]="item.icon + ' nav-icon'"></i>
-            <span class="nav-text">{{ item.label }}</span>
-            @let navCount = navBadges.badgeForPath(item.path);
-            @if (navCount > 0) {
-              <span class="nav-badge" [attr.aria-label]="navCount + ' pendientes'">{{ navBadges.formatCount(navCount) }}</span>
-            }
-            @if (isCollapsed() && !isMobile()) {
-              <span class="nav-tooltip">{{ item.label }}</span>
-            }
-          </a>
-        }
-      }
-    </nav>
-
-    <!-- Sidebar Footer -->
-    <div class="sidebar-footer">
-      <button 
-        class="logout-button"
-        (click)="logout()"
-        type="button"
-        aria-label="Cerrar sesión">
-        <i class="fas fa-sign-out-alt"></i>
-        <span [class.hidden]="isCollapsed() && !isMobile()">Cerrar sesión</span>
-      </button>
-      
-      @if (!isCollapsed() || isMobile()) {
-        <div class="sidebar-version">
-          <span class="version-text">v1.0.0</span>
-        </div>
-      }
-    </div>
+@if (!authenticated()) {
+  <!-- Solo se ve un instante, mientras se vuelve al ingreso -->
+  <aside class="signed-out">
+    <a routerLink="/login">Iniciar sesión</a>
   </aside>
-  }
 } @else {
-  <!-- No autenticado: mostrar solo logo -->
-  <aside class="sidebar sidebar-unauthenticated">
-    <div class="sidebar-header">
-      <a routerLink="/login" class="logo-link">
-        <img src="/only-logo.png" alt="Santa María Laura" class="logo-image">
-        <span class="logo-brand">
-          <span class="logo-kicker">Colegio</span>
-          <span class="logo-text">
-            <span>Santa María</span>
-            <span>Laura</span>
-          </span>
-        </span>
-      </a>
-    </div>
-    <div class="sidebar-content-unauthenticated">
-      <a routerLink="/login" class="login-prompt">
-        <i class="fas fa-sign-in-alt"></i>
-        <span>Iniciar sesión</span>
-      </a>
-    </div>
-  </aside>
+  <app-sidebar
+    [groups]="navigationGroups()"
+    [accountItems]="accountItems()"
+    [homeRoute]="dashboardRoute()"
+    [userName]="userName()"
+    [roleLabel]="roleLabel()"
+    [initials]="getInitials(userName())"
+    [photo]="userPhoto()"
+    [mobile]="isMobile()"
+    [open]="isMobile() && isDrawerOpen()"
+    (toggled)="toggleDrawer()"
+    (closed)="closeDrawer()"
+    (signedOut)="logout()"
+  />
 }

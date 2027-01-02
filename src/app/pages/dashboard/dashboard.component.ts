@@ -7,6 +7,8 @@ import { DashboardService, StudentDashboard } from '../../services/dashboard.ser
 import { AuthService } from '../../services/auth.service';
 import { StudentService, StudentCourse, StudentTask, StudentGrade } from '../../services/student.service';
 import { AnnouncementService, Announcement } from '../../services/announcement.service';
+import { resolveCourseCoverUrl } from '../../shared/utils/course-cover';
+import { gradeWithLevel } from '../../shared/utils/grade-label';
 
 export interface DashboardHeroBanner {
   type: 'urgent' | 'warning' | 'info';
@@ -28,7 +30,7 @@ export interface UpcomingEvalItem {
   standalone: true,
   imports: [CommonModule, RouterLink],
   templateUrl: './dashboard.component.html',
-  styleUrl: './dashboard.component.scss'
+  styleUrl: './dashboard.component.css'
 })
 export class DashboardComponent implements OnInit {
   loading = signal(true);
@@ -58,16 +60,8 @@ export class DashboardComponent implements OnInit {
   hasAttention = computed(() =>
     !!this.heroBanner() ||
     this.newCommunications() > 0 ||
-    this.alerts().length > 0 ||
-    (!this.heroBanner() && this.pendingTasks() > 0)
+    this.alerts().length > 0
   );
-
-  shortcuts = [
-    { label: 'Mis Cursos', link: '/cursos' },
-    { label: 'Actividad', link: '/actividad' },
-    { label: 'Comunicados', link: '/comunicados' },
-    { label: 'Perfil', link: '/perfil' },
-  ];
 
   constructor(
     private dashboardService: DashboardService,
@@ -116,7 +110,7 @@ export class DashboardComponent implements OnInit {
       const gl = dashboard.student.gradeLabel?.trim();
       const g = (dashboard.student.grade ?? '').trim();
       const lv = (dashboard.student.level ?? '').trim();
-      this.grade.set((gl || [g, lv].filter(Boolean).join(' · ')).trim());
+      this.grade.set(gradeWithLevel(g, lv) || gl || '');
       this.section.set(dashboard.student.section ?? '');
       this.studentCode.set(dashboard.student.studentCode);
       this.currentPeriod.set(dashboard.student.academicYear ?? '');
@@ -155,9 +149,10 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  get attendancePercentage(): number {
+  /** Sin sesiones registradas no hay porcentaje que mostrar. */
+  get attendancePercentage(): number | null {
     const total = this.presentCount() + this.absentCount() + this.lateCount();
-    if (!total) return 0;
+    if (!total) return null;
     return Math.round((this.presentCount() / total) * 100);
   }
 
@@ -168,9 +163,12 @@ export class DashboardComponent implements OnInit {
     return 'Buenas noches';
   }
 
-  courseInitial(c: StudentCourse): string {
-    const name = (c.name ?? c.course?.name ?? '').trim();
-    return name ? name.charAt(0).toUpperCase() : '·';
+  courseName(c: StudentCourse): string {
+    return (c.name ?? c.course?.name ?? '').trim() || 'Curso';
+  }
+
+  coverUrl(c: StudentCourse): string {
+    return resolveCourseCoverUrl({ name: this.courseName(c), imageUrl: c.course?.imageUrl });
   }
 
   formatDate(iso: string): string {

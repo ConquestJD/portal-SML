@@ -4,6 +4,7 @@ import { StudentService, StudentProfile } from '../../services/student.service';
 import { AuthService } from '../../services/auth.service';
 import { filesFromClipboard } from '../profesor/_utils/clipboard-files';
 import { pickLocalFiles } from '../profesor/_utils/pick-local-files';
+import { gradeWithLevel } from '../../shared/utils/grade-label';
 
 @Component({
   selector: 'app-perfil',
@@ -43,7 +44,7 @@ export class PerfilComponent implements OnInit {
     const enrollment = this.firstEnrollment(p);
     const grade = (p?.grade ?? enrollment.grade).trim();
     const level = (p?.level ?? enrollment.level).trim();
-    return [grade, level].filter(Boolean).join(' · ');
+    return gradeWithLevel(grade, level);
   });
 
   academicYear = computed(() => this.firstEnrollment(this.profile()).academicYear);
@@ -129,7 +130,8 @@ export class PerfilComponent implements OnInit {
 
   formatDate(raw?: string): string {
     if (!raw) return '—';
-    const d = new Date(raw);
+    // Es un día del calendario, no una hora: se lee tal cual para que no salga el día anterior
+    const d = new Date(`${raw.slice(0, 10)}T00:00:00`);
     return Number.isNaN(d.getTime())
       ? raw
       : d.toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' });

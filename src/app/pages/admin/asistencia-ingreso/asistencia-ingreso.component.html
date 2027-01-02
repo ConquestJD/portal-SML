@@ -1,4 +1,4 @@
-<div class="kiosk" [attr.data-flash]="flash()" [class.kiosk--log]="logOpen()">
+<div class="kiosk" [attr.data-flash]="flash()">
   <input
     #scanInput
     class="kiosk__trap"
@@ -12,117 +12,82 @@
   />
 
   <header class="kiosk__bar">
-    <div class="kiosk__bar-left">
-      <button type="button" class="kiosk__log-btn" (click)="toggleLog()">
-        {{ logOpen() ? 'Ocultar ingresos' : 'Ingresos' }}
-      </button>
-      <p class="kiosk__clock">{{ clock() }}</p>
-    </div>
-    <button type="button" class="kiosk__close" (click)="close()">Cerrar</button>
+    <img src="/images/login/escudo-sml-400.webp" alt="" width="400" height="487" />
+    <p class="kiosk__school"><span>Colegio</span> Santa María Laura</p>
+    <p class="kiosk__clock">{{ clock() }}</p>
+    <button type="button" class="kiosk__button" aria-controls="ultimos-ingresos" [attr.aria-expanded]="logOpen()" (click)="toggleLog()"><admin-icon name="clock" />Últimos ingresos</button>
+    <button type="button" class="kiosk__button" (click)="close()"><admin-icon name="close" />Cerrar</button>
   </header>
-
-  <aside class="log" [class.is-open]="logOpen()" aria-label="Últimos ingresos">
-    <header class="log__head">
-      <h2>Últimos ingresos</h2>
-      <p>{{ recent().length }} hoy</p>
-    </header>
-    @if (recent().length === 0) {
-      <p class="log__empty">Todavía no hay ingresos.</p>
-    } @else {
-      <ul class="log__list">
-        @for (row of recent(); track row.id) {
-          <li class="log__row">
-            <div class="log__photo">
-              @if (row.student.photoUrl) {
-                <img [src]="row.student.photoUrl" alt="" />
-              }
-            </div>
-            <div class="log__text">
-              <p class="log__name">{{ row.student.fullName }}</p>
-              <p class="log__meta">
-                {{ formatTime(row.scannedAt) }}
-                · {{ row.student.studentCode }}
-                @if (gradeLine(row.student.grade, row.student.level); as grade) {
-                  · {{ grade }}
-                }
-              </p>
-            </div>
-            <span class="log__tag" [attr.data-kind]="row.status === 'LATE' ? 'late' : 'ok'">
-              {{ rowStatus(row.status) }}
-            </span>
-          </li>
-        }
-      </ul>
-    }
-  </aside>
 
   <main class="kiosk__stage" aria-live="polite">
     @if (!readerReady()) {
       <div class="idle">
-        <img src="/only-logo.png" alt="" class="idle__crest" />
-        <p class="idle__prompt">Conecte el lector ZKTeco ZKB209</p>
-        <p class="idle__hint">
+        <h1>Conecta el lector</h1>
+        <p>
           @if (readerSupported()) {
-            Enchufa el USB y pulsa detectar. Sin el lector no se registra ningún ingreso.
+            Enchufa el ZKTeco ZKB209 al USB y pulsa «Detectar lector». Sin él no se registra ningún ingreso.
           } @else {
-            Esta pantalla necesita Chrome para reconocer el lector USB.
+            Abre esta pantalla en Chrome: este navegador no reconoce el lector USB.
           }
         </p>
         @if (readerSupported()) {
-          <button type="button" class="idle__btn" (click)="pairReader()" [disabled]="pairing()">
+          <button type="button" class="sml-button sml-button--compact" (click)="pairReader()" [disabled]="pairing()">
             {{ pairing() ? 'Buscando…' : 'Detectar lector' }}
           </button>
         }
-        @if (pairError()) {
-          <p class="idle__error" role="alert">{{ pairError() }}</p>
-        }
+        @if (pairError()) { <p class="idle__error" role="alert"><admin-icon name="alert" />{{ pairError() }}</p> }
       </div>
     } @else if (last(); as hit) {
-      <article class="card">
-        <div class="card__photo">
-          @if (hit.student.photoUrl) {
-            <img [src]="hit.student.photoUrl" [alt]="hit.student.fullName" />
-          } @else {
-            <div class="card__photo-empty" aria-hidden="true"></div>
-          }
-        </div>
-        <div class="card__data">
-          <p class="card__status" [attr.data-kind]="flash()">{{ statusLabel(hit) }}</p>
-          <h1 class="card__name">{{ hit.student.fullName }}</h1>
-          @if (gradeLine(hit.student.grade, hit.student.level); as grade) {
-            <p class="card__grade">{{ grade }}</p>
-          }
-          <dl class="card__facts">
-            <div>
-              <dt>Código</dt>
-              <dd>{{ hit.student.studentCode }}</dd>
-            </div>
-            <div>
-              <dt>Hora</dt>
-              <dd>{{ formatTime(hit.scannedAt) }}</dd>
-            </div>
-          </dl>
+      <article class="pass">
+        <admin-avatar class="pass__photo" [initials]="initialsOf(hit)" [photo]="hit.student.photoUrl" />
+        <div>
+          <p class="pass__status"><admin-icon [name]="flash() === 'late' ? 'clock' : 'check'" />{{ statusLabel(hit) }}</p>
+          <h1>{{ hit.student.fullName }}</h1>
+          <p class="pass__facts">
+            @if (gradeLine(hit.student.grade, hit.student.level); as grade) { <span>{{ grade }}</span> }
+            <span>{{ hit.duplicate ? 'Ingresó a las' : 'Ingreso' }} <b>{{ formatTime(hit.scannedAt) }}</b></span>
+          </p>
         </div>
       </article>
+    } @else if (error()) {
+      <div class="idle">
+        <admin-icon class="idle__sign" name="alert" />
+        <p class="idle__wrong" role="alert">{{ error() }}</p>
+      </div>
     } @else {
       <div class="idle">
-        <img src="/only-logo.png" alt="" class="idle__crest" />
-        <p class="idle__prompt">Acerque el carnet al lector</p>
-        @if (readerInfo(); as reader) {
-          <p class="idle__hint">{{ reader.label }} listo</p>
-        }
-        @if (error()) {
-          <p class="idle__error" role="alert">{{ error() }}</p>
-        }
+        <h1>Acerca tu carnet al lector</h1>
+        @if (day(); as today) { <p>Desde las {{ today.lateCutoff }} el ingreso es tardanza.</p> }
       </div>
     }
   </main>
 
   @if (day(); as today) {
     <footer class="kiosk__foot">
-      <span>{{ today.total }} ingresos</span>
-      <span>{{ today.present }} a tiempo</span>
-      <span>{{ today.late }} tardanzas</span>
+      <p><b>{{ today.total }}</b> {{ today.total === 1 ? 'ingreso hoy' : 'ingresos hoy' }}</p>
+      <p><b>{{ today.present }}</b> a tiempo</p>
+      <p><b>{{ today.late }}</b> con tardanza</p>
+      @if (today.absent !== undefined) { <p><b>{{ today.absent }}</b> por ingresar</p> }
     </footer>
   }
+
+  <aside id="ultimos-ingresos" class="log" [class.is-open]="logOpen()" aria-label="Últimos ingresos">
+    <header>
+      <h2>Últimos ingresos</h2>
+      <button type="button" aria-label="Ocultar últimos ingresos" (click)="toggleLog()"><admin-icon name="close" /></button>
+    </header>
+    @if (recent().length === 0) {
+      <p class="log__empty">Todavía no hay ingresos hoy.</p>
+    } @else {
+      <ul>
+        @for (row of recent(); track row.id) {
+          <li>
+            <admin-avatar [initials]="initialsOf(row)" [photo]="row.student.photoUrl" />
+            <p>{{ row.student.fullName }}<small>{{ gradeLine(row.student.grade, row.student.level) }}</small></p>
+            <p class="log__time" [class.is-late]="row.status === 'LATE'">{{ formatTime(row.scannedAt) }}<small>{{ rowStatus(row.status) }}</small></p>
+          </li>
+        }
+      </ul>
+    }
+  </aside>
 </div>

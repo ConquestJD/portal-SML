@@ -32,12 +32,51 @@
   font-size: 1.45rem;
 }
 
+/* Retrato circular de la cabecera; el tamaño lo da `--avatar` */
 .photo-picker--plate {
-  width: 10.5rem;
-  height: 13.25rem;
-  border: 1px solid rgba(255 255 255 / .28);
-  background: #001528;
-  font-size: 2.6rem;
+  width: var(--avatar, 10rem);
+  height: var(--avatar, 10rem);
+  overflow: visible;
+  border-radius: 50%;
+  background: var(--sml-face);
+  color: var(--sml-blue);
+  font: 600 calc(var(--avatar, 10rem) * 0.35) / 1 var(--sml-font);
+}
+
+.photo-picker.photo-picker--plate img {
+  border-radius: 50%;
+}
+
+.photo-picker.photo-picker--plate em {
+  inset: auto auto -0.5rem 50%;
+  padding: 0.4375rem 0.875rem;
+  transform: translateX(-50%);
+  border-radius: var(--sml-radius);
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--sml-blue);
+  color: var(--sml-blue);
+  font: 600 0.9375rem/1.2 var(--sml-font);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.photo-picker.photo-picker--plate:hover em {
+  background: var(--sml-blue);
+  color: #fff;
+}
+
+/* En el celular el retrato es pequeño: su botón no debe salirse de él */
+@media (max-width: 767px) {
+  .photo-picker--plate {
+    width: 5.5rem;
+    height: 5.5rem;
+  }
+
+  .photo-picker.photo-picker--plate em {
+    padding-inline: 0.5rem;
+    font-size: 0.875rem;
+  }
 }
 
 .photo-picker:focus-visible {
@@ -45,9 +84,14 @@
   outline-offset: 3px;
 }
 
-.photo-picker--hero:focus-visible,
-.photo-picker--plate:focus-visible {
+.photo-picker--hero:focus-visible {
   outline-color: #fff;
+}
+
+.photo-picker--plate:focus-visible,
+.photo-picker--plate.is-over {
+  outline: 3px solid var(--sml-blue);
+  outline-offset: 3px;
 }
 
 .photo-picker:disabled {
@@ -82,12 +126,4 @@
   letter-spacing: .06em;
   text-transform: uppercase;
   text-align: center;
-}
-
-@media (max-width: 560px) {
-  .photo-picker--plate {
-    width: 7.75rem;
-    height: 9.75rem;
-    font-size: 2.1rem;
-  }
 }

@@ -1,42 +1,37 @@
-import { Component, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Location } from '@angular/common';
+import { Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink, ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, map, of, switchMap } from 'rxjs';
 import { AdminService, Created, StudentItem } from '../../../services/admin.service';
 import { AuthService } from '../../../services/auth.service';
+import { gradeLevel } from '../../../shared/utils/grade-progression';
 import {
-  USER_FORM_STRATEGIES, UserFormStrategy, UserFormData, emptyFormData, FieldKey, usernameFromDni,
-  studentAccessCodeExample, levelForApi,
+  AccessInfo, AdminRecordCardComponent, IconName, PEOPLE_SHARED, RoleKind, ageOn, goBackTo, initials, leaveNotice, longDate,
+  plural, serverMessage,
+} from '../_shared';
+import { Field, FieldKey, formAreas } from './user-form.fields';
+import {
+  USER_FORM_STRATEGIES, UserFormData, UserFormStrategy, emptyFormData, levelForApi, usernameFromDni,
 } from './user-form.strategies';
-import { RoleKind } from '../_shared/models/role.model';
-import { AdminBreadcrumbComponent } from '../_shared/components/breadcrumb/admin-breadcrumb.component';
-import { AccessInfo, AdminAccessDialogComponent } from '../_shared/components/access-dialog/admin-access-dialog.component';
-import { HERO } from '../../../shared/utils/hero-image';
+
+/** DNI peruano: 8 dígitos. Un carné de extranjería tiene más. */
+const MIN_DNI_DIGITS = 8;
 
 @Component({
   selector: 'app-crear-usuario',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, AdminBreadcrumbComponent, AdminAccessDialogComponent],
+  imports: [FormsModule, AdminRecordCardComponent, ...PEOPLE_SHARED],
   templateUrl: './crear-usuario.component.html',
   styleUrl: './crear-usuario.component.css',
 })
 export class CrearUsuarioComponent implements OnInit {
-  readonly MIN_PASSWORD_LENGTH = 8;
-  /** DNI peruano; el nombre de usuario de acceso son solo estos dígitos. */
-  readonly MIN_DNI_DIGITS = 8;
-
-  readonly GRADES: Record<string, string[]> = {
-    primaria:   ['1ro Primaria', '2do Primaria', '3ro Primaria', '4to Primaria', '5to Primaria', '6to Primaria'],
-    secundaria: ['1ro Secundaria', '2do Secundaria', '3ro Secundaria', '4to Secundaria', '5to Secundaria'],
-  };
-
-  readonly DEPARTMENTS = [
-    'Matemática', 'Lengua y Literatura', 'Ciencias', 'Historia', 'Inglés',
-    'Educación Física', 'Arte', 'Música',
-  ];
-
-  readonly RELATIONSHIPS = ['Padre', 'Madre', 'Tutor', 'Abuelo', 'Abuela', 'Tío', 'Tía', 'Apoderado'];
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly adminService = inject(AdminService);
+  private readonly auth = inject(AuthService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   isEditMode = signal(false);
   userId = signal('');
@@ -47,6 +42,7 @@ export class CrearUsuarioComponent implements OnInit {
   /** La API guarda el grado en la ficha, pero no mueve la matrícula del año vigente. */
   gradeLocked = signal(false);
   isLoading = signal(false);
+  /** Fallo del servidor. Lo que falta por llenar se dice junto a cada campo. */
   error = signal('');
   success = signal('');
   /** Datos de acceso recién generados, mientras el administrador los copia. */
@@ -56,134 +52,95 @@ export class CrearUsuarioComponent implements OnInit {
   roleKind = signal<RoleKind>('admin');
   strategy = computed<UserFormStrategy>(() => USER_FORM_STRATEGIES[this.roleKind()]);
 
-  /** Clase CSS por rol (look unificado SML; se conserva para trazabilidad). */
-  containerRoleClass = computed(() => `crear-usuario-container--${this.roleKind()}`);
-
   formData = signal<UserFormData>(emptyFormData());
 
-  availableGrades = computed(() => this.GRADES[this.formData().level] ?? []);
+  readonly fullName = computed(() => `${this.formData().firstName} ${this.formData().lastName}`.trim());
+  /** Nombre guardado: el título no cambia mientras se escribe. */
+  readonly savedName = computed(() => {
+    const saved = this.original();
+    return saved ? `${saved.firstName} ${saved.lastName}`.trim() : '';
+  });
+  readonly pageTitle = computed(() => `${this.isEditMode() ? 'Editar' : 'Nuevo'} ${this.strategy().singular.toLowerCase()}`);
+  readonly areas = computed(() => formAreas(this.roleKind(), {
+    edit: this.isEditMode(), gradeLocked: this.gradeLocked(), own: this.isOwnAccount(),
+    grade: this.original()?.grade ?? '', username: this.original()?.username ?? '',
+  }));
 
-  pageTitle = computed(() =>
-    this.isEditMode() ? `Editar ${this.strategy().singular}` : `Nuevo ${this.strategy().singular}`
-  );
-  /** En alta no mostramos subtítulo; en edición un línea corta. */
-  pageSubtitle = computed(() =>
-    this.isEditMode() ? 'Actualiza solo lo necesario' : ''
-  );
+  // ── Tarjeta de la persona, que se llena mientras se escribe ─────────────────
 
-  breadcrumbItems = computed(() => [
-    { label: this.strategy().listLabel, link: this.strategy().listPath },
-    { label: this.pageTitle() },
-  ]);
-
-  credentialsRequired = computed(() =>
-    this.strategy().requiresCredentials(this.formData(), this.isEditMode())
-  );
-
-  showAccessSection = computed(() =>
-    this.isEditMode() || this.credentialsRequired() || this.roleKind() === 'student'
-  );
-
-  /** Código de acceso que asignará el backend al crear un alumno (s + año + correlativo). */
-  studentCodePreview = computed(() => studentAccessCodeExample());
-
-  isStudentForm = computed(() => this.roleKind() === 'student');
-  isTeacherForm = computed(() => this.roleKind() === 'teacher');
-  isParentForm = computed(() => this.roleKind() === 'parent');
-  isAdminForm = computed(() => this.roleKind() === 'admin');
-
-  heroSrc = computed(() => {
+  protected readonly initials = computed(() => {
+    const { firstName, lastName } = this.formData();
+    return this.fullName() ? initials({ firstName: firstName.trim(), lastName: lastName.trim() }) : '';
+  });
+  protected readonly cardLine = computed(() => {
+    const { grade, relationship } = this.formData();
     switch (this.roleKind()) {
-      case 'teacher': return HERO.teachers;
-      case 'parent': return HERO.parents;
-      case 'admin': return HERO.admin;
-      default: return HERO.students;
+      case 'student': return grade || 'Sin grado elegido';
+      case 'parent': return relationship || 'Padre o apoderado';
+      default: return this.strategy().singular;
     }
   });
-
-  asideFullName = computed(() => {
-    const d = this.formData();
-    return `${d.firstName} ${d.lastName}`.trim();
+  protected readonly details = computed(() => {
+    const { dni, birthDate, phone, email, address, occupation } = this.formData();
+    const born = birthDate ? `${longDate(birthDate)} (${plural(ageOn(birthDate), 'año', 'años')})` : '';
+    const all: { icon: IconName; label: string; value: string }[] = [
+      { icon: 'id', label: 'DNI', value: dni.trim() },
+      { icon: 'cake', label: 'Nacimiento', value: born },
+      { icon: 'phone', label: 'Teléfono', value: phone.trim() },
+      { icon: 'mail', label: 'Correo', value: email.trim() },
+      { icon: 'briefcase', label: 'Ocupación', value: occupation.trim() },
+      { icon: 'pin', label: 'Dirección', value: address.trim() },
+    ];
+    return all.filter(detail => detail.value);
   });
-
-  asideInitials = computed(() => {
-    const name = this.asideFullName();
-    if (!name) return 'SML';
-    const parts = name.split(/\s+/).filter(Boolean);
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+  /** Campos obligatorios que siguen vacíos: "Nombres, Apellidos y DNI". */
+  protected readonly missing = computed(() => {
+    const labels = this.areas().flatMap(area => area.fields)
+      .filter(field => this.problems()[field.key] && !this.formData()[field.key]).map(field => field.label);
+    const last = labels.pop() ?? '';
+    return labels.length ? `${labels.join(', ')} y ${last}` : last;
   });
-
-  showOptional = signal(false);
-
-  optionalFilledCount = computed(() => {
-    const d = this.formData();
-    if (this.roleKind() === 'teacher') {
-      return [d.phone, d.teacherCode, d.bio]
-        .filter(v => !!String(v ?? '').trim()).length;
-    }
-    if (this.roleKind() === 'parent') {
-      return [d.phone, d.relationship, d.occupation]
-        .filter(v => !!String(v ?? '').trim()).length;
-    }
-    if (this.roleKind() === 'admin') {
-      return [d.phone]
-        .filter(v => !!String(v ?? '').trim()).length;
-    }
-    return [d.email, d.phone, d.address, d.birthDate, d.gender]
-      .filter(v => !!String(v ?? '').trim()).length;
-  });
-
-  studentReadyCount = computed(() => {
-    const d = this.formData();
-    let n = 0;
-    if (usernameFromDni(d.dni).length >= this.MIN_DNI_DIGITS) n++;
-    if (d.firstName.trim()) n++;
-    if (d.lastName.trim()) n++;
-    if (d.level) n++;
-    if (d.grade) n++;
-    return n;
-  });
-
-  teacherReadyCount = computed(() => {
-    const d = this.formData();
-    let n = 0;
-    if (usernameFromDni(d.dni).length >= this.MIN_DNI_DIGITS) n++;
-    if (d.firstName.trim()) n++;
-    if (d.lastName.trim()) n++;
-    if (this.emailReady()) n++;
-    return n;
-  });
-
-  credentialReadyCount = computed(() => {
-    const d = this.formData();
-    let n = 0;
-    if (usernameFromDni(d.dni).length >= this.MIN_DNI_DIGITS) n++;
-    if (d.firstName.trim()) n++;
-    if (d.lastName.trim()) n++;
-    if (this.emailReady()) n++;
-    return n;
-  });
-
-  dniReady = computed(() => usernameFromDni(this.formData().dni).length >= this.MIN_DNI_DIGITS);
-
-  emailReady = computed(() => this.isValidEmail(this.formData().email));
 
   canSubmit = computed(() => !this.isLoading() && (!this.isEditMode() || !!this.original()));
 
   /** Nadie puede bloquearse a sí mismo desde su propia ficha. */
   isOwnAccount = computed(() => !!this.linkedUserId() && this.linkedUserId() === this.auth.user()?.id);
 
-  toggleOptional() {
-    this.showOptional.update(v => !v);
+  // ── Lo que falta por llenar ─────────────────────────────────────────────────
+
+  private readonly visited = signal<ReadonlySet<FieldKey>>(new Set());
+  private readonly submitted = signal(false);
+  private readonly problems = computed(() => this.findProblems(this.formData()));
+
+  /** El error de un campo, solo cuando ya se pasó por él o se intentó guardar. */
+  problem(key: FieldKey): string {
+    return this.submitted() || this.visited().has(key) ? this.problems()[key] ?? '' : '';
   }
 
-  constructor(
-    private route: ActivatedRoute,
-    private router: Router,
-    private adminService: AdminService,
-    private auth: AuthService,
-  ) {}
+  leave(key: FieldKey) {
+    // Pasar por un campo vacío no es un error todavía: se dirá al guardar.
+    if (this.formData()[key]) this.visited.update(keys => new Set(keys).add(key));
+  }
+
+  private findProblems(d: UserFormData): Partial<Record<FieldKey, string>> {
+    const problems: Partial<Record<FieldKey, string>> = {};
+    if (!d.firstName.trim()) problems.firstName = 'Escribe los nombres.';
+    if (!d.lastName.trim()) problems.lastName = 'Escribe los apellidos.';
+
+    // Un alumno antiguo puede no tener DNI; solo se revisa si se está cambiando.
+    const asksDni = !this.isEditMode() || (this.isStudentForm() && d.dni !== this.original()?.dni);
+    const digits = usernameFromDni(d.dni).length;
+    if (asksDni && !digits) problems.dni = 'Escribe el DNI.';
+    else if (asksDni && digits < MIN_DNI_DIGITS) problems.dni = `Debe tener al menos ${MIN_DNI_DIGITS} dígitos.`;
+
+    if (this.isStudentForm() && !this.gradeLocked() && (!d.level || !d.grade)) problems.grade = 'Elige el grado.';
+
+    const email = d.email.trim();
+    const emailFixed = this.isEditMode() && (this.isStudentForm() || this.roleKind() === 'admin');
+    if (!emailFixed && !email && !this.isStudentForm()) problems.email = 'Escribe el correo.';
+    else if (!emailFixed && email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) problems.email = 'Debe ser como nombre@correo.com.';
+    return problems;
+  }
 
   ngOnInit() {
     this.route.data.subscribe(data => {
@@ -201,7 +158,6 @@ export class CrearUsuarioComponent implements OnInit {
     this.route.params.subscribe(params => {
       if (params['id']) {
         this.isEditMode.set(true);
-        this.showOptional.set(true);
         this.userId.set(params['id']);
         this.loadUserData(params['id']);
       }
@@ -240,8 +196,6 @@ export class CrearUsuarioComponent implements OnInit {
             birthDate:    (s.birthDate ?? '').slice(0, 10),
             gender:       s.gender ?? '',
             address:      s.address ?? '',
-            bloodType:    s.bloodType ?? '',
-            medicalNotes: s.medicalNotes ?? '',
           };
         }));
       case 'teacher':
@@ -284,92 +238,53 @@ export class CrearUsuarioComponent implements OnInit {
     return (s.enrollments ?? []).some((e) => e.academicYear?.status === 'ACTIVE');
   }
 
-  hasField(key: FieldKey): boolean {
-    return this.strategy().roleFields.includes(key);
+  private isStudentForm(): boolean {
+    return this.roleKind() === 'student';
   }
 
   update<K extends keyof UserFormData>(field: K, value: UserFormData[K]) {
     this.formData.update(d => ({ ...d, [field]: value }));
   }
 
-  updateRaw(field: string, value: unknown) {
-    this.formData.update(d => ({ ...d, [field]: value as never }));
-  }
-
-  onLevelChange(level: string) {
-    this.formData.update(d => ({ ...d, level, grade: '' }));
-  }
-
-  /** Sincroniza DNI ↔ nombre de usuario (solo dígitos) en alta, excepto alumnos, profesores, padres y administradores. */
-  onDniInput(value: string) {
-    this.formData.update(d => ({ ...d, dni: value }));
-    if (!this.isEditMode() && this.roleKind() !== 'student' && this.roleKind() !== 'teacher' && this.roleKind() !== 'parent' && this.roleKind() !== 'admin') {
-      const u = usernameFromDni(value);
-      this.formData.update(d => ({ ...d, username: u }));
-    }
-  }
-
-  dniError(): string {
-    if (!this.hasField('dni') || (this.isEditMode() && !this.isStudentForm())) return '';
-    const digits = usernameFromDni(this.formData().dni);
-    if (!digits) return 'El DNI es obligatorio';
-    if (digits.length < this.MIN_DNI_DIGITS) {
-      return `El DNI debe tener al menos ${this.MIN_DNI_DIGITS} dígitos`;
-    }
-    return '';
-  }
-
-  emailError(): string {
-    if (this.roleKind() === 'student' || (this.isEditMode() && this.roleKind() === 'admin')) return '';
-    const email = this.formData().email.trim();
-    if (!email) return 'El correo es obligatorio';
-    if (!this.isValidEmail(email)) return 'Ingresa un correo válido';
-    return '';
-  }
-
-  private isValidEmail(value: string): boolean {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+  /** Lo que se escribe o elige en un campo. El nivel sale del grado: no se pregunta dos veces. */
+  protected edit({ key }: Field, value: string) {
+    this.formData.update(d => ({
+      ...d, [key]: value, ...(key === 'grade' ? { level: value ? gradeLevel(value).toLowerCase() : '' } : {}),
+    }));
   }
 
   resetPassword() {
-    const id = this.linkedUserId() || this.userId();
+    const id = this.linkedUserId();
     if (!id) return;
+    const name = this.savedName();
+    if (!confirm(`¿Crear una contraseña temporal para ${name}? La actual dejará de funcionar y se cerrarán sus sesiones.`)) return;
+    this.error.set('');
     this.adminService.resetUserPassword(id).subscribe({
       next: (res) => this.access.set({
-        title: 'Contraseña restablecida',
+        title: `Contraseña nueva de ${name}`,
         username: this.loginName(),
         password: res.tempPassword,
       }),
-      error: () => alert('No se pudo resetear la contraseña'),
+      error: () => this.error.set('No se pudo restablecer la contraseña. Vuelve a intentarlo.'),
     });
   }
 
   onSubmit() {
-    this.isLoading.set(true);
+    if (!this.canSubmit()) return;
+    this.submitted.set(true);
     this.error.set('');
     this.success.set('');
     const d = this.formData();
 
-    const problem = this.validate(d);
-    if (problem) {
-      this.error.set(problem);
-      this.isLoading.set(false);
+    const missing = this.areas().flatMap(area => area.fields).find(field => this.problems()[field.key]);
+    if (missing) {
+      this.host.querySelector<HTMLElement>(`#field-${missing.key}`)?.focus();
       return;
     }
 
-    if (this.isEditMode()) {
-      this.doUpdate(d);
-      return;
-    }
-    this.doCreate(d);
-  }
-
-  private validate(d: UserFormData): string {
-    // Un alumno antiguo puede no tener DNI; solo se revisa si se está cambiando.
-    if (d.dni !== this.original()?.dni && this.dniError()) return this.dniError();
-    if (!d.firstName.trim() || !d.lastName.trim()) return 'Nombre y apellido son obligatorios';
-    if (this.isStudentForm() && !this.gradeLocked() && (!d.level || !d.grade)) return 'Nivel y grado son obligatorios';
-    return this.emailError();
+    this.isLoading.set(true);
+    if (this.isEditMode()) this.doUpdate(d);
+    else this.doCreate(d);
   }
 
   private doCreate(d: UserFormData) {
@@ -377,17 +292,17 @@ export class CrearUsuarioComponent implements OnInit {
     const dto = strategy.buildCreateDto(d);
     strategy.create(this.adminService, dto).subscribe({
       next: (created) => {
-        this.success.set(strategy.successMessage);
+        this.success.set(`Se registró a ${this.fullName()}`);
         this.isLoading.set(false);
         this.access.set({
-          title: strategy.successMessage,
+          title: this.success(),
           username: this.createdStudentCode(created) || this.loginName(),
           // Un backend anterior a la contraseña temporal no la devuelve y deja el DNI como inicial.
           password: created.tempPassword ?? usernameFromDni(d.dni),
         });
       },
       error: (err) => {
-        this.error.set(this.parseError(err) ?? `Error al crear ${strategy.singular.toLowerCase()}`);
+        this.error.set(this.parseError(err) ?? 'No se pudo registrar. Vuelve a intentarlo.');
         this.isLoading.set(false);
       },
     });
@@ -413,7 +328,7 @@ export class CrearUsuarioComponent implements OnInit {
   private doUpdate(d: UserFormData) {
     const statusChanged = d.status !== this.original()?.status;
     if (statusChanged && d.status !== 'ACTIVE'
-      && !confirm(`${this.asideFullName()} no podrá entrar al portal. ¿Guardar de todos modos?`)) {
+      && !confirm(`${this.fullName()} no podrá entrar al portal. ¿Guardar de todos modos?`)) {
       this.isLoading.set(false);
       return;
     }
@@ -430,7 +345,7 @@ export class CrearUsuarioComponent implements OnInit {
         const reason = this.parseError(err);
         this.error.set(dataSaved
           ? `Los datos se guardaron, pero no el estado de la cuenta. ${reason ?? 'Vuelve a intentarlo.'}`
-          : reason ?? `No se pudo actualizar: ${this.strategy().singular.toLowerCase()}`);
+          : reason ?? 'No se pudieron guardar los cambios. Vuelve a intentarlo.');
         this.isLoading.set(false);
       },
     });
@@ -464,16 +379,22 @@ export class CrearUsuarioComponent implements OnInit {
   }
 
   private finishUpdate() {
-    this.success.set('Cambios guardados');
+    this.success.set(`Se guardaron los datos de ${this.fullName()}.`);
     this.isLoading.set(false);
-    this.router.navigate([this.strategy().listPath]);
+    leaveNotice({ text: this.success() });
+    this.goBack();
+  }
+
+  /** A la pantalla de la que se vino: la ficha o la lista. Un administrador no tiene ficha. */
+  protected goBack() {
+    const { listPath } = this.strategy();
+    const paths = this.isEditMode() && this.roleKind() !== 'admin' ? [`${listPath}/${this.userId()}`, listPath] : [listPath];
+    goBackTo(this.router, this.location, ...paths);
   }
 
   private parseError(err: unknown): string | null {
-    const anyErr = err as { error?: { error?: { message?: string | string[] } } };
-    const msg = anyErr?.error?.error?.message;
-    if (msg === 'Email already registered') return 'Ese correo ya lo usa otra cuenta.';
-    if (Array.isArray(msg)) return msg.join(', ');
-    return msg ?? null;
+    const message = serverMessage(err);
+    if (message === 'Email already registered') return 'Ese correo ya lo usa otra cuenta.';
+    return message || null;
   }
 }

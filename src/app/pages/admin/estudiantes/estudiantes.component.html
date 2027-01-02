@@ -1,216 +1,186 @@
-<div class="adm-page">
-
-  <header class="adm-page__hero">
-    <img class="adm-page__hero-photo" src="/images/heroes/students.webp" alt="" decoding="async" />
-    <div class="adm-page__hero-veil"></div>
-    <div class="adm-page__hero-content">
-      <img src="/only-logo.png" alt="" class="adm-page__crest" />
-      <div>
-        <h1 class="adm-page__title">Estudiantes</h1>
-        <p class="adm-page__brand">Santa María Laura</p>
-      </div>
-      <div class="adm-page__hero-actions">
-        <button type="button" class="adm-btn adm-btn--ghost" (click)="importStudents()">Importar</button>
-        <a routerLink="/admin/estudiantes/nuevo" class="adm-btn adm-btn--primary">Nuevo</a>
-      </div>
-    </div>
-  </header>
-
-  <div class="adm-page__body">
-
-    <section class="metrics" aria-label="Resumen">
-      <div class="metric">
-        <span class="metric__n">{{ total() }}</span>
-        <span class="metric__l">Registrados</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ totalEnrolled() }}</span>
-        <span class="metric__l">Matriculados {{ academicYearName() }}</span>
-      </div>
-      <div class="metric">
-        <span class="metric__n">{{ totalOnTime() }}</span>
-        <span class="metric__l">Pensiones al día</span>
-      </div>
-      <div class="metric metric--alert">
-        <span class="metric__n">{{ totalOverdue() }}</span>
-        <span class="metric__l">Con retraso</span>
-      </div>
-    </section>
-
-    @if (error()) {
-      <p class="adm-alert" role="alert">{{ error() }}</p>
-    }
-
-    <div class="toolbar">
-      <label class="search">
-        <span class="visually-hidden">Buscar</span>
-        <input
-          type="search"
-          placeholder="Nombre, código, DNI o email…"
-          [(ngModel)]="searchQuery"
-          name="searchQuery"
-        />
-      </label>
-      <select [(ngModel)]="filterLevel" name="filterLevel" aria-label="Nivel">
-        <option value="">Nivel</option>
-        @for (lvl of availableLevels(); track lvl) {
-          <option [value]="lvl">{{ lvl | levelLabel }}</option>
-        }
-      </select>
-      <select [(ngModel)]="filterGrade" name="filterGrade" aria-label="Grado">
-        <option value="">Grado</option>
-        @for (g of availableGrades(); track g) {
-          <option [value]="g">{{ g }}</option>
-        }
-      </select>
-      <select [(ngModel)]="filterEnrollment" name="filterEnrollment" aria-label="Matrícula">
-        <option value="">Matrícula {{ academicYearName() }}</option>
-        <option value="matriculado">Sí matriculados</option>
-        <option value="sin">No matriculados</option>
-        <option value="retirado">Retiro anticipado</option>
-      </select>
-      <select [(ngModel)]="filterTuition" name="filterTuition" aria-label="Pensiones">
-        <option value="">Pensiones</option>
-        <option value="atrasado">Con retraso</option>
-        <option value="aldia">Al día</option>
-      </select>
-      <select [(ngModel)]="filterStatus" name="filterStatus" aria-label="Cuenta">
-        <option value="">Cuenta</option>
-        <option value="activo">Activos</option>
-        <option value="suspendido">Suspendidos</option>
-      </select>
-      @if (hasActiveFilters()) {
-        <button type="button" class="adm-link" (click)="resetFilters()">Limpiar</button>
+<admin-page-head heading="Estudiantes">
+  @if (!loading() && !failed()) {
+    {{ enrolled() }} matriculados{{ yearName() ? ' en ' + yearName() : '' }}
+  }
+  <a headAction routerLink="/admin/estudiantes/nuevo" class="sml-button sml-button--compact"><admin-icon name="plus" />Registrar estudiante</a>
+  @if (total()) {
+    <div headTabs class="views" role="group" aria-label="Qué estudiantes mostrar">
+      @for (option of views(); track option.id) {
+        <button type="button" [attr.aria-pressed]="view() === option.id" (click)="view.set(option.id)">
+          <span class="views__count" [class.alert]="option.alert && option.count">{{ option.count }}</span>
+          {{ option.label }}
+        </button>
       }
     </div>
+  }
+</admin-page-head>
 
-    @if (hasActiveFilters()) {
-      <p class="roster-count">{{ filteredStudents().length }} de {{ total() }}</p>
-    }
-
-    @if (loading()) {
-      <p class="feed__empty">Cargando directorio…</p>
-    } @else if (filteredStudents().length === 0) {
-      <admin-empty-state message="No se encontraron estudiantes"></admin-empty-state>
-    } @else {
-      <div class="roster" aria-label="Directorio de estudiantes">
-        @for (group of groupedStudents(); track group.grade) {
-          <section class="roster-group">
-            <header class="roster-group__head">
-              <div>
-                @if (group.level) {
-                  <p class="roster-group__kicker">{{ group.level | levelLabel }}</p>
-                }
-                <h2 class="roster-group__title">{{ group.grade }}</h2>
-              </div>
-              <span class="roster-group__n">{{ group.students.length }}</span>
-            </header>
-
-            <div class="roster-table-wrap">
-              <table class="roster-table">
-                <thead>
-                  <tr>
-                    <th>Alumno</th>
-                    <th>Código</th>
-                    <th>DNI</th>
-                    <th>Matrícula {{ academicYearName() }}</th>
-                    <th>Pensiones</th>
-                    <th>Cuenta</th>
-                    <th><span class="visually-hidden">Acciones</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (student of group.students; track student.id) {
-                    <tr>
-                      <td>
-                        <a [routerLink]="['/admin/estudiantes', student.id]" class="roster-person">
-                          <span class="roster-person__mark">{{ getInitials(student) }}</span>
-                          <span class="roster-person__text">
-                            <span class="roster-person__name">{{ student.name || '—' }}</span>
-                            @if (student.email) {
-                              <span class="roster-person__meta">{{ student.email }}</span>
-                            }
-                          </span>
-                        </a>
-                      </td>
-                      <td>
-                        <span class="roster-code">{{ studentCode(student) }}</span>
-                      </td>
-                      <td class="roster-dni">{{ student.dni || '—' }}</td>
-                      <td>
-                        <span class="enroll-badge" [attr.data-kind]="enrollmentKind(student)">
-                          {{ enrollmentLabel(student) }}
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          class="tuition-badge"
-                          [attr.data-kind]="tuitionKind(student)"
-                          [title]="tuitionHint(student)"
-                        >
-                          {{ tuitionLabel(student) }}
-                        </span>
-                      </td>
-                      <td [title]="student.suspendReason || ''">
-                        <admin-status-badge [value]="student.status"></admin-status-badge>
-                      </td>
-                      <td class="roster-actions">
-                        <a [routerLink]="['/admin/estudiantes', student.id]" class="adm-link">Ver</a>
-                        <a
-                          [routerLink]="['/admin/estudiantes', student.id]"
-                          [queryParams]="{ tab: 'pagos' }"
-                          class="adm-link">Pagos</a>
-                        <a [routerLink]="['/admin/estudiantes', student.id, 'editar']" class="adm-link">Editar</a>
-                        <button
-                          type="button"
-                          class="adm-link"
-                          [class.adm-link--danger]="!isSuspended(student)"
-                          [disabled]="busyId() === student.id"
-                          (click)="toggleSuspend(student)">
-                          {{ isSuspended(student) ? 'Reactivar' : 'Suspender' }}
-                        </button>
-                        <button
-                          type="button"
-                          class="adm-link adm-link--danger"
-                          [disabled]="busyId() === student.id"
-                          (click)="deleteStudent(student)">
-                          Eliminar
-                        </button>
-                      </td>
-                    </tr>
+<div class="page">
+  <div class="desk" [class.desk--single]="!picked.row()">
+    <section class="sheet" aria-label="Lista de estudiantes">
+      @if (loading()) {
+        <div class="waiting" role="status"><span class="visually-hidden">Cargando estudiantes</span></div>
+      } @else if (failed()) {
+        <p class="message alert" role="alert">
+          No se pudo cargar la lista de estudiantes.
+          <button type="button" class="sml-link" (click)="load()">Reintentar</button>
+        </p>
+      } @else if (!total()) {
+        <p class="message">Todavía no hay estudiantes registrados.</p>
+      } @else {
+        <div class="tools" role="search">
+          <div class="tools__search">
+            <label for="student-query">Buscar</label>
+            <admin-icon name="search" />
+            <input id="student-query" class="sml-input" type="search" autocomplete="off" name="query"
+                   placeholder="Nombre, código, DNI o correo" [ngModel]="query()" (ngModelChange)="query.set($event)" />
+          </div>
+          <div class="tools__pick">
+            <label for="student-grade">Grado</label>
+            <select id="student-grade" class="sml-input" name="grade" [ngModel]="grade()" (ngModelChange)="grade.set($event)">
+              <option value="">Todos los grados</option>
+              @for (level of levels(); track level.name) {
+                <optgroup [label]="level.name">
+                  <option [value]="level.name">Toda {{ level.name }}</option>
+                  @for (option of level.grades; track option) {
+                    <option [value]="option">{{ option }}</option>
                   }
-                </tbody>
-              </table>
-            </div>
-          </section>
+                </optgroup>
+              }
+            </select>
+          </div>
+          <p class="tools__result" role="status">
+            @if (filtering()) {
+              {{ shown().length }} de {{ plural(total(), 'estudiante', 'estudiantes') }}
+              <button type="button" class="sml-link" (click)="clearFilters()">Quitar filtros</button>
+            }
+          </p>
+        </div>
+
+        @if (!shown().length) {
+          <p class="message">Ningún estudiante coincide con lo que buscas.</p>
+        } @else {
+          <table class="roster roster--faces roster--pick">
+            <caption class="visually-hidden">Estudiantes por grado, en orden de apellido</caption>
+            <thead class="visually-hidden">
+              <tr>
+                <th scope="col">Estudiante</th>
+                <th scope="col">Pensiones</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            @for (group of groups(); track group.grade) {
+              <tbody>
+                <tr class="group">
+                  <th scope="rowgroup" colspan="3">
+                    <span>
+                      {{ group.grade | gradeName }} <small>{{ plural(group.rows.length, 'estudiante', 'estudiantes') }}</small>
+                      @if (group.late) { <small>{{ group.late }} con retraso</small> }
+                    </span>
+                  </th>
+                </tr>
+                @for (row of group.rows; track row.id) {
+                  <tr class="row" [class.row--on]="picked.row()?.id === row.id" (click)="picked.id.set(row.id)" (focusin)="picked.id.set(row.id)">
+                    <th scope="row">
+                      <div class="person">
+                        <admin-avatar [initials]="initials(row.name)" [photo]="row.item.photo" />
+                        <div>
+                          <a [routerLink]="['/admin/estudiantes', row.id]" class="name"><b>{{ row.name.lastName }}</b>{{ row.name.firstName ? ', ' + row.name.firstName : '' }}</a>
+                          <span class="note">{{ row.code }}{{ row.dni ? ', DNI ' + row.dni : '' }}</span>
+                          @if (row.suspended) {
+                            <span class="note alert">Cuenta suspendida{{ row.item.suspendReason ? ': ' + row.item.suspendReason : '' }}</span>
+                          }
+                          @if (row.withdrawn) { <span class="note">Retirado</span> }
+                          @if (!row.enrolled && !row.withdrawn && row.item.grade) { <span class="note">Grado registrado: {{ row.item.grade | gradeName }}</span> }
+                        </div>
+                      </div>
+                    </th>
+                    <td>
+                      @if (row.enrolled) {
+                        <div class="debt">
+                          @if (row.overdue) {
+                            <a class="quiet-link alert" [routerLink]="['/admin/estudiantes', row.id]" [queryParams]="{ tab: 'pagos' }">{{ plural(row.overdue, 'mes', 'meses') }} de retraso</a>
+                          } @else {
+                            <span>Al día</span>
+                          }
+                          <admin-months [overdue]="row.item.tuition?.overdueMonths ?? []" [current]="row.item.tuition?.currentMonth ?? ''" [year]="yearName()" />
+                        </div>
+                      } @else if (!row.withdrawn) {
+                        <a class="quiet-link" routerLink="/admin/matricula">Matricular</a>
+                      }
+                    </td>
+                    <td class="actions">
+                      <admin-row-menu [label]="'Acciones para ' + fullName(row.name)" [disabled]="busyId() === row.id">
+                        <a class="sml-menu-item" [routerLink]="['/admin/estudiantes', row.id, 'editar']">Editar datos</a>
+                        <a class="sml-menu-item" [routerLink]="['/admin/estudiantes', row.id]" [queryParams]="{ tab: 'pagos' }">Ver pagos</a>
+                        @if (row.suspended) {
+                          <button type="button" class="sml-menu-item" (click)="reactivate(row)">Reactivar cuenta</button>
+                        } @else {
+                          <button type="button" class="sml-menu-item" (click)="askSuspend(row)">Suspender cuenta</button>
+                        }
+                        <button type="button" class="sml-menu-item sml-menu-item--danger" (click)="remove(row)">Eliminar</button>
+                      </admin-row-menu>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            }
+          </table>
         }
-      </div>
+      }
+    </section>
+
+    @if (picked.row(); as row) {
+      <aside class="desk__card" aria-label="Estudiante elegido">
+        <admin-record-card [heading]="fullName(row.name)" [initials]="initials(row.name)" [photo]="row.item.photo"
+                           [line]="row.enrolled ? (row.grade | gradeName) : row.withdrawn ? 'Retirado de ' + (row.grade | gradeName) : 'Sin matrícula este año'">
+          <div class="card-actions">
+            <a class="sml-button sml-button--compact" [routerLink]="['/admin/estudiantes', row.id]">Abrir ficha<admin-icon name="open" /></a>
+            <a class="sml-button sml-button--quiet" [routerLink]="['/admin/estudiantes', row.id, 'editar']">Editar</a>
+            <a class="sml-button sml-button--quiet" [routerLink]="['/admin/estudiantes', row.id]" [queryParams]="{ tab: 'pagos' }">Pagos</a>
+          </div>
+          @if (row.enrolled) {
+            <section class="card-block">
+              <h3>Pensiones {{ yearName() }}</h3>
+              <admin-months large [overdue]="row.item.tuition?.overdueMonths ?? []" [current]="row.item.tuition?.currentMonth ?? ''" [year]="yearName()" />
+              @if (row.overdue) {
+                <p class="alert">{{ plural(row.overdue, 'mes', 'meses') }} de retraso{{ row.overdueMonths ? ': ' + row.overdueMonths : '' }}</p>
+              } @else {
+                <p>No debe ningún mes.</p>
+              }
+            </section>
+          }
+          @if (row.born || row.item.phone || row.item.email || row.item.address) {
+            <dl class="details card-block">
+              @if (row.born) { <div><admin-icon name="cake" /><dt>Nacimiento</dt><dd>{{ row.born }}</dd></div> }
+              @if (row.item.phone) { <div><admin-icon name="phone" /><dt>Teléfono</dt><dd><a class="quiet-link" [href]="'tel:' + row.item.phone">{{ row.item.phone }}</a></dd></div> }
+              @if (row.item.email) { <div><admin-icon name="mail" /><dt>Correo</dt><dd><admin-email [value]="row.item.email" /></dd></div> }
+              @if (row.item.address) { <div><admin-icon name="pin" /><dt>Dirección</dt><dd>{{ row.item.address }}</dd></div> }
+            </dl>
+          }
+        </admin-record-card>
+      </aside>
     }
   </div>
 </div>
 
-@if (suspendTarget(); as target) {
-  <div class="modal-overlay" (click)="closeSuspendModal()">
-    <div class="modal-card" (click)="$event.stopPropagation()">
-      <header class="modal-card__head">
-        <h3>Suspender cuenta</h3>
-        <button type="button" class="adm-link" (click)="closeSuspendModal()">Cerrar</button>
-      </header>
-      <p class="modal-card__lead">{{ target.name }}. Indica el motivo; quedará en la ficha del alumno.</p>
-      <label class="modal-card__label">
-        Motivo *
-        <textarea
-          class="stu-like"
-          rows="3"
-          [(ngModel)]="suspendReason"
-          name="suspendReason"
-          placeholder="Ej. retiro temporal, falta de pago, medida disciplinaria…"></textarea>
-      </label>
-      <div class="modal-card__foot">
-        <button type="button" class="adm-btn adm-btn--solid" (click)="confirmSuspend()" [disabled]="busyId() === target.id">
-          Suspender
-        </button>
+@if (suspending(); as row) {
+  <admin-dialog heading="Suspender cuenta" (closed)="suspending.set(null)">
+    <p class="dialog-lead">
+      {{ fullName(row.name) }} no podrá entrar al portal. Su matrícula y sus pensiones no cambian. El motivo quedará en su ficha.
+    </p>
+    <form class="sml-field" (ngSubmit)="suspend()">
+      <label class="sml-field__label" for="suspend-reason">Motivo</label>
+      @if (reasonError()) { <p id="suspend-error" class="sml-field__error" role="alert">{{ reasonError() }}</p> }
+      <div class="sml-field__control">
+        <textarea id="suspend-reason" class="sml-input" rows="3" name="reason" [ngModel]="reason()" (ngModelChange)="reason.set($event)"
+                  [attr.aria-invalid]="!!reasonError()" [attr.aria-describedby]="reasonError() ? 'suspend-error' : null"></textarea>
+        <div class="dialog-actions">
+          <button type="submit" class="sml-button sml-button--compact" [disabled]="busyId() === row.id">Suspender cuenta</button>
+        </div>
       </div>
-    </div>
-  </div>
+    </form>
+  </admin-dialog>
 }
+
+<admin-toast [notice]="notice()" (closed)="notice.set(null)" />

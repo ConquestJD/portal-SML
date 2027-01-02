@@ -1,103 +1,62 @@
-<div class="com-page">
-
-  <header class="com-page__hero">
-    <img class="com-page__hero-photo" src="/images/heroes/announcements.webp" alt="" decoding="async" />
-    <div class="com-page__hero-veil"></div>
-    <div class="com-page__hero-content">
-      <img src="/only-logo.png" alt="" class="com-page__crest" />
-      <div>
-        <h1 class="com-page__title">Comunicados</h1>
-        <p class="com-page__brand">Santa María Laura</p>
-      </div>
-    </div>
-  </header>
-
-  <div class="com-page__body">
-
-    @if (loading()) {
-      <div class="skel-row" aria-busy="true">
-        <div class="skel skel--tile"></div>
-        <div class="skel skel--tile"></div>
-      </div>
-    } @else if (error()) {
-      <div class="com-page__error" role="alert">
-        <p>{{ error() }}</p>
-        <button type="button" class="com-page__retry" (click)="load()">Reintentar</button>
-      </div>
-    } @else {
-
-      <section class="metrics" aria-label="Resumen">
-        <div class="metric">
-          <span class="metric__n">{{ unreadCount() }}</span>
-          <span class="metric__l">No leídos</span>
-        </div>
-        <div class="metric metric--alert">
-          <span class="metric__n">{{ urgentCount() }}</span>
-          <span class="metric__l">Urgentes</span>
-        </div>
-        <div class="metric">
-          <span class="metric__n">{{ announcements().length }}</span>
-          <span class="metric__l">Total</span>
-        </div>
-      </section>
-
-      <section class="feed" aria-label="Listado">
-        <div class="toolbar">
-          <nav class="tabs" aria-label="Filtro de comunicados">
-            <button type="button" class="tabs__btn" [class.active]="filter() === 'all'" (click)="filter.set('all')">Todos</button>
-            <button type="button" class="tabs__btn" [class.active]="filter() === 'unread'" (click)="filter.set('unread')">Sin leer</button>
-            <button type="button" class="tabs__btn" [class.active]="filter() === 'urgent'" (click)="filter.set('urgent')">Urgentes</button>
-          </nav>
-        </div>
-
-        @if (filteredAnnouncements().length === 0) {
-          <p class="feed__empty">
-            @if (announcements().length === 0) {
-              Sin comunicados para mostrar
-            } @else {
-              No hay comunicados en este filtro
-            }
-          </p>
-        } @else {
-          <ul class="clip-list">
-            @for (a of filteredAnnouncements(); track a.id) {
-              <li>
-                <article class="clip" [class.clip--urgent]="isUrgent(a)" [class.clip--unread]="!a.isRead">
-                  <a [routerLink]="detailCommands(a.id)" class="clip__link">
-                    <time class="clip__when" [attr.datetime]="datetimeAttr(a)">
-                      <span class="clip__day">{{ sessionDay(a) }}</span>
-                      <span class="clip__month">{{ sessionMonth(a) }}</span>
-                    </time>
-                    <span class="clip__body">
-                      <span class="clip__kicker">
-                        {{ typeLabel(a.type) }}
-                        @if (isUrgent(a)) { · Urgente }
-                        @if (a.course) { · {{ a.course }} }
-                        @if (attachmentCount(a) > 0) {
-                          · {{ attachmentCount(a) }} {{ attachmentCount(a) === 1 ? 'adjunto' : 'adjuntos' }}
-                        }
-                      </span>
-                      <span class="clip__title">{{ a.title }}</span>
-                      @if (excerpt(a.content); as text) {
-                        <span class="clip__excerpt">{{ text }}</span>
-                      }
-                      <span class="clip__author">{{ a.author?.name || '—' }} · {{ formatDate(a) }}</span>
-                    </span>
-                    <span class="clip__status" [class.clip__status--unread]="!a.isRead">
-                      {{ a.isRead ? 'Leído' : 'Nuevo' }}
-                    </span>
-                  </a>
-                  @if (!a.isRead) {
-                    <button type="button" class="clip__mark" (click)="markAsRead(a.id, $event)">
-                      Marcar leído
-                    </button>
-                  }
-                </article>
-              </li>
-            }
-          </ul>
-        }
-      </section>
-    }
+<header class="head">
+  <div class="head__text">
+    <h1>Comunicados</h1>
   </div>
+</header>
+
+<div class="prof-page__body">
+  @if (loading()) {
+    <p class="feed__empty" role="status">Cargando comunicados…</p>
+  } @else if (error()) {
+    <div class="prof-alert" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" class="prof-btn prof-btn--solid" (click)="load()">Reintentar</button>
+    </div>
+  } @else {
+    <div class="view-toggle" role="group" aria-label="Qué comunicados mostrar">
+      <button type="button" [class.active]="filter() === 'all'" [attr.aria-pressed]="filter() === 'all'" (click)="filter.set('all')">Todos<span class="count">{{ announcements().length }}</span></button>
+      <button type="button" [class.active]="filter() === 'unread'" [attr.aria-pressed]="filter() === 'unread'" (click)="filter.set('unread')">Sin leer<span class="count">{{ unreadCount() }}</span></button>
+      <button type="button" [class.active]="filter() === 'urgent'" [attr.aria-pressed]="filter() === 'urgent'" (click)="filter.set('urgent')">Urgentes<span class="count" [class.count--alert]="urgentCount() > 0">{{ urgentCount() }}</span></button>
+    </div>
+
+    @if (filteredAnnouncements().length === 0) {
+      <p class="feed__empty">
+        @if (announcements().length === 0) {
+          Aún no hay comunicados del colegio.
+        } @else if (filter() === 'unread') {
+          Ya leíste todos los comunicados.
+        } @else {
+          No hay comunicados urgentes.
+        }
+      </p>
+    } @else {
+      <ul class="clip-list">
+        @for (a of filteredAnnouncements(); track a.id) {
+          <li class="clip" [class.clip--unread]="!a.isRead">
+            <a [routerLink]="detailCommands(a.id)" class="clip__link">
+              <time class="date-tile" [attr.datetime]="datetimeAttr(a)"><b>{{ sessionDay(a) }}</b><span>{{ sessionMonth(a) }}</span></time>
+              <span class="clip__body">
+                <span class="clip__title">{{ a.title }}</span>
+                <span class="clip__meta">
+                  @if (isUrgent(a)) { <span class="is-urgent">Urgente</span> · }
+                  {{ a.course || typeLabel(a.type) }}
+                  @if (a.author?.name) { · {{ a.author?.name }} }
+                  @if (attachmentCount(a) > 0) {
+                    · {{ attachmentCount(a) }} {{ attachmentCount(a) === 1 ? 'adjunto' : 'adjuntos' }}
+                  }
+                </span>
+                @if (excerpt(a.content); as text) {
+                  <span class="clip__excerpt">{{ text }}</span>
+                }
+              </span>
+              <span class="clip__state" [class.clip__state--new]="!a.isRead">{{ a.isRead ? 'Leído' : 'Sin leer' }}</span>
+            </a>
+            @if (!a.isRead) {
+              <button type="button" class="prof-link" (click)="markAsRead(a.id, $event)">Marcar leído</button>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
 </div>
